@@ -3,6 +3,7 @@ package eu.darken.butler.apps.core.details.components
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.ActivityInfo
+import android.content.pm.ComponentInfo
 import android.content.pm.PackageManager
 import android.content.pm.ProviderInfo
 import android.content.pm.ServiceInfo
@@ -45,10 +46,10 @@ class AppComponentsLoader @Inject constructor(
                 PackageManager.MATCH_DISABLED_COMPONENTS,
         )
         ComponentsData(
-            activities = packageInfo.activities?.map { it.toEntry(ComponentKind.ACTIVITY, packageName) } ?: emptyList(),
-            services = packageInfo.services?.map { it.toEntry(packageName) } ?: emptyList(),
-            receivers = packageInfo.receivers?.map { it.toEntry(ComponentKind.RECEIVER, packageName) } ?: emptyList(),
-            providers = packageInfo.providers?.map { it.toEntry(packageName) } ?: emptyList(),
+            activities = packageInfo.activities.toEntries { it.toEntry(ComponentKind.ACTIVITY, packageName) },
+            services = packageInfo.services.toEntries { it.toEntry(packageName) },
+            receivers = packageInfo.receivers.toEntries { it.toEntry(ComponentKind.RECEIVER, packageName) },
+            providers = packageInfo.providers.toEntries { it.toEntry(packageName) },
         ).also { log(tag, VERBOSE) { "load($packageName): ${it.total} components" } }
     }
 
@@ -97,6 +98,10 @@ class AppComponentsLoader @Inject constructor(
         }
         states
     }
+
+    // One entry per class: Google Phone 224 on Android 17 lists its MainActivity twice. Counterpart: ComponentEntry.key
+    private inline fun <T : ComponentInfo> Array<T>?.toEntries(toEntry: (T) -> ComponentEntry): List<ComponentEntry> =
+        this?.distinctBy { it.name }?.map(toEntry) ?: emptyList()
 
     private fun ActivityInfo.toEntry(kind: ComponentKind, pkg: String) = ComponentEntry(
         kind = kind,
