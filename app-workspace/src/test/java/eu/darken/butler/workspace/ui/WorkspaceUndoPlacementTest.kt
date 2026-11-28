@@ -14,6 +14,8 @@ import eu.darken.butler.workspace.ui.floatingbar.WorkspaceBarCollapseStates
 import eu.darken.butler.workspace.ui.restore.WorkspaceViewPrefs
 import eu.darken.butler.workspace.ui.scroll.WorkspaceScrollPosition
 import eu.darken.butler.workspace.ui.scroll.WorkspaceScrollPositions
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.comparables.shouldBeGreaterThanOrEqualTo
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.every
@@ -292,6 +294,37 @@ class WorkspaceUndoPlacementTest : BaseTest() {
         pageManager.state.value.selectedWorkspaces shouldBe mapOf(0 to other, 1 to restored)
         // Nothing was focused by this: the tab was closed in the background
         pageManager.state.value.focusedWorkspaceId shouldBe other
+    }
+
+    @Test
+    fun `a background restore counts as a use of the restored tab`() = runTest(UnconfinedTestDispatcher()) {
+        val restored = Workspace.Id()
+        val other = Workspace.Id()
+        publishInfos(other, restored)
+        pageManager.setPaneCount(2)
+        pageManager.setLayout(mapOf(0 to other), focusedId = other)
+
+        restore(restored, paneIndex = 1, focusedMemberId = null)
+        pageManager.applyRestoreTicket(restored)
+
+        val times = pageManager.state.value.workspaceAccessTimes
+        times.keys shouldContain restored
+        times.getValue(restored) shouldBeGreaterThanOrEqualTo times.getValue(other)
+    }
+
+    @Test
+    fun `restoring a focused child also stamps the tab that owns it`() = runTest(UnconfinedTestDispatcher()) {
+        val root = Workspace.Id()
+        val child = Workspace.Id()
+        publishInfos(root)
+        pageManager.setPaneCount(1)
+
+        restore(root, paneIndex = 0, focusedMemberId = child)
+        pageManager.applyRestoreTicket(root)
+
+        val times = pageManager.state.value.workspaceAccessTimes
+        times.keys shouldBe setOf(root, child)
+        times.getValue(root) shouldBe times.getValue(child)
     }
 
     @Test

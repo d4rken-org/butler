@@ -156,7 +156,8 @@ class WorkspacePageManager @Inject constructor(
                         _state.update {
                             it.copy(
                                 focusedWorkspaceId = null,
-                                selectedWorkspaces = emptyMap()
+                                selectedWorkspaces = emptyMap(),
+                                workspaceAccessTimes = emptyMap(),
                             )
                         }
                     }
@@ -232,6 +233,18 @@ class WorkspacePageManager @Inject constructor(
         val savedState = savedStateHandle.get<State>("workspaceUIState")
         if (savedState != null) {
             _state.value = savedState
+        }
+    }
+
+    /**
+     * Drops access times of workspaces that are not in [liveIds]. Saved state can carry ids that
+     * never come back, and nothing else removes those, because they never emit a close. A workspace
+     * created or restored after [liveIds] was read keeps its time through its incarnation.
+     */
+    fun retainAccessTimes(liveIds: Set<Workspace.Id>) {
+        _state.update { state ->
+            val retained = state.workspaceAccessTimes.filterKeys { it.stillExists(liveIds) }
+            if (retained.size == state.workspaceAccessTimes.size) state else state.copy(workspaceAccessTimes = retained)
         }
     }
 
@@ -656,6 +669,9 @@ class WorkspacePageManager @Inject constructor(
         }
     }
 
+    private fun replacedAccessTimeKeys(workspaceId: Workspace.Id, replacedId: Workspace.Id?): Set<Workspace.Id> =
+        setOfNotNull(replacedId?.takeIf { it != workspaceId })
+
     private suspend fun handleWorkspaceCreated(
         workspaceId: Workspace.Id,
         replacedId: Workspace.Id?,
@@ -696,13 +712,16 @@ class WorkspacePageManager @Inject constructor(
 
         if (workspaceInfo?.isSubWorkspace == true) {
             log(TAG) { "Sub-workspace $workspaceId created, skipping pane assignment" }
-            _state.update { it.copy(workspaceAccessTimes = it.workspaceAccessTimes + (workspaceId to Clock.System.now())) }
+            _state.update {
+                it.copy(workspaceAccessTimes = it.workspaceAccessTimes - replacedAccessTimeKeys(workspaceId, replacedId) + (workspaceId to Clock.System.now()))
+            }
             return
         }
 
         _state.update { currentState ->
             // Update MRU timestamp for newly created workspace
-            val updatedAccessTimes = currentState.workspaceAccessTimes + (workspaceId to Clock.System.now())
+            val updatedAccessTimes = currentState.workspaceAccessTimes -
+                replacedAccessTimeKeys(workspaceId, replacedId) + (workspaceId to Clock.System.now())
             val sourcePaneIndex = currentState.paneOf(sourceWorkspaceId, repoInfos)
 
             if (replacedId != null) {
@@ -871,6 +890,7 @@ class WorkspacePageManager @Inject constructor(
             state.copy(
                 selectedWorkspaces = newSelections,
                 focusedWorkspaceId = newFocus,
+                workspaceAccessTimes = state.workspaceAccessTimes - workspaceId,
             ).withFocusRendered(repoSnapshot.infos)
         }
     }
@@ -996,14 +1016,18 @@ class WorkspacePageManager @Inject constructor(
                 )
             }
 
+            // The close dropped the members' access times, so an undo counts as a use of the tab.
+            val now = Clock.System.now()
+            val accessTimes = currentState.workspaceAccessTimes +
+                setOfNotNull(rootId, focusedMemberId).associateWith { now }
+
             if (focusedMemberId == null) {
-                currentState.copy(selectedWorkspaces = selections)
+                currentState.copy(selectedWorkspaces = selections, workspaceAccessTimes = accessTimes)
             } else {
                 currentState.copy(
                     selectedWorkspaces = selections,
                     focusedWorkspaceId = focusedMemberId,
-                    workspaceAccessTimes = currentState.workspaceAccessTimes +
-                        (focusedMemberId to Clock.System.now()),
+                    workspaceAccessTimes = accessTimes,
                 )
             }
         }

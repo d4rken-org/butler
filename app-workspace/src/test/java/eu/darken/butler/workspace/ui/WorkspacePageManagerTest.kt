@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonPrimitive
+import kotlin.time.Instant
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
@@ -929,6 +930,95 @@ class WorkspacePageManagerTest : BaseTest() {
 
         // Must land on a survivor (MRU = ws2), never null (which would arm placeholder auto-create).
         pageManager.state.value.focusedWorkspaceId shouldBe ws2
+    }
+
+    @Test
+    fun `closing workspaces drops their access times`() = runTest {
+        val kept = Workspace.Id()
+        val closed = List(50) { Workspace.Id() }
+
+        stateFlow.value = WorkspaceRemote.State(
+            infos = (closed + kept).map { createWorkspaceInfo(id = it) }
+        )
+        pageManager.setPaneCount(1)
+        (closed + kept).forEach { pageManager.handleWorkspaceSelection(it) }
+
+        closed.forEach { eventsFlow.emit(WorkspaceEvent.Closed(workspaceId = it, callerWorkspaceId = null)) }
+        stateFlow.value = WorkspaceRemote.State(infos = listOf(createWorkspaceInfo(id = kept)))
+        testScope.testScheduler.advanceUntilIdle()
+
+        pageManager.state.value.workspaceAccessTimes.keys shouldBe setOf(kept)
+    }
+
+    @Test
+    fun `closing all workspaces drops every access time`() = runTest {
+        val ws1 = Workspace.Id()
+        val ws2 = Workspace.Id()
+        stateFlow.value = WorkspaceRemote.State(infos = listOf(createWorkspaceInfo(id = ws1), createWorkspaceInfo(id = ws2)))
+        pageManager.setPaneCount(1)
+        pageManager.handleWorkspaceSelection(ws1)
+        pageManager.handleWorkspaceSelection(ws2)
+
+        stateFlow.value = WorkspaceRemote.State()
+        eventsFlow.emit(WorkspaceEvent.AllClosed)
+        testScope.testScheduler.advanceUntilIdle()
+
+        pageManager.state.value.workspaceAccessTimes shouldBe emptyMap()
+    }
+
+    @Test
+    fun `retaining access times keeps only the given workspaces`() = runTest {
+        val live = Workspace.Id()
+        val gone = Workspace.Id()
+        val handle = SavedStateHandle(
+            mapOf(
+                "workspaceUIState" to WorkspacePageManager.State(
+                    workspaceAccessTimes = mapOf(live to Instant.fromEpochSeconds(1), gone to Instant.fromEpochSeconds(2)),
+                ),
+            ),
+        )
+        pageManager.initializeFromSavedState(handle)
+
+        pageManager.retainAccessTimes(setOf(live))
+
+        pageManager.state.value.workspaceAccessTimes shouldBe mapOf(live to Instant.fromEpochSeconds(1))
+    }
+
+    @Test
+    fun `retaining access times keeps a workspace that came back after the ids were read`() = runTest {
+        val listed = Workspace.Id()
+        val restored = Workspace.Id()
+        val handle = SavedStateHandle(
+            mapOf(
+                "workspaceUIState" to WorkspacePageManager.State(
+                    workspaceAccessTimes = mapOf(listed to Instant.fromEpochSeconds(1), restored to Instant.fromEpochSeconds(2)),
+                ),
+            ),
+        )
+        pageManager.initializeFromSavedState(handle)
+        closedStash.stampIncarnation(restored)
+
+        pageManager.retainAccessTimes(setOf(listed))
+
+        pageManager.state.value.workspaceAccessTimes.keys shouldBe setOf(listed, restored)
+    }
+
+    @Test
+    fun `replacing a workspace drops the old access time`() = runTest {
+        val old = Workspace.Id()
+        val replacement = Workspace.Id()
+
+        stateFlow.value = WorkspaceRemote.State(infos = listOf(createWorkspaceInfo(id = old)))
+        pageManager.setPaneCount(1)
+        pageManager.handleWorkspaceSelection(old)
+
+        stateFlow.value = WorkspaceRemote.State(infos = listOf(createWorkspaceInfo(id = replacement)))
+        eventsFlow.emit(
+            WorkspaceEvent.Created(workspaceId = replacement, replacedId = old, autoFocus = true)
+        )
+        testScope.testScheduler.advanceUntilIdle()
+
+        pageManager.state.value.workspaceAccessTimes.keys shouldBe setOf(replacement)
     }
 
     @Test
