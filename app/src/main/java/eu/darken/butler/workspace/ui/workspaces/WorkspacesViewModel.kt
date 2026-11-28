@@ -155,6 +155,15 @@ class WorkspacesViewModel @Inject constructor(
         workspacePageManager.state
             .onEach { state -> savedStateHandle["workspaceUIState"] = state }
             .launchInViewModel()
+        // After session restore, so ids it has yet to register keep their access times.
+        sessionManager.state
+            .filter { it != WorkspaceSessionManager.State.Restoring }
+            .take(1)
+            .onEach {
+                val liveIds = workspaceRepo.peekInfos().map { info -> info.id }.toSet()
+                workspacePageManager.retainAccessTimes(liveIds)
+            }
+            .launchInViewModel()
 
         // Observe pending confirmations and populate unified dialog registry. The layout is an input
         // because who can host a close confirmation changes with it: a pane reassignment, a modal

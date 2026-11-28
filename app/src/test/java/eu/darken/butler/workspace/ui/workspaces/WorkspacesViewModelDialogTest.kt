@@ -93,11 +93,14 @@ class WorkspacesViewModelDialogTest : BaseTest() {
         pageManagerState: MutableStateFlow<WorkspacePageManager.State> = MutableStateFlow(
             WorkspacePageManager.State(focusedWorkspaceId = focusedWorkspaceId),
         ),
+        sessionState: MutableStateFlow<WorkspaceSessionManager.State> =
+            MutableStateFlow(WorkspaceSessionManager.State.Disabled),
     ): WorkspacesViewModel {
         every { workspaceRepo.state } returns flowOf(WorkspaceRemote.State(infos = infos))
         every { workspaceRepo.events } returns emptyFlow()
         every { workspaceRepo.pendingConfirmations } returns flowOf(confirmations)
         every { workspaceRepo.peekStacks() } answers { WorkspaceStacks(infos) }
+        coEvery { workspaceRepo.peekInfos() } returns infos
 
         val workspaceSettings = mockk<WorkspaceSettings>(relaxed = true).apply {
             every { swipeGesturesEnabled } returns setting(true)
@@ -107,7 +110,7 @@ class WorkspacesViewModelDialogTest : BaseTest() {
         }
         every { pageManager.state } returns pageManagerState
         val sessionManager = mockk<WorkspaceSessionManager>(relaxed = true).apply {
-            every { state } returns MutableStateFlow(WorkspaceSessionManager.State.Disabled)
+            every { state } returns sessionState
         }
         val proInfo = mockk<UpgradeRepo.Info>(relaxed = true).apply {
             every { isPro } returns true
@@ -190,6 +193,22 @@ class WorkspacesViewModelDialogTest : BaseTest() {
         title = "Save as".toCaString(),
         callerWorkspaceId = caller,
     )
+
+    @Test fun `access times are reconciled with the live tabs once session restore is done`() =
+        runTest2(context = testDispatcher) {
+            val live = Workspace.Id()
+            val sessionState = MutableStateFlow<WorkspaceSessionManager.State>(WorkspaceSessionManager.State.Restoring)
+            vm(infos = listOf(tab(live)), sessionState = sessionState)
+            advanceUntilIdle()
+            verify(exactly = 0) { pageManager.retainAccessTimes(any()) }
+
+            // Registered by the restore while the exported state still replays the earlier list
+            val restored = Workspace.Id()
+            coEvery { workspaceRepo.peekInfos() } returns listOf(tab(live), tab(restored))
+            sessionState.value = WorkspaceSessionManager.State.Restored(listOf(live, restored))
+            advanceUntilIdle()
+            verify(exactly = 1) { pageManager.retainAccessTimes(setOf(live, restored)) }
+        }
 
     @Test fun `the mapping keeps the closing tab and its host apart`() = runTest2(context = testDispatcher) {
         val tabId = Workspace.Id()
