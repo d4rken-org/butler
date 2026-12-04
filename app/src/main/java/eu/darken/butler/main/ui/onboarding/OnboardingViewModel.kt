@@ -72,6 +72,10 @@ class OnboardingViewModel @Inject constructor(
         val isBeta: Boolean = BuildConfigWrap.BUILD_TYPE != BuildConfigWrap.BuildType.RELEASE,
     ) {
 
+        val pages: List<Page> = Page.entries.filter { it != Page.BETA || isBeta }
+
+        val startPageIndex: Int = pages.indexOf(startPage).coerceAtLeast(0)
+
         enum class Page {
             WELCOME,
             WORKSPACES,
