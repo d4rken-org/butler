@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -30,6 +31,7 @@ import eu.darken.butler.workspace.core.WorkspaceRemote
 import eu.darken.butler.workspace.core.layout.WorkspacePanelMode
 import eu.darken.butler.workspace.ui.LocalWorkspaceFocused
 import eu.darken.butler.workspace.ui.LocalWorkspacePageHosts
+import eu.darken.butler.workspace.ui.LocalWorkspacePageOnScreen
 import eu.darken.butler.workspace.ui.LocalWorkspacePagerVisibility
 import eu.darken.butler.workspace.ui.WorkspacePageHostEntry
 import eu.darken.butler.workspace.ui.WorkspacePageManager
@@ -62,6 +64,7 @@ class ClassicWorkspacePagerTest : ComposeTest() {
 
     private val tabA = Workspace.Id()
     private val tabB = Workspace.Id()
+    private val tabC = Workspace.Id()
     private val child = Workspace.Id()
 
     private val placeholderTitle: String
@@ -85,6 +88,15 @@ class ClassicWorkspacePagerTest : ComposeTest() {
         pausableAsChild = true,
     )
 
+    private fun fullScreenChild(id: Workspace.Id, caller: Workspace.Id) = Workspace.Info(
+        id = id,
+        type = Workspace.Type.EXPLORER,
+        title = "Picker ${id.shortTag}".toCaString(),
+        lifecycleState = Workspace.LifecycleState.Ready,
+        callerWorkspaceId = caller,
+        modalPresentation = Workspace.ModalPresentationMode.FULL_SCREEN,
+    )
+
     private fun state(
         infos: List<Workspace.Info>,
         focused: Workspace.Id?,
@@ -104,13 +116,25 @@ class ClassicWorkspacePagerTest : ComposeTest() {
         currentPaneCount = 1,
     )
 
-    /** Tags every page it renders and reports what it was told about its own focus. */
+    /**
+     * Tags every page it renders and reports what it was told about its own focus and visibility.
+     * [onScreen] only holds pages that are currently composed, so a page the pager dropped cannot
+     * leave a stale value behind.
+     */
     private class RecordingHost : WorkspacePageHostEntry {
         val focused = mutableMapOf<Workspace.Id, Boolean>()
+        val onScreen = mutableMapOf<Workspace.Id, Boolean>()
+
+        val onScreenIds: Set<Workspace.Id>
+            get() = onScreen.filterValues { it }.keys
 
         @Composable
         override fun Content(id: Workspace.Id, design: WorkspaceDesign) {
             focused[id] = LocalWorkspaceFocused.current
+            onScreen[id] = LocalWorkspacePageOnScreen.current
+            DisposableEffect(id) {
+                onDispose { onScreen.remove(id) }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -424,6 +448,76 @@ class ClassicWorkspacePagerTest : ComposeTest() {
         actions.filterIsInstance<WorkspaceScreenAction.Select>()
             .map { it.id } shouldBe listOf(tabA, tabB)
         composeTestRule.onNodeWithTag(RecordingHost.tagFor(tabB)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `only the settled tab counts as on screen`() {
+        val host = RecordingHost()
+        val infos = listOf(tab(tabA), tab(tabB))
+
+        composeTestRule.setContent {
+            Container(
+                state(infos, focused = tabA, selected = mapOf(0 to tabA)),
+                host,
+                WorkspaceVisibilityTracker(),
+                onAction = {},
+            )
+        }
+        composeTestRule.waitForIdle()
+
+        host.onScreenIds shouldBe setOf(tabA)
+
+        composeTestRule.onRoot().performTouchInput { swipeLeft() }
+        composeTestRule.waitForIdle()
+
+        host.onScreenIds shouldBe setOf(tabB)
+    }
+
+    @Test
+    fun `closing a leading tab does not put an off-screen tab on screen`() {
+        val host = RecordingHost()
+        var current by mutableStateOf(
+            state(listOf(tab(tabA), tab(tabB), tab(tabC)), focused = tabB, selected = mapOf(0 to tabB)),
+        )
+
+        composeTestRule.setContent {
+            Container(current, host, WorkspaceVisibilityTracker(), onAction = {})
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.runOnIdle {
+            current = state(listOf(tab(tabA), tab(tabB), tab(tabC)), focused = tabC, selected = mapOf(0 to tabC))
+        }
+        composeTestRule.waitForIdle()
+        host.onScreenIds shouldBe setOf(tabC)
+
+        composeTestRule.runOnIdle {
+            // Every index shifts: tab C now sits at the index that was tab B's a moment ago.
+            current = state(listOf(tab(tabB), tab(tabC)), focused = tabC, selected = mapOf(0 to tabC))
+        }
+        composeTestRule.waitForIdle()
+
+        host.onScreenIds shouldBe setOf(tabC)
+    }
+
+    @Test
+    fun `a full-screen modal takes every tab page off screen`() {
+        val host = RecordingHost()
+        val picker = Workspace.Id()
+        val infos = listOf(tab(tabA), tab(tabB), fullScreenChild(picker, caller = tabA))
+
+        composeTestRule.setContent {
+            Container(
+                state(infos, focused = tabA, selected = mapOf(0 to tabA)),
+                host,
+                WorkspaceVisibilityTracker(),
+                onAction = {},
+            )
+        }
+        composeTestRule.waitForIdle()
+
+        host.onScreen[tabA] shouldBe false
+        host.onScreenIds shouldBe emptySet()
     }
 
     @Test
