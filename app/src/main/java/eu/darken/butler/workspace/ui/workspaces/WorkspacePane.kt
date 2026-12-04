@@ -14,6 +14,7 @@ import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.ui.LocalWorkspaceFocusRequest
 import eu.darken.butler.workspace.ui.LocalWorkspaceFocused
 import eu.darken.butler.workspace.ui.LocalWorkspacePageHosts
+import eu.darken.butler.workspace.ui.LocalWorkspacePageOnScreen
 import eu.darken.butler.workspace.ui.WorkspaceOverlayContainer
 import eu.darken.butler.workspace.ui.dialogs.ManagerDialog
 import eu.darken.butler.workspace.ui.dialogs.ManagerDialogHost
@@ -78,6 +79,8 @@ fun WorkspacePane(
     childModals: List<WorkspacePaneInfo> = emptyList(),
     activeWorkspaceId: Workspace.Id? = null,
 ) {
+    // Only the topmost layer is visible: a stacked child covers everything below it opaquely.
+    val paneOnScreen = LocalWorkspacePageOnScreen.current
     // Provided above the host so the host's own press observer can reach it: any press in the pane
     // must make it the focused pane, including presses that the content consumes. While the pane is
     // not the focused one the host consumes presses itself, so the first click into an unfocused
@@ -96,6 +99,7 @@ fun WorkspacePane(
         ) {
             CompositionLocalProvider(
                 LocalWorkspaceFocused provides (activeWorkspaceId == info.id),
+                LocalWorkspacePageOnScreen provides (paneOnScreen && childModals.isEmpty()),
             ) {
                 WorkspaceLayers(
                     info = info,
@@ -117,6 +121,7 @@ fun WorkspacePane(
                 key(child.id) {
                     CompositionLocalProvider(
                         LocalWorkspaceFocused provides (activeWorkspaceId == child.id),
+                        LocalWorkspacePageOnScreen provides (paneOnScreen && index == childModals.lastIndex),
                     ) {
                         WorkspaceLayers(
                             info = child,

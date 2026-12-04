@@ -27,6 +27,7 @@ import eu.darken.butler.common.compose.PreviewWrapper
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.ui.LocalWorkspaceFocused
 import eu.darken.butler.workspace.ui.LocalWorkspacePageHosts
+import eu.darken.butler.workspace.ui.LocalWorkspacePageOnScreen
 import eu.darken.butler.workspace.ui.WorkspacePageHostEntry
 import eu.darken.butler.workspace.ui.manager.WorkspaceDesign
 import eu.darken.butler.workspace.ui.modal.LocalLayerActive
@@ -62,6 +63,7 @@ class WorkspacePaneModalStackTest : ComposeTest() {
         val disposals = mutableListOf<Workspace.Id>()
         val focused = mutableMapOf<Workspace.Id, Boolean>()
         val layerActive = mutableMapOf<Workspace.Id, Boolean>()
+        val onScreen = mutableMapOf<Workspace.Id, Boolean>()
 
         /** Changes only when the subtree for an id is disposed and composed afresh. */
         val instances = mutableMapOf<Workspace.Id, Int>()
@@ -71,6 +73,7 @@ class WorkspacePaneModalStackTest : ComposeTest() {
         override fun Content(id: Workspace.Id, design: WorkspaceDesign) {
             focused[id] = LocalWorkspaceFocused.current
             layerActive[id] = LocalLayerActive.current
+            onScreen[id] = LocalWorkspacePageOnScreen.current
             instances[id] = remember { nextInstance++ }
 
             DisposableEffect(id) {
@@ -191,6 +194,30 @@ class WorkspacePaneModalStackTest : ComposeTest() {
         host.layerActive[tab.id] shouldBe false
         host.layerActive[modalA.id] shouldBe false
         host.layerActive[modalB.id] shouldBe true
+    }
+
+    @Test
+    fun `only the top layer counts as on screen`() {
+        val host = RecordingHost()
+        var chain by mutableStateOf(listOf(modalA, modalB))
+
+        composeTestRule.setContent {
+            Pane(
+                host = host,
+                childModals = chain,
+                activeWorkspaceId = chain.lastOrNull()?.id ?: tab.id,
+            )
+        }
+        composeTestRule.waitForIdle()
+
+        host.onScreen[tab.id] shouldBe false
+        host.onScreen[modalA.id] shouldBe false
+        host.onScreen[modalB.id] shouldBe true
+
+        composeTestRule.runOnIdle { chain = emptyList() }
+        composeTestRule.waitForIdle()
+
+        host.onScreen[tab.id] shouldBe true
     }
 
     @Test

@@ -16,6 +16,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -37,6 +38,7 @@ import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.WorkspaceAction
 import eu.darken.butler.workspace.core.WorkspaceStacks
+import eu.darken.butler.workspace.ui.LocalWorkspacePageOnScreen
 import eu.darken.butler.workspace.ui.LocalWorkspacePagerVisibility
 import eu.darken.butler.workspace.ui.dialogs.ManagerDialog
 import eu.darken.butler.workspace.ui.insets.paneHorizontalInsetPadding
@@ -80,6 +82,15 @@ internal fun WorkspaceStacks.creationAllowedFor(rootId: Workspace.Id?): Boolean 
 internal fun PagerState.rememberIsPageVisible(page: Int): Boolean {
     val isVisible by remember(this, page) {
         derivedStateOf { layoutInfo.visiblePagesInfo.any { it.index == page } }
+    }
+    return isVisible
+}
+
+// By key, not index: a kept-composed page's index shifts when a tab before it closes.
+@Composable
+private fun PagerState.rememberIsKeyVisible(key: Any): Boolean {
+    val isVisible by remember(this, key) {
+        derivedStateOf { layoutInfo.visiblePagesInfo.any { it.key == key } }
     }
     return isVisible
 }
@@ -342,47 +353,52 @@ internal fun WorkspacePagerContainer(
                     // (launchPicker never moves it). Strict basis: a page that merely accepts
                     // presses names no active workspace.
                     val activeId = (chain.lastOrNull()?.id ?: tabInfo.id).takeIf { paneHoldsFocus }
-                    WorkspacePane(
-                        info = paneInfo,
-                        design = design,
-                        paneFocused = paneAcceptsPresses,
-                        clickToFocus = state.paneClickToFocus,
-                        // Back must not reach a page the pager is not resting on. Parked on the
-                        // trailing placeholder, focus legitimately stays on the last tab, so
-                        // without this the off-screen Explorer's back-at-root handler consumes
-                        // back and closes that tab. Inherited by the whole stack: a child modal's
-                        // handlers go through WorkspaceBackHandler too. Strict focus, never the
-                        // widened press variant: no page may arm a back handler while focus names
-                        // no tab.
-                        backActive = paneHoldsFocus && pagerState.isSettledOnPage(page),
-                        // The press-side mirror of backActive above: while the pager is moving,
-                        // two pages share the viewport, so a finger-down starting the next swipe
-                        // lands on the partially visible neighbour. Answering it would select a
-                        // tab the gesture never chose, and the swipe would end somewhere else.
-                        // Stricter than isSettledOnPage, which is briefly true in the gap between
-                        // a drag and its fling.
-                        allowPresses = { restState.isRestingOn(page) },
-                        activeWorkspaceId = activeId,
-                        childModals = chain.map { it.asPaneInfo() },
-                        // Always the page's own tab: a Focus() for a stacked child is dropped.
-                        onRequestPaneFocus = {
-                            onWorkspaceScreenAction(WorkspaceScreenAction.Select(tabInfo.id))
-                        },
-                        managerDialogStates = managerDialogStates,
-                        onScreenAction = onWorkspaceScreenAction,
-                        bannerStates = bannerStates,
-                        onDismissBanner = onDismissBanner,
-                        paneEdges = design.paneEdges,
-                        onShareError = onShareError,
-                        onCloseWorkspace = { workspaceId ->
-                            workspaceActionHandler?.executeWorkspaceAction(
-                                WorkspaceAction.Close(workspaceId)
-                            )
-                        },
-                        onResumeWorkspace = { workspaceId ->
-                            onWorkspaceScreenAction(WorkspaceScreenAction.ResumeWorkspace(workspaceId))
-                        },
-                    )
+                    // Partially visible mid-swipe counts as on screen.
+                    val onScreen = pagerState.rememberIsKeyVisible(tabInfo.id) &&
+                        state.fullScreenModalWorkspace == null
+                    CompositionLocalProvider(LocalWorkspacePageOnScreen provides onScreen) {
+                        WorkspacePane(
+                            info = paneInfo,
+                            design = design,
+                            paneFocused = paneAcceptsPresses,
+                            clickToFocus = state.paneClickToFocus,
+                            // Back must not reach a page the pager is not resting on. Parked on the
+                            // trailing placeholder, focus legitimately stays on the last tab, so
+                            // without this the off-screen Explorer's back-at-root handler consumes
+                            // back and closes that tab. Inherited by the whole stack: a child modal's
+                            // handlers go through WorkspaceBackHandler too. Strict focus, never the
+                            // widened press variant: no page may arm a back handler while focus names
+                            // no tab.
+                            backActive = paneHoldsFocus && pagerState.isSettledOnPage(page),
+                            // The press-side mirror of backActive above: while the pager is moving,
+                            // two pages share the viewport, so a finger-down starting the next swipe
+                            // lands on the partially visible neighbour. Answering it would select a
+                            // tab the gesture never chose, and the swipe would end somewhere else.
+                            // Stricter than isSettledOnPage, which is briefly true in the gap between
+                            // a drag and its fling.
+                            allowPresses = { restState.isRestingOn(page) },
+                            activeWorkspaceId = activeId,
+                            childModals = chain.map { it.asPaneInfo() },
+                            // Always the page's own tab: a Focus() for a stacked child is dropped.
+                            onRequestPaneFocus = {
+                                onWorkspaceScreenAction(WorkspaceScreenAction.Select(tabInfo.id))
+                            },
+                            managerDialogStates = managerDialogStates,
+                            onScreenAction = onWorkspaceScreenAction,
+                            bannerStates = bannerStates,
+                            onDismissBanner = onDismissBanner,
+                            paneEdges = design.paneEdges,
+                            onShareError = onShareError,
+                            onCloseWorkspace = { workspaceId ->
+                                workspaceActionHandler?.executeWorkspaceAction(
+                                    WorkspaceAction.Close(workspaceId)
+                                )
+                            },
+                            onResumeWorkspace = { workspaceId ->
+                                onWorkspaceScreenAction(WorkspaceScreenAction.ResumeWorkspace(workspaceId))
+                            },
+                        )
+                    }
                 }
             }
         } else if (emptyContent != null) {

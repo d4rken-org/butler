@@ -24,6 +24,7 @@ import eu.darken.butler.workspace.core.WorkspaceRepo
 import eu.darken.butler.workspace.core.label
 import eu.darken.butler.workspace.ui.LocalWorkspaceFocused
 import eu.darken.butler.workspace.ui.LocalWorkspacePageHosts
+import eu.darken.butler.workspace.ui.LocalWorkspacePageOnScreen
 import eu.darken.butler.workspace.ui.LocalWorkspaceTitles
 import eu.darken.butler.workspace.ui.WorkspacePageHostEntry
 import eu.darken.butler.workspace.ui.tabLabel
@@ -145,8 +146,9 @@ class WorkspacePreviewCaptureService @Inject constructor(
  * composes real pages: without the page host map every preview falls back to "no page host
  * registered" error content, and reading a local that has no default (the guided-tour controller)
  * throws outright — which the service's catch-all would silently turn into a null thumbnail.
- * Focus is off so no page pops the keyboard, and the view-state registries are deliberately fresh
- * detached ones so a capture cannot read or clobber the live scroll and bar-collapse state. The
+ * Focus is off so no page pops the keyboard, the page counts as off screen so it fires no
+ * shown/hidden callbacks on the live workspace, and the view-state registries are deliberately
+ * fresh detached ones so a capture cannot read or clobber the live scroll and bar-collapse state. The
  * workspace titles are the live ones, so a captured clipboard bar names its origin the same way the
  * on-screen one does.
  *
@@ -163,6 +165,7 @@ internal fun WorkspacePreviewCompositionLocals(
     val previewBarCollapse = remember { WorkspaceBarCollapseStates() }
     CompositionLocalProvider(
         LocalWorkspaceFocused provides false,
+        LocalWorkspacePageOnScreen provides false,
         LocalWorkspacePageHosts provides pageHosts,
         LocalWorkspaceScrollPositions provides previewScrollPositions,
         LocalWorkspaceBarCollapseStates provides previewBarCollapse,

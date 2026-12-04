@@ -7,6 +7,7 @@ import eu.darken.butler.common.compose.tour.NoOpGuidedTourAccess
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.ui.LocalWorkspaceFocused
 import eu.darken.butler.workspace.ui.LocalWorkspacePageHosts
+import eu.darken.butler.workspace.ui.LocalWorkspacePageOnScreen
 import eu.darken.butler.workspace.ui.LocalWorkspaceTitles
 import eu.darken.butler.workspace.ui.WorkspacePageHostEntry
 import eu.darken.butler.workspace.ui.manager.WorkspaceDesign
@@ -44,10 +45,11 @@ class WorkspacePreviewCompositionLocalsTest : ComposeTest() {
     )
 
     @Test
-    fun `a captured page can read the tour controller, the page hosts and the focus flag`() {
+    fun `a captured page can read the tour controller, the page hosts, the focus and on-screen flags`() {
         var tourAccess: GuidedTourAccess? = null
         var seenHosts: Map<Workspace.Type, WorkspacePageHostEntry>? = null
         var focused: Boolean? = null
+        var onScreen: Boolean? = null
 
         composeTestRule.setContent {
             WorkspacePreviewCompositionLocals(
@@ -57,6 +59,7 @@ class WorkspacePreviewCompositionLocalsTest : ComposeTest() {
                 tourAccess = LocalGuidedTourController.current
                 seenHosts = LocalWorkspacePageHosts.current
                 focused = LocalWorkspaceFocused.current
+                onScreen = LocalWorkspacePageOnScreen.current
             }
         }
         composeTestRule.waitForIdle()
@@ -66,6 +69,7 @@ class WorkspacePreviewCompositionLocalsTest : ComposeTest() {
         tourAccess shouldBe NoOpGuidedTourAccess
         seenHosts shouldBe pageHosts
         focused shouldBe false
+        onScreen shouldBe false
     }
 
     @Test

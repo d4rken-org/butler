@@ -28,6 +28,7 @@ import eu.darken.butler.common.compose.ButlerPreviewWrapper
 import eu.darken.butler.common.compose.Preview2
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.WorkspaceAction
+import eu.darken.butler.workspace.ui.LocalWorkspacePageOnScreen
 import eu.darken.butler.workspace.ui.dialogs.ManagerDialog
 import eu.darken.butler.workspace.ui.dnd.dropTargetHighlight
 import eu.darken.butler.workspace.ui.dnd.workspaceDragPayload
@@ -332,7 +333,10 @@ private fun PaneArea(
                 isBottomPane && placement == RailPlacement.BOTTOM -> railThickness
                 else -> 0.dp
             }
-            CompositionLocalProvider(LocalPaneBottomChrome provides bottomChrome) {
+            CompositionLocalProvider(
+                LocalPaneBottomChrome provides bottomChrome,
+                LocalWorkspacePageOnScreen provides !fullScreenModalVisible,
+            ) {
                 if (info != null) {
                     key(info.id) {
                         val chain = paneLocalModalChains[info.id].orEmpty()
