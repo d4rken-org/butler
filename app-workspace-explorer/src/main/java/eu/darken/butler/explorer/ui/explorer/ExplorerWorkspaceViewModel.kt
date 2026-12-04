@@ -420,6 +420,13 @@ class ExplorerWorkspaceViewModel @AssistedInject constructor(
         doLaunch = doLaunch,
         tag = tag,
     )
+    @Volatile private var cachedListingState = ExplorerAwayRefreshController.ListingState.Unknown
+    private val awayRefresh = ExplorerAwayRefreshController(
+        listingState = { cachedListingState },
+        hasSelection = { selection.selectedItems.value.isNotEmpty() },
+        refresh = { navigation.retryNavigation() },
+        tag = tag,
+    )
 
     /** What the open network info sheet loads; both end when that sheet goes away. */
     @Volatile private var networkRevealJob: Job? = null
@@ -537,6 +544,27 @@ class ExplorerWorkspaceViewModel @AssistedInject constructor(
                 // drop out of it, a metadata pass only swaps in the refreshed instances.
                 selection.pruneAgainst(location)
             }
+            .launchInViewModel()
+
+        workspaceSource
+            .distinctUntilChanged { old, new -> old === new }
+            .onEach { awayRefresh.onWorkspace(it?.awayTracker) }
+            .launchInViewModel()
+
+        workspaceReadyState
+            .onEach { ready ->
+                cachedListingState = when {
+                    ready == null -> ExplorerAwayRefreshController.ListingState.Unknown
+                    ready.error != null -> ExplorerAwayRefreshController.ListingState.Error
+                    ready.currentLocation?.isLoading != false -> ExplorerAwayRefreshController.ListingState.Loading
+                    else -> ExplorerAwayRefreshController.ListingState.Settled
+                }
+                awayRefresh.onStateChanged()
+            }
+            .launchInViewModel()
+
+        selection.selectedItems
+            .onEach { awayRefresh.onStateChanged() }
             .launchInViewModel()
 
         // A directory that fails because the password is gone or wrong opens the sign-in form
@@ -2715,6 +2743,10 @@ class ExplorerWorkspaceViewModel @AssistedInject constructor(
         }
         navigation.retryNavigation()
     }
+
+    fun onPageShown() = awayRefresh.onPageShown()
+
+    fun onPageHidden() = awayRefresh.onPageHidden()
 
     fun dismissNavigationError() = navigation.dismissNavigationError()
 
