@@ -50,7 +50,7 @@ fun OnboardingScreenHost(vm: OnboardingViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun OnboardingScreen(
+internal fun OnboardingScreen(
     state: OnboardingViewModel.State,
     onUpdateCheckChange: (Boolean) -> Unit,
     onMotdCheckChange: (Boolean) -> Unit,
@@ -60,8 +60,8 @@ private fun OnboardingScreen(
 
     val pagerState =
         rememberPagerState(
-            initialPage = state.startPage.ordinal,
-            pageCount = { Page.entries.size }
+            initialPage = state.startPageIndex,
+            pageCount = { state.pages.size }
         )
     val scope = rememberCoroutineScope()
 
@@ -69,7 +69,7 @@ private fun OnboardingScreen(
         scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
     }
 
-    val lastPage = Page.entries.size - 1
+    val lastPage = state.pages.lastIndex
 
     Column(
         modifier = Modifier
@@ -80,7 +80,7 @@ private fun OnboardingScreen(
     ) {
         OnboardingProgressBar(
             currentPage = pagerState.currentPage,
-            pageCount = Page.entries.size,
+            pageCount = state.pages.size,
             onSkip = if (pagerState.currentPage < lastPage) {
                 { scope.launch { pagerState.animateScrollToPage(lastPage) } }
             } else {
@@ -95,7 +95,7 @@ private fun OnboardingScreen(
             modifier = Modifier.weight(1f),
             userScrollEnabled = false
         ) { page ->
-            when (Page.entries[page]) {
+            when (state.pages[page]) {
                 Page.WELCOME ->
                     WelcomePage(
                         onContinue = {
@@ -140,9 +140,22 @@ private fun OnboardingScreen(
 @Preview2
 @ComposePreviewWrapper(ButlerPreviewWrapper::class)
 @Composable
-private fun OnboardingScreenPreview() {
+private fun OnboardingScreenBetaPreview() {
     OnboardingScreen(
-        state = OnboardingViewModel.State(),
+        state = OnboardingViewModel.State(isBeta = true),
+        onUpdateCheckChange = {},
+        onMotdCheckChange = {},
+        onReadPrivacyPolicy = {},
+        onFinishOnboarding = {},
+    )
+}
+
+@Preview2
+@ComposePreviewWrapper(ButlerPreviewWrapper::class)
+@Composable
+private fun OnboardingScreenReleasePreview() {
+    OnboardingScreen(
+        state = OnboardingViewModel.State(isBeta = false),
         onUpdateCheckChange = {},
         onMotdCheckChange = {},
         onReadPrivacyPolicy = {},
