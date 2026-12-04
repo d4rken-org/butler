@@ -178,6 +178,9 @@ class ExplorerWorkspace @AssistedInject constructor(
     /** The folder sizes this tab has calculated; read by the page and dropped with the tab. */
     val directorySizes = DirectorySizeStore()
 
+    /** Kept here rather than on the page: the page's ViewModel does not outlive a finished activity. */
+    val awayTracker = ExplorerAwayTracker()
+
     // Picker configuration if this is a picker workspace
     val pickerConfig: PickerConfig? = (creationArguments as? ExplorerArguments.Picker)?.let {
         PickerConfig(

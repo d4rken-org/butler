@@ -54,6 +54,7 @@ import eu.darken.butler.explorer.ui.explorer.util.explorerKeyboardShortcuts
 import eu.darken.butler.workspace.contracts.dnd.WorkspaceDragPayload
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.ui.LocalWorkspaceFocused
+import eu.darken.butler.workspace.ui.WorkspacePageShownEffect
 import eu.darken.butler.workspace.ui.clipboard.ClipboardDisplayState
 import eu.darken.butler.workspace.ui.dnd.LocalDropZoneRegistry
 import eu.darken.butler.workspace.ui.floatingbar.BarPosition
@@ -473,6 +474,7 @@ fun ExplorerWorkspacePageHost(
     ),
 ) {
     NavigationEventHandler(vm)
+    WorkspacePageShownEffect(onShown = vm::onPageShown, onHidden = vm::onPageHidden)
 
     val coroutineScope = rememberCoroutineScope()
 
