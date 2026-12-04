@@ -28,6 +28,11 @@ class AcknowledgementsScreenViewModel @Inject constructor(
     }
 
     data class State(
-        val translators: Boolean = false
+        val showTranslationCredits: Boolean = TRANSLATION_CREDITS_ENABLED,
     )
+
+    companion object {
+        // Off until the Crowdin project these rows link to exists.
+        const val TRANSLATION_CREDITS_ENABLED = false
+    }
 }

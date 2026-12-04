@@ -65,38 +65,42 @@ fun AcknowledgementsScreen(
                 .padding(paddingValues),
             verticalArrangement = Arrangement.Top
         ) {
-            item {
-                SettingsCategoryHeader(stringResource(R.string.settings_acks_translation_header))
-            }
+            if (state.showTranslationCredits) {
+                item {
+                    SettingsCategoryHeader(stringResource(R.string.settings_acks_translation_header))
+                }
 
-            item {
-                SettingsBaseItem(
-                    icon = Icons.TwoTone.Translate,
-                    title = stringResource(R.string.settings_acks_translate_title),
-                    subtitle = stringResource(R.string.settings_acks_translate_desc),
-                    onClick = { onOpenUrl("http://crowdin.com/project/butler") }
-                )
-                SettingsDivider()
-            }
+                item {
+                    SettingsBaseItem(
+                        icon = Icons.TwoTone.Translate,
+                        title = stringResource(R.string.settings_acks_translate_title),
+                        subtitle = stringResource(R.string.settings_acks_translate_desc),
+                        onClick = { onOpenUrl("http://crowdin.com/project/butler") }
+                    )
+                    SettingsDivider()
+                }
 
-            item {
-                SettingsBaseItem(
-                    icon = Icons.TwoTone.Favorite,
-                    title = stringResource(R.string.settings_acks_translators_title),
-                    subtitle = stringResource(R.string.settings_acks_translators_people),
-                    onClick = { onOpenUrl("http://crowdin.com/project/butler") }
-                )
+                item {
+                    SettingsBaseItem(
+                        icon = Icons.TwoTone.Favorite,
+                        title = stringResource(R.string.settings_acks_translators_title),
+                        subtitle = stringResource(R.string.settings_acks_translators_people),
+                        onClick = { onOpenUrl("http://crowdin.com/project/butler") }
+                    )
+                }
             }
 
             item { SettingsCategoryHeader(stringResource(R.string.settings_acks_thanks_header)) }
 
-            item {
-                SettingsBaseItem(
-                    title = stringResource(R.string.settings_acks_crowdin_title),
-                    subtitle = stringResource(R.string.settings_acks_crowdin_desc),
-                    onClick = { onOpenUrl("http://crowdin.com/project/butler") }
-                )
-                SettingsDivider()
+            if (state.showTranslationCredits) {
+                item {
+                    SettingsBaseItem(
+                        title = stringResource(R.string.settings_acks_crowdin_title),
+                        subtitle = stringResource(R.string.settings_acks_crowdin_desc),
+                        onClick = { onOpenUrl("http://crowdin.com/project/butler") }
+                    )
+                    SettingsDivider()
+                }
             }
 
             item {
@@ -351,6 +355,17 @@ fun AcknowledgementsScreenHost(vm: AcknowledgementsScreenViewModel = hiltViewMod
 private fun AcknowledgementsScreenPreview() {
     AcknowledgementsScreen(
         state = AcknowledgementsScreenViewModel.State(),
+        onNavigateUp = {},
+        onOpenUrl = { _ -> },
+    )
+}
+
+@Preview2
+@ComposePreviewWrapper(ButlerPreviewWrapper::class)
+@Composable
+private fun AcknowledgementsScreenTranslationCreditsPreview() {
+    AcknowledgementsScreen(
+        state = AcknowledgementsScreenViewModel.State(showTranslationCredits = true),
         onNavigateUp = {},
         onOpenUrl = { _ -> },
     )
