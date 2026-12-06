@@ -91,6 +91,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Set up Java, the Android SDK and Gradle
+        uses: d4rken-org/.github/actions/android-setup@76913f2f622f7c0f2e6fc020ee9aaf455753b29b
+
       - name: Setup project and build environment
         uses: ./.github/actions/common-setup
 
@@ -200,6 +203,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Set up Java, the Android SDK and Gradle
+        uses: d4rken-org/.github/actions/android-setup@76913f2f622f7c0f2e6fc020ee9aaf455753b29b
 
       - name: Setup project and build environment
         uses: ./.github/actions/common-setup
