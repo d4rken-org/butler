@@ -24,12 +24,25 @@ jobs:
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 #v7.0.0
         with:
           persist-credentials: false
+      - name: Set up Java, the Android SDK and Gradle
+        uses: d4rken-org/.github/actions/android-setup@76913f2f622f7c0f2e6fc020ee9aaf455753b29b
       - name: Setup project and build environment
         uses: ./.github/actions/common-setup
+      - name: Start the dependency report
+        uses: ./.github/actions/dependency-report
+        with:
+          mode: start
 
       - name: Build device test APKs
         # With four workers, the parallel dex merges of these APKs can run the daemon out of heap.
         run: ./gradlew --max-workers=2 :app-common-io:assembleFossDebugAndroidTest :app-common-pkgs:assembleFossDebugAndroidTest :app:assembleFossDebug :app-e2e:assembleFossDebug
+
+      - name: Report dependency downloads
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/dependency-report
+        with:
+          mode: report
+          label: 'Device tests (Android ${{ matrix.api }}): Build device test APKs'
 
       - name: Enable KVM
         run: |
@@ -61,6 +74,13 @@ jobs:
             adb shell settings put global hide_error_dialogs 1
             ./gradlew --continue :app-common-io:connectedFossDebugAndroidTest :app-common-pkgs:connectedFossDebugAndroidTest :app-e2e:connectedFossDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.sftpHost=10.0.2.2 -Pandroid.testInstrumentationRunnerArguments.sftpPort=2222
             adb logcat -d -s SftpThroughput:I
+
+      - name: Report dependency downloads
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/dependency-report
+        with:
+          mode: report
+          label: 'Device tests (Android ${{ matrix.api }}): Run device tests'
 
       - name: Stop the SFTP test server
         if: always()
@@ -100,6 +120,8 @@ jobs:
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 #v7.0.0
         with:
           persist-credentials: false
+      - name: Set up Java, the Android SDK and Gradle
+        uses: d4rken-org/.github/actions/android-setup@76913f2f622f7c0f2e6fc020ee9aaf455753b29b
       - name: Setup project and build environment
         uses: ./.github/actions/common-setup
       - name: Sign release-type builds with the debug key
@@ -132,6 +154,8 @@ jobs:
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 #v7.0.0
         with:
           persist-credentials: false
+      - name: Set up Java, the Android SDK and Gradle
+        uses: d4rken-org/.github/actions/android-setup@76913f2f622f7c0f2e6fc020ee9aaf455753b29b
       - name: Setup project and build environment
         uses: ./.github/actions/common-setup
       - name: Sign release-type builds with the debug key
@@ -180,6 +204,9 @@ jobs:
           path: ${{ runner.temp }}/previous-release
           key: previous-release-gplay-beta-${{ steps.base.outputs.sha }}
 
+      - name: Set up Java, the Android SDK and Gradle
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: d4rken-org/.github/actions/android-setup@76913f2f622f7c0f2e6fc020ee9aaf455753b29b
       - name: Setup project and build environment
         if: steps.cache.outputs.cache-hit != 'true'
         uses: ./.github/actions/common-setup

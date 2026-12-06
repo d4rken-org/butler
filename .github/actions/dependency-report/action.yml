@@ -1,0 +1,150 @@
+name: 'Dependency download report'
+description: >
+  Temporary. Reports which dependencies each Gradle invocation downloaded and from which host.
+  Run with mode start once before the first Gradle step, then with mode report and a label after
+  each Gradle step.
+inputs:
+  mode:
+    description: "'start' records the files already in the Gradle dependency cache and enables Gradle's build operation trace; 'report' annotates what the Gradle invocation since the last report downloaded."
+    required: true
+  label:
+    description: 'Names the job and step in the report. Required for mode report.'
+    required: false
+    default: ''
+runs:
+  using: "composite"
+  steps:
+    - name: Start the dependency report
+      if: inputs.mode == 'start'
+      shell: bash
+      run: |
+        set -euo pipefail
+        dir="$RUNNER_TEMP/dependency-report"
+        gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+        files="$gradle_home/caches/modules-2/files-2.1"
+        mkdir -p "$dir" "$gradle_home"
+        if [ -d "$files" ]; then
+          (cd "$files" && find . -type f | sed 's|^\./||' | LC_ALL=C sort) > "$dir/files.before"
+        else
+          : > "$dir/files.before"
+        fi
+        echo "$(wc -l < "$dir/files.before") files in the Gradle dependency cache before the first Gradle step"
+        jars="$HOME/.m2/repository/org/robolectric"
+        if [ -d "$jars" ]; then
+          (cd "$jars" && find . -type f -name '*.jar' | sed 's|^\./||' | LC_ALL=C sort) > "$dir/robolectric.before"
+        else
+          : > "$dir/robolectric.before"
+        fi
+        echo "$(wc -l < "$dir/robolectric.before") Robolectric jars before the first Gradle step"
+        # The wrapper hands systemProp entries to the Gradle client, which passes them on to the daemon.
+        echo "systemProp.org.gradle.internal.operations.trace=$dir/trace" >> "$gradle_home/gradle.properties"
+
+    - name: Report dependency downloads
+      if: inputs.mode == 'report'
+      shell: bash
+      env:
+        REPORT_LABEL: ${{ inputs.label }}
+      run: |
+        set +e
+        dir="$RUNNER_TEMP/dependency-report"
+        files="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1"
+        jars="$HOME/.m2/repository/org/robolectric"
+        trace="$dir/trace-log.txt"
+        mirror_host="maven-central.storage-download.googleapis.com"
+        label="${REPORT_LABEL:-unlabeled}"
+        mkdir -p "$dir"
+        [ -f "$dir/files.before" ] || : > "$dir/files.before"
+        [ -f "$dir/robolectric.before" ] || : > "$dir/robolectric.before"
+
+        if [ -d "$files" ]; then
+          (cd "$files" && find . -type f | sed 's|^\./||' | LC_ALL=C sort) > "$dir/files.now"
+        else
+          : > "$dir/files.now"
+        fi
+        new_files=$(LC_ALL=C comm -13 "$dir/files.before" "$dir/files.now" | wc -l | tr -d ' ')
+
+        if [ -d "$jars" ]; then
+          (cd "$jars" && find . -type f -name '*.jar' | sed 's|^\./||' | LC_ALL=C sort) > "$dir/robolectric.now"
+        else
+          : > "$dir/robolectric.now"
+        fi
+        new_jars=$(LC_ALL=C comm -13 "$dir/robolectric.before" "$dir/robolectric.now" | wc -l | tr -d ' ')
+
+        : > "$dir/central-urls"
+        if [ -f "$trace" ]; then
+          counts=$(grep -o '"location":"[^"]*"' "$trace" \
+            | sed -e 's/^"location":"//' -e 's/"$//' -e 's|\\/|/|g' -e 's/?.*$//' \
+            | awk -v mirror="$mirror_host" -v urls="$dir/central-urls" '
+                BEGIN { m = 0; a = 0; r = 0; n = 0 }
+                {
+                  url = $0
+                  host = url
+                  if (!sub(/^[A-Za-z][A-Za-z0-9+.-]*:\/\//, "", host)) next
+                  sub(/\/.*$/, "", host)
+                  sub(/^.*@/, "", host)
+                  sub(/:[0-9]*$/, "", host)
+                  host = tolower(host)
+                  if (host == mirror) { m++; next }
+                  if (host == "repo.maven.apache.org") a++
+                  else if (host == "repo1.maven.org") r++
+                  else next
+                  if (!(url in seen) && n < 20) { seen[url] = 1; n++; print url > urls }
+                }
+                END { print m, a, r }')
+          read -r mirror_requests apache_requests repo1_requests <<< "$counts"
+          mirror_requests=${mirror_requests:-0}
+          apache_requests=${apache_requests:-0}
+          repo1_requests=${repo1_requests:-0}
+          central_requests=$((apache_requests + repo1_requests))
+          central_text="$central_requests (repo.maven.apache.org $apache_requests, repo1.maven.org $repo1_requests)"
+        else
+          mirror_requests="unavailable"
+          central_text="unavailable"
+        fi
+
+        head="$label: $new_files new files in the Gradle dependency cache; $new_jars new Robolectric jars; requests to the Maven Central mirror: $mirror_requests; requests to Maven Central: $central_text"
+        limit=4000
+        message="${head:0:$limit}"
+        if [ -s "$dir/central-urls" ]; then
+          message="$message"$'\n'"Maven Central URLs:"
+          omitted=0
+          while IFS= read -r url; do
+            if [ "$omitted" -eq 0 ] && [ $(( ${#message} + ${#url} + 1 )) -le $((limit - 20)) ]; then
+              message="$message"$'\n'"$url"
+            else
+              omitted=$((omitted + 1))
+            fi
+          done < "$dir/central-urls"
+          if [ "$omitted" -gt 0 ]; then
+            message="$message"$'\n'"($omitted more not shown)"
+          fi
+        fi
+
+        echo "$message"
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          {
+            echo "### Dependency report: $label"
+            echo
+            echo "- New files in the Gradle dependency cache: $new_files"
+            echo "- New Robolectric jars: $new_jars"
+            echo "- Requests to the Maven Central mirror: $mirror_requests"
+            echo "- Requests to Maven Central: $central_text"
+            if [ -s "$dir/central-urls" ]; then
+              echo
+              echo "Maven Central URLs (at most 20):"
+              echo
+              sed 's/^\(.*\)$/- `\1`/' "$dir/central-urls"
+            fi
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+        escaped="${message//%/%25}"
+        escaped="${escaped//$'\r'/%0D}"
+        escaped="${escaped//$'\n'/%0A}"
+        echo "::notice title=Dependency report::$escaped"
+
+        mv -f "$dir/files.now" "$dir/files.before"
+        mv -f "$dir/robolectric.now" "$dir/robolectric.before"
+        rm -f "$trace" "$dir/central-urls"
+        exit 0

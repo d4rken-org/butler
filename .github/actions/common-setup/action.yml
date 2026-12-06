@@ -1,14 +1,5 @@
 name: 'Common project setup'
-description: 'Setup the base project'
-inputs:
-  robolectric-cache-scope:
-    description: >
-      Cache scope for Robolectric's Android SDK jars. Jobs that run Robolectric tests pass a
-      name and must invoke ./.github/actions/robolectric-cache-save after their test step;
-      an empty value skips the cache entirely. Scopes needing different SDK levels get
-      different names so one does not restore the other's set.
-    required: false
-    default: ''
+description: 'Applies the CI Gradle settings. Runs after d4rken-org/.github/actions/android-setup, which sets up Java, the Android SDK and Gradle.'
 runs:
   using: "composite"
   steps:
@@ -20,70 +11,6 @@ runs:
         echo "org.gradle.workers.max=4" >> ~/.gradle/gradle.properties
         echo "kotlin.daemon.jvmargs=-Xmx2g" >> ~/.gradle/gradle.properties
 
-    - name: Set up JDK 21
-      uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 #v5.2.0
-      with:
-        java-version: '21'
-        distribution: 'temurin'
-
     - name: Grant execute permission for gradlew
       shell: bash
       run: chmod +x gradlew
-
-    - name: Cache Gradle Wrapper
-      uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 #v5.0.3
-      with:
-        path: |
-          ~/.gradle/wrapper
-          !~/.gradle/wrapper/dists/**/gradle*.zip
-        key: ${{ runner.os }}-gradle-wrapper-${{ hashFiles('**/gradle-wrapper.properties') }}
-        restore-keys: |
-          ${{ runner.os }}-gradle-wrapper-
-
-    - name: Cache Gradle Dependencies
-      uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 #v5.0.3
-      with:
-        path: |
-          ~/.gradle/caches
-        key: ${{ runner.os }}-gradle-caches-${{ hashFiles('**/*.gradle*', 'gradle/libs.versions.toml', '**/gradle-wrapper.properties', 'buildSrc/**/*.kt') }}
-        restore-keys: |
-          ${{ runner.os }}-gradle-caches-
-
-    - name: Resolve Robolectric cache key
-      if: inputs.robolectric-cache-scope != ''
-      id: robolectric-key
-      shell: bash
-      env:
-        ROBOLECTRIC_CACHE_SCOPE: ${{ inputs.robolectric-cache-scope }}
-      run: |
-        version=$(sed -n 's/^robolectric[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' gradle/libs.versions.toml | head -n1)
-        if [ -z "$version" ]; then
-          echo "::error::Could not read the robolectric version from gradle/libs.versions.toml"
-          exit 1
-        fi
-        prefix="${RUNNER_OS}-robolectric-sdks-${ROBOLECTRIC_CACHE_SCOPE}-${version}-"
-        echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
-        echo "ROBOLECTRIC_CACHE_PREFIX=$prefix" >> "$GITHUB_ENV"
-
-    - name: Restore Robolectric Android SDK jars
-      if: inputs.robolectric-cache-scope != ''
-      uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 #v5.0.3
-      with:
-        path: ~/.m2/repository/org/robolectric
-        key: ${{ steps.robolectric-key.outputs.prefix }}
-        restore-keys: ${{ steps.robolectric-key.outputs.prefix }}
-
-    - name: Record restored Robolectric jars
-      if: inputs.robolectric-cache-scope != ''
-      shell: bash
-      run: |
-        dir="$HOME/.m2/repository/org/robolectric"
-        echo "Robolectric jars present after restore:"
-        if [ -d "$dir" ]; then
-          (cd "$dir" && find . -name '*.jar' | sort | sed 's/^/  /')
-          fingerprint=$(cd "$dir" && find . -name '*.jar' | sort | sha256sum | cut -d' ' -f1)
-        else
-          echo "  (none)"
-          fingerprint=empty
-        fi
-        echo "ROBOLECTRIC_INVENTORY_BEFORE=$fingerprint" >> "$GITHUB_ENV"
