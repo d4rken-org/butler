@@ -50,31 +50,13 @@ jobs:
         uses: d4rken-org/.github/actions/android-setup@76913f2f622f7c0f2e6fc020ee9aaf455753b29b
       - name: Setup project and build environment
         uses: ./.github/actions/common-setup
-      - name: Start the dependency report
-        uses: ./.github/actions/dependency-report
-        with:
-          mode: start
 
       - name: Build modules
         run: ./gradlew ${{ matrix.module }}:assemble${{ matrix.flavor }}${{ matrix.variant }}
 
-      - name: Report dependency downloads
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/dependency-report
-        with:
-          mode: report
-          label: 'Build apps (${{ matrix.flavor }}, ${{ matrix.variant }}, ${{ matrix.module }}): Build modules'
-
       - name: Build and test SAF test provider
         if: matrix.flavor == 'Foss'
         run: ./gradlew :saf-test-provider:assembleDebug :saf-test-provider:testDebugUnitTest
-
-      - name: Report dependency downloads
-        if: ${{ !cancelled() && matrix.flavor == 'Foss' }}
-        uses: ./.github/actions/dependency-report
-        with:
-          mode: report
-          label: 'Build apps (${{ matrix.flavor }}, ${{ matrix.variant }}, ${{ matrix.module }}): Build and test SAF test provider'
 
   test-modules:
     name: Unit tests
@@ -96,20 +78,9 @@ jobs:
         uses: d4rken-org/.github/actions/android-setup@76913f2f622f7c0f2e6fc020ee9aaf455753b29b
       - name: Setup project and build environment
         uses: ./.github/actions/common-setup
-      - name: Start the dependency report
-        uses: ./.github/actions/dependency-report
-        with:
-          mode: start
 
       - name: Test modules
         run: ./gradlew ${{ matrix.flavor }}${{ matrix.variant }}UnitTest
-
-      - name: Report dependency downloads
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/dependency-report
-        with:
-          mode: report
-          label: 'Unit tests (${{ matrix.variant }}, ${{ matrix.flavor }}): Test modules'
 
       - name: Verify Room schemas are committed
         run: |
@@ -224,10 +195,6 @@ jobs:
         uses: d4rken-org/.github/actions/android-setup@76913f2f622f7c0f2e6fc020ee9aaf455753b29b
       - name: Setup project and build environment
         uses: ./.github/actions/common-setup
-      - name: Start the dependency report
-        uses: ./.github/actions/dependency-report
-        with:
-          mode: start
 
       - name: Verify Docker is available
         run: docker info
@@ -236,22 +203,8 @@ jobs:
       - name: Run SMBJ and Kotlin contracts with coverage
         run: ./gradlew :lib-smb:koverXmlReport :lib-smb:koverHtmlReport
 
-      - name: Report dependency downloads
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/dependency-report
-        with:
-          mode: report
-          label: 'SMB integration (Docker): Run SMBJ and Kotlin contracts with coverage'
-
       - name: Exercise the app gateway against Samba
         run: ./gradlew :app-common-io:testFossDebugUnitTest --tests '*SmbGatewayIntegrationTest' --rerun --no-build-cache
-
-      - name: Report dependency downloads
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/dependency-report
-        with:
-          mode: report
-          label: 'SMB integration (Docker): Exercise the app gateway against Samba'
 
       - name: Require executed integration suites and summarize coverage
         run: |
@@ -331,10 +284,6 @@ jobs:
         uses: d4rken-org/.github/actions/android-setup@76913f2f622f7c0f2e6fc020ee9aaf455753b29b
       - name: Setup project and build environment
         uses: ./.github/actions/common-setup
-      - name: Start the dependency report
-        uses: ./.github/actions/dependency-report
-        with:
-          mode: start
 
       - name: Verify Docker is available
         run: docker info
@@ -345,22 +294,8 @@ jobs:
       - name: Run MINA and sshj contracts with coverage
         run: ./gradlew :lib-ssh:koverXmlReport :lib-ssh:koverHtmlReport
 
-      - name: Report dependency downloads
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/dependency-report
-        with:
-          mode: report
-          label: 'SFTP integration (Docker): Run MINA and sshj contracts with coverage'
-
       - name: Exercise the app gateway against OpenSSH
         run: ./gradlew :app-common-io:testFossDebugUnitTest --tests '*SftpGatewayIntegrationTest' --rerun --no-build-cache
-
-      - name: Report dependency downloads
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/dependency-report
-        with:
-          mode: report
-          label: 'SFTP integration (Docker): Exercise the app gateway against OpenSSH'
 
       - name: Require executed integration suites and summarize coverage and performance
         run: |
@@ -463,10 +398,6 @@ jobs:
         uses: d4rken-org/.github/actions/android-setup@76913f2f622f7c0f2e6fc020ee9aaf455753b29b
       - name: Setup project and build environment
         uses: ./.github/actions/common-setup
-      - name: Start the dependency report
-        uses: ./.github/actions/dependency-report
-        with:
-          mode: start
 
       - name: Verify Docker is available
         run: docker info
@@ -476,22 +407,8 @@ jobs:
       - name: Run WebDAV unit tests and contracts with coverage
         run: ./gradlew :lib-webdav:koverXmlReport :lib-webdav:koverHtmlReport
 
-      - name: Report dependency downloads
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/dependency-report
-        with:
-          mode: report
-          label: 'WebDAV integration (Docker): Run WebDAV unit tests and contracts with coverage'
-
       - name: Exercise the app gateway against the fake WebDAV server
         run: ./gradlew :app-common-io:testFossDebugUnitTest --tests '*WebDavGatewayIntegrationTest' --rerun --no-build-cache
-
-      - name: Report dependency downloads
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/dependency-report
-        with:
-          mode: report
-          label: 'WebDAV integration (Docker): Exercise the app gateway against the fake WebDAV server'
 
       - name: Require executed integration suites and summarize coverage
         run: |
@@ -570,21 +487,10 @@ jobs:
         uses: d4rken-org/.github/actions/android-setup@76913f2f622f7c0f2e6fc020ee9aaf455753b29b
       - name: Setup project and build environment
         uses: ./.github/actions/common-setup
-      - name: Start the dependency report
-        uses: ./.github/actions/dependency-report
-        with:
-          mode: start
 
       # Kover's report runs only the test task; rarSweep, rarFuzz and rarPerf stay local.
       - name: Run RAR unit and hostile-input tests with coverage
         run: ./gradlew :lib-rar:koverXmlReport :lib-rar:koverHtmlReport
-
-      - name: Report dependency downloads
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/dependency-report
-        with:
-          mode: report
-          label: 'RAR library: Run RAR unit and hostile-input tests with coverage'
 
       - name: Require executed test suites and summarize coverage
         run: |
