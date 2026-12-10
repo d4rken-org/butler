@@ -190,6 +190,8 @@
     <string name="updater_check_enabled_setting_description">Επιτρέψτε στο Butler να ελέγχει διαδικτυακά αν είναι διαθέσιμη νέα έκδοση.</string>
     <string name="motd_check_enabled_setting_title">Έλεγχος ανακοινώσεων</string>
     <string name="motd_check_enabled_setting_description">Επιτρέψτε στο Butler να λαμβάνει σημαντικά μηνύματα από τον προγραμματιστή.</string>
+    <string name="onboarding_guided_tours_title">Καθοδηγούμενες περιηγήσεις</string>
+    <string name="onboarding_guided_tours_description">Εμφάνιση σύντομων συμβουλών την πρώτη φορά που χρησιμοποιείτε τμήματα του Butler. Χρησιμοποιήστε την «Επαναφορά καθοδηγούμενων περιηγήσεων» στις Ρυθμίσεις για να τις δείτε ξανά.</string>
     <string name="motd_card_header">Ανακοίνωση</string>
 
     <string name="confirm_exit_setting_title">Επιβεβαίωση εξόδου</string>

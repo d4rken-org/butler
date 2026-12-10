@@ -43,6 +43,7 @@ fun OnboardingScreenHost(vm: OnboardingViewModel = hiltViewModel()) {
             state = state,
             onUpdateCheckChange = { vm.setUpdateCheckEnabled(it) },
             onMotdCheckChange = { vm.setMotdCheckEnabled(it) },
+            onGuidedToursChange = { vm.setGuidedToursEnabled(it) },
             onReadPrivacyPolicy = { vm.readPrivacyPolicy() },
             onFinishOnboarding = vm::completeOnboarding,
         )
@@ -54,6 +55,7 @@ internal fun OnboardingScreen(
     state: OnboardingViewModel.State,
     onUpdateCheckChange: (Boolean) -> Unit,
     onMotdCheckChange: (Boolean) -> Unit,
+    onGuidedToursChange: (Boolean) -> Unit,
     onReadPrivacyPolicy: () -> Unit,
     onFinishOnboarding: () -> Unit,
 ) {
@@ -129,6 +131,8 @@ internal fun OnboardingScreen(
                         onUpdateCheckChange = onUpdateCheckChange,
                         isMotdCheckEnabled = state.isMotdCheckEnabled,
                         onMotdCheckChange = onMotdCheckChange,
+                        isGuidedToursEnabled = state.isGuidedToursEnabled,
+                        onGuidedToursChange = onGuidedToursChange,
                         onReadPrivacyPolicy = onReadPrivacyPolicy,
                         onAccept = { onFinishOnboarding() }
                     )
@@ -145,6 +149,7 @@ private fun OnboardingScreenBetaPreview() {
         state = OnboardingViewModel.State(isBeta = true),
         onUpdateCheckChange = {},
         onMotdCheckChange = {},
+        onGuidedToursChange = {},
         onReadPrivacyPolicy = {},
         onFinishOnboarding = {},
     )
@@ -158,6 +163,7 @@ private fun OnboardingScreenReleasePreview() {
         state = OnboardingViewModel.State(isBeta = false),
         onUpdateCheckChange = {},
         onMotdCheckChange = {},
+        onGuidedToursChange = {},
         onReadPrivacyPolicy = {},
         onFinishOnboarding = {},
     )

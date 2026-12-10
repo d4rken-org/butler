@@ -201,6 +201,8 @@
     <string name="updater_check_enabled_setting_description">Consenti a Butler di verificare online se è disponibile una nuova versione.</string>
     <string name="motd_check_enabled_setting_title">Controlla annunci</string>
     <string name="motd_check_enabled_setting_description">Consenti a Butler di recuperare messaggi importanti dallo sviluppatore.</string>
+    <string name="onboarding_guided_tours_title">Tour guidati</string>
+    <string name="onboarding_guided_tours_description">Mostra brevi suggerimenti la prima volta che usi alcune parti di Butler. Usa \"Reimposta i tour guidati\" nelle Impostazioni per rivederli.</string>
     <string name="motd_card_header">Annuncio</string>
 
     <string name="confirm_exit_setting_title">Conferma uscita</string>

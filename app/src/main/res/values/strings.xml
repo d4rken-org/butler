@@ -205,6 +205,8 @@
     <string name="updater_check_enabled_setting_description">Allow Butler to check online if a new version is available.</string>
     <string name="motd_check_enabled_setting_title">Check announcements</string>
     <string name="motd_check_enabled_setting_description">Allow Butler to fetch important messages from the developer.</string>
+    <string name="onboarding_guided_tours_title">Guided tours</string>
+    <string name="onboarding_guided_tours_description">Show short tips the first time you use parts of Butler. Reset guided tours in Settings to see them again.</string>
     <string name="motd_card_header">Announcement</string>
 
     <string name="confirm_exit_setting_title">Confirm exit</string>

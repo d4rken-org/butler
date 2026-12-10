@@ -190,6 +190,8 @@
     <string name="updater_check_enabled_setting_description">อนุญาตให้ Butler ตรวจสอบออนไลน์ว่ามีเวอร์ชันใหม่หรือไม่</string>
     <string name="motd_check_enabled_setting_title">ตรวจสอบประกาศ</string>
     <string name="motd_check_enabled_setting_description">อนุญาตให้ Butler ดึงข้อความสำคัญจากนักพัฒนา</string>
+    <string name="onboarding_guided_tours_title">ทัวร์แนะนำ</string>
+    <string name="onboarding_guided_tours_description">แสดงเคล็ดลับสั้นๆ เมื่อคุณใช้ส่วนต่างๆ ของ Butler เป็นครั้งแรก ใช้ \"รีเซ็ตทัวร์แนะนำ\" ในการตั้งค่าเพื่อดูอีกครั้ง</string>
     <string name="motd_card_header">ประกาศ</string>
 
     <string name="confirm_exit_setting_title">ยืนยันก่อนออก</string>

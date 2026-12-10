@@ -183,6 +183,8 @@
     <string name="updater_check_enabled_setting_description">Benarkan Butler menyemak dalam talian sama ada versi baharu tersedia.</string>
     <string name="motd_check_enabled_setting_title">Semak pengumuman</string>
     <string name="motd_check_enabled_setting_description">Benarkan Butler mendapatkan mesej penting daripada pembangun.</string>
+    <string name="onboarding_guided_tours_title">Panduan</string>
+    <string name="onboarding_guided_tours_description">Tunjukkan petua ringkas kali pertama anda menggunakan bahagian Butler. Gunakan \"Tetapkan semula panduan\" dalam Tetapan untuk melihatnya semula.</string>
     <string name="motd_card_header">Pengumuman</string>
     <string name="confirm_exit_setting_title">Sahkan keluar</string>
     <string name="confirm_exit_setting_description">Tunjukkan dialog pengesahan apabila keluar daripada aplikasi.</string>

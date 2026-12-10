@@ -203,6 +203,8 @@
     <string name="updater_check_enabled_setting_description">允許 Butler 上線檢查是否有新版本。</string>
     <string name="motd_check_enabled_setting_title">檢查公告</string>
     <string name="motd_check_enabled_setting_description">允許 Butler 取得開發者的重要訊息。</string>
+    <string name="onboarding_guided_tours_title">導覽教學</string>
+    <string name="onboarding_guided_tours_description">首次使用 Butler 的各項功能時顯示簡短提示。如需再次查看，請在設定中使用「重設導覽教學」。</string>
     <string name="motd_card_header">公告</string>
 
     <string name="confirm_exit_setting_title">確認結束</string>

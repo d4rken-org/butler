@@ -206,6 +206,8 @@
     <string name="updater_check_enabled_setting_description">కొత్త వెర్షన్ అందుబాటులో ఉందో లేదో ఆన్‌లైన్‌లో తనిఖీ చేయడానికి Butlerను అనుమతించండి.</string>
     <string name="motd_check_enabled_setting_title">ప్రకటనలను తనిఖీ చేయండి</string>
     <string name="motd_check_enabled_setting_description">డెవలపర్ నుంచి ముఖ్యమైన సందేశాలను పొందడానికి Butlerను అనుమతించండి.</string>
+    <string name="onboarding_guided_tours_title">పరిచయ పర్యటనలు</string>
+    <string name="onboarding_guided_tours_description">Butlerలోని భాగాలను మొదటిసారి ఉపయోగించినప్పుడు చిన్న చిట్కాలను చూపుతుంది. వాటిని మళ్లీ చూడటానికి సెట్టింగ్‌లలో \"పరిచయ పర్యటనలను రీసెట్ చేయండి\" ఉపయోగించండి.</string>
     <string name="motd_card_header">ప్రకటన</string>
 
     <string name="confirm_exit_setting_title">నిష్క్రమణను నిర్ధారించండి</string>

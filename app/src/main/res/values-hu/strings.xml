@@ -183,6 +183,8 @@
     <string name="updater_check_enabled_setting_description">A Butler ellenőrizheti az interneten, hogy elérhető-e új verzió.</string>
     <string name="motd_check_enabled_setting_title">Közlemények keresése</string>
     <string name="motd_check_enabled_setting_description">A Butler letöltheti a fejlesztő fontos üzeneteit.</string>
+    <string name="onboarding_guided_tours_title">Bemutatók</string>
+    <string name="onboarding_guided_tours_description">Rövid tippek megjelenítése, amikor először használod a Butler egyes részeit. A Beállításokban a „Bemutatók visszaállítása” lehetőséggel újra megjelennek.</string>
     <string name="motd_card_header">Közlemény</string>
     <string name="confirm_exit_setting_title">Kilépés megerősítése</string>
     <string name="confirm_exit_setting_description">Megerősítő párbeszédablak megjelenítése az alkalmazásból való kilépéskor.</string>

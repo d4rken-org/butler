@@ -206,6 +206,8 @@
     <string name="updater_check_enabled_setting_description">Permitir que o Butler verifique online se há uma nova versão disponível.</string>
     <string name="motd_check_enabled_setting_title">Verificar anúncios</string>
     <string name="motd_check_enabled_setting_description">Permitir que o Butler obtenha mensagens importantes do programador.</string>
+    <string name="onboarding_guided_tours_title">Visitas guiadas</string>
+    <string name="onboarding_guided_tours_description">Mostra dicas curtas na primeira vez que utiliza partes do Butler. Utilize \"Repor visitas guiadas\" nas Definições para as ver novamente.</string>
     <string name="motd_card_header">Anúncio</string>
 
     <string name="confirm_exit_setting_title">Confirmar saída</string>

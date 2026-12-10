@@ -206,6 +206,8 @@
     <string name="updater_check_enabled_setting_description">Tillad Butler at undersøge online, om en ny version er tilgængelig.</string>
     <string name="motd_check_enabled_setting_title">Se efter meddelelser</string>
     <string name="motd_check_enabled_setting_description">Tillad Butler at hente vigtige meddelelser fra udvikleren.</string>
+    <string name="onboarding_guided_tours_title">Guidede rundvisninger</string>
+    <string name="onboarding_guided_tours_description">Vis korte tips første gang, du bruger dele af Butler. Brug \"Nulstil guidede rundvisninger\" i Indstillinger for at se dem igen.</string>
     <string name="motd_card_header">Meddelelse</string>
 
     <string name="confirm_exit_setting_title">Bekræft afslutning</string>
