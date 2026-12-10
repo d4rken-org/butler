@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.PreviewWrapper as ComposePreviewWrapper
 import androidx.compose.ui.unit.dp
 import eu.darken.butler.R
@@ -47,6 +49,8 @@ internal fun PrivacyPage(
     onUpdateCheckChange: (Boolean) -> Unit,
     isMotdCheckEnabled: Boolean,
     onMotdCheckChange: (Boolean) -> Unit,
+    isGuidedToursEnabled: Boolean,
+    onGuidedToursChange: (Boolean) -> Unit,
     onReadPrivacyPolicy: () -> Unit = {},
     onAccept: () -> Unit
 ) {
@@ -104,61 +108,26 @@ internal fun PrivacyPage(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = stringResource(R.string.updater_check_enabled_setting_title),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Switch(
-                            checked = isUpdateCheckEnabled,
-                            onCheckedChange = onUpdateCheckChange
-                        )
-                    }
-                    Text(
-                        text = stringResource(R.string.updater_check_enabled_setting_description),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                        modifier = Modifier.padding(start = 0.dp, top = 2.dp, end = 0.dp, bottom = 0.dp)
-                    )
-                }
+                OnboardingSwitchRow(
+                    title = stringResource(R.string.updater_check_enabled_setting_title),
+                    description = stringResource(R.string.updater_check_enabled_setting_description),
+                    checked = isUpdateCheckEnabled,
+                    onCheckedChange = onUpdateCheckChange,
+                )
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = stringResource(R.string.motd_check_enabled_setting_title),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Switch(
-                            checked = isMotdCheckEnabled,
-                            onCheckedChange = onMotdCheckChange
-                        )
-                    }
-                    Text(
-                        text = stringResource(R.string.motd_check_enabled_setting_description),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                        modifier = Modifier.padding(start = 0.dp, top = 2.dp, end = 0.dp, bottom = 0.dp)
-                    )
-                }
+                OnboardingSwitchRow(
+                    title = stringResource(R.string.motd_check_enabled_setting_title),
+                    description = stringResource(R.string.motd_check_enabled_setting_description),
+                    checked = isMotdCheckEnabled,
+                    onCheckedChange = onMotdCheckChange,
+                )
+
+                OnboardingSwitchRow(
+                    title = stringResource(R.string.onboarding_guided_tours_title),
+                    description = stringResource(R.string.onboarding_guided_tours_description),
+                    checked = isGuidedToursEnabled,
+                    onCheckedChange = onGuidedToursChange,
+                )
 
                 Spacer(modifier = Modifier.height(24.dp))
             }
@@ -185,6 +154,60 @@ internal fun PrivacyPage(
     }
 }
 
+@Composable
+private fun OnboardingSwitchRow(
+    modifier: Modifier = Modifier,
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            )
+            .padding(vertical = 8.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Switch(
+                checked = checked,
+                onCheckedChange = null,
+            )
+        }
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+            modifier = Modifier.padding(top = 2.dp),
+        )
+    }
+}
+
+@Preview2
+@ComposePreviewWrapper(ButlerPreviewWrapper::class)
+@Composable
+private fun OnboardingSwitchRowPreview() {
+    OnboardingSwitchRow(
+        title = "Check for updates",
+        description = "Allow Butler to check online if a new version is available.",
+        checked = true,
+        onCheckedChange = {},
+    )
+}
+
 @Preview2
 @ComposePreviewWrapper(ButlerPreviewWrapper::class)
 @Composable
@@ -194,6 +217,8 @@ private fun PrivacyPagePreview() {
         onUpdateCheckChange = {},
         isMotdCheckEnabled = true,
         onMotdCheckChange = {},
+        isGuidedToursEnabled = true,
+        onGuidedToursChange = {},
         onAccept = {},
     )
 }

@@ -200,6 +200,8 @@
     <string name="updater_check_enabled_setting_description">السماح لـ Butler بالتحقق عبر الإنترنت من توفر إصدار جديد.</string>
     <string name="motd_check_enabled_setting_title">التحقق من الإعلانات</string>
     <string name="motd_check_enabled_setting_description">السماح لـ Butler بجلب الرسائل المهمة من المطوّر.</string>
+    <string name="onboarding_guided_tours_title">الجولات الإرشادية</string>
+    <string name="onboarding_guided_tours_description">اعرض نصائح قصيرة عند أول استخدام لأجزاء من Butler. استخدم «إعادة ضبط الجولات الإرشادية» في الإعدادات لرؤيتها مجددًا.</string>
     <string name="motd_card_header">إعلان</string>
 
     <string name="confirm_exit_setting_title">تأكيد الخروج</string>

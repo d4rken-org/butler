@@ -206,6 +206,8 @@
     <string name="updater_check_enabled_setting_description">La Butler sjekke på nettet om en ny versjon er tilgjengelig.</string>
     <string name="motd_check_enabled_setting_title">Se etter kunngjøringer</string>
     <string name="motd_check_enabled_setting_description">La Butler hente viktige meldinger fra utvikleren.</string>
+    <string name="onboarding_guided_tours_title">Omvisninger</string>
+    <string name="onboarding_guided_tours_description">Vis korte tips første gang du bruker deler av Butler. Bruk «Tilbakestill omvisninger» i Innstillinger for å se dem igjen.</string>
     <string name="motd_card_header">Kunngjøring</string>
 
     <string name="confirm_exit_setting_title">Bekreft avslutning</string>

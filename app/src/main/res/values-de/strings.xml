@@ -199,6 +199,8 @@
     <string name="updater_check_enabled_setting_description">Butler erlauben, online nach einer neuen Version zu suchen.</string>
     <string name="motd_check_enabled_setting_title">Nach Ankündigungen suchen</string>
     <string name="motd_check_enabled_setting_description">Butler erlauben, wichtige Nachrichten des Entwicklers abzurufen.</string>
+    <string name="onboarding_guided_tours_title">Einführungstouren</string>
+    <string name="onboarding_guided_tours_description">Zeigt kurze Tipps, wenn Du Teile von Butler zum ersten Mal verwendest. Mit „Einführungstouren zurücksetzen“ in den Einstellungen siehst Du sie erneut.</string>
     <string name="motd_card_header">Ankündigung</string>
 
     <string name="confirm_exit_setting_title">Beenden bestätigen</string>

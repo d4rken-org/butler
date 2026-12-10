@@ -205,6 +205,8 @@
     <string name="updater_check_enabled_setting_description">নতুন সংস্করণ আছে কি না Butler-কে অনলাইনে পরীক্ষা করতে দিন।</string>
     <string name="motd_check_enabled_setting_title">ঘোষণা পরীক্ষা করুন</string>
     <string name="motd_check_enabled_setting_description">ডেভেলপারের গুরুত্বপূর্ণ বার্তা Butler-কে আনতে দিন।</string>
+    <string name="onboarding_guided_tours_title">নির্দেশিত পরিচিতি</string>
+    <string name="onboarding_guided_tours_description">Butler-এর কোনো অংশ প্রথমবার ব্যবহার করার সময় ছোট টিপস দেখান। আবার দেখতে সেটিংসে \"নির্দেশিত পরিচিতি রিসেট করুন\" ব্যবহার করুন।</string>
     <string name="motd_card_header">ঘোষণা</string>
 
     <string name="confirm_exit_setting_title">বের হওয়া নিশ্চিত করুন</string>

@@ -201,6 +201,8 @@
     <string name="updater_check_enabled_setting_description">Pozwól Butler sprawdzać online, czy dostępna jest nowa wersja.</string>
     <string name="motd_check_enabled_setting_title">Sprawdzaj ogłoszenia</string>
     <string name="motd_check_enabled_setting_description">Pozwól Butler pobierać ważne wiadomości od dewelopera.</string>
+    <string name="onboarding_guided_tours_title">Przewodniki</string>
+    <string name="onboarding_guided_tours_description">Pokazuj krótkie wskazówki przy pierwszym użyciu części Butlera. Aby zobaczyć je ponownie, użyj opcji „Zresetuj przewodniki” w Ustawieniach.</string>
     <string name="motd_card_header">Ogłoszenie</string>
 
     <string name="confirm_exit_setting_title">Potwierdź wyjście</string>

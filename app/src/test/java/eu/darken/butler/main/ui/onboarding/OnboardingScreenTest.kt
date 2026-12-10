@@ -1,12 +1,18 @@
 package eu.darken.butler.main.ui.onboarding
 
 import android.content.Context
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import eu.darken.butler.R
 import eu.darken.butler.common.compose.PreviewWrapper
 import eu.darken.butler.main.ui.onboarding.OnboardingViewModel.State.Page
+import io.kotest.matchers.shouldBe
 import org.junit.Test
 import testhelpers.ComposeTest
 
@@ -17,12 +23,22 @@ class OnboardingScreenTest : ComposeTest() {
 
     private fun string(id: Int, vararg args: Any) = context.getString(id, *args)
 
-    private fun show(isBeta: Boolean, startPage: Page = Page.WELCOME) = composeTestRule.setContent {
+    private fun show(
+        isBeta: Boolean,
+        startPage: Page = Page.WELCOME,
+        isGuidedToursEnabled: Boolean = true,
+        onGuidedToursChange: (Boolean) -> Unit = {},
+    ) = composeTestRule.setContent {
         PreviewWrapper {
             OnboardingScreen(
-                state = OnboardingViewModel.State(isBeta = isBeta, startPage = startPage),
+                state = OnboardingViewModel.State(
+                    isBeta = isBeta,
+                    startPage = startPage,
+                    isGuidedToursEnabled = isGuidedToursEnabled,
+                ),
                 onUpdateCheckChange = {},
                 onMotdCheckChange = {},
+                onGuidedToursChange = onGuidedToursChange,
                 onReadPrivacyPolicy = {},
                 onFinishOnboarding = {},
             )
@@ -100,5 +116,36 @@ class OnboardingScreenTest : ComposeTest() {
 
         composeTestRule.onNodeWithText(string(R.string.onboarding_welcome_action)).assertExists()
         composeTestRule.onNodeWithText(string(R.string.onboarding_progress_step, 1, 3)).assertExists()
+    }
+
+    private fun toursSwitch() = composeTestRule.onNode(
+        isToggleable() and hasText(string(R.string.onboarding_guided_tours_title))
+    )
+
+    @Test
+    fun `turning guided tours off on the privacy page reports false`() {
+        val changes = mutableListOf<Boolean>()
+        show(isBeta = false, startPage = Page.PRIVACY, onGuidedToursChange = { changes += it })
+
+        toursSwitch().assertIsOn()
+        toursSwitch().performScrollTo().performClick()
+
+        changes shouldBe listOf(false)
+    }
+
+    @Test
+    fun `turning guided tours back on on the privacy page reports true`() {
+        val changes = mutableListOf<Boolean>()
+        show(
+            isBeta = false,
+            startPage = Page.PRIVACY,
+            isGuidedToursEnabled = false,
+            onGuidedToursChange = { changes += it },
+        )
+
+        toursSwitch().assertIsOff()
+        toursSwitch().performScrollTo().performClick()
+
+        changes shouldBe listOf(true)
     }
 }

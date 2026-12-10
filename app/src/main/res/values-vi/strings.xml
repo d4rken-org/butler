@@ -190,6 +190,8 @@
     <string name="updater_check_enabled_setting_description">Cho phép Butler kiểm tra trực tuyến xem có phiên bản mới hay không.</string>
     <string name="motd_check_enabled_setting_title">Kiểm tra thông báo</string>
     <string name="motd_check_enabled_setting_description">Cho phép Butler lấy các thông báo quan trọng từ nhà phát triển.</string>
+    <string name="onboarding_guided_tours_title">Hướng dẫn</string>
+    <string name="onboarding_guided_tours_description">Hiển thị mẹo ngắn khi bạn dùng các phần của Butler lần đầu. Dùng \"Đặt lại hướng dẫn\" trong Cài đặt để xem lại.</string>
     <string name="motd_card_header">Thông báo</string>
 
     <string name="confirm_exit_setting_title">Xác nhận khi thoát</string>

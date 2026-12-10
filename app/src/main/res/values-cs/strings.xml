@@ -190,6 +190,8 @@
     <string name="updater_check_enabled_setting_description">Povolit Butlerovi online kontrolu dostupnosti nové verze.</string>
     <string name="motd_check_enabled_setting_title">Kontrolovat oznámení</string>
     <string name="motd_check_enabled_setting_description">Povolit Butlerovi stahovat důležité zprávy od vývojáře.</string>
+    <string name="onboarding_guided_tours_title">Prohlídky</string>
+    <string name="onboarding_guided_tours_description">Zobrazovat krátké tipy při prvním použití částí aplikace Butler. Znovu je zobrazíte volbou „Resetovat prohlídky“ v Nastavení.</string>
     <string name="motd_card_header">Oznámení</string>
 
     <string name="confirm_exit_setting_title">Potvrdit ukončení</string>

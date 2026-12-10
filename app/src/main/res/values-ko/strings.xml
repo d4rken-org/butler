@@ -190,6 +190,8 @@
     <string name="updater_check_enabled_setting_description">Butler가 온라인에서 새 버전이 있는지 확인하도록 허용합니다.</string>
     <string name="motd_check_enabled_setting_title">공지사항 확인</string>
     <string name="motd_check_enabled_setting_description">Butler가 개발자의 중요한 메시지를 가져오도록 허용합니다.</string>
+    <string name="onboarding_guided_tours_title">가이드 투어</string>
+    <string name="onboarding_guided_tours_description">Butler의 기능을 처음 사용할 때 짧은 도움말을 표시합니다. 다시 보려면 설정에서 \"가이드 투어 초기화\"를 사용하세요.</string>
     <string name="motd_card_header">공지사항</string>
 
     <string name="confirm_exit_setting_title">종료 확인</string>

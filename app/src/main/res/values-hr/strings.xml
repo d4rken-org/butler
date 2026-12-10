@@ -206,6 +206,8 @@
     <string name="updater_check_enabled_setting_description">Dopusti Butleru da na internetu provjeri je li dostupna nova verzija.</string>
     <string name="motd_check_enabled_setting_title">Provjeravaj objave</string>
     <string name="motd_check_enabled_setting_description">Dopusti Butleru da dohvati važne poruke razvojnog programera.</string>
+    <string name="onboarding_guided_tours_title">Vođeni obilasci</string>
+    <string name="onboarding_guided_tours_description">Prikaži kratke savjete pri prvom korištenju dijelova Butlera. Za ponovni prikaz upotrijebi „Vrati vođene obilaske na početno” u Postavkama.</string>
     <string name="motd_card_header">Objava</string>
 
     <string name="confirm_exit_setting_title">Potvrdi izlaz</string>

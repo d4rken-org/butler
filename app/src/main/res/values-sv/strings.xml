@@ -202,6 +202,8 @@
     <string name="updater_check_enabled_setting_description">Tillåt Butler att kontrollera på nätet om en ny version finns tillgänglig.</string>
     <string name="motd_check_enabled_setting_title">Sök efter meddelanden</string>
     <string name="motd_check_enabled_setting_description">Tillåt Butler att hämta viktiga meddelanden från utvecklaren.</string>
+    <string name="onboarding_guided_tours_title">Rundturer</string>
+    <string name="onboarding_guided_tours_description">Visa korta tips första gången du använder delar av Butler. Använd ”Återställ rundturer” i Inställningar för att se dem igen.</string>
     <string name="motd_card_header">Meddelande</string>
 
     <string name="confirm_exit_setting_title">Bekräfta avslut</string>

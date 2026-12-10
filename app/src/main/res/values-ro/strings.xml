@@ -183,6 +183,8 @@
     <string name="updater_check_enabled_setting_description">Permite aplicației Butler să verifice online dacă este disponibilă o versiune nouă.</string>
     <string name="motd_check_enabled_setting_title">Verifică anunțurile</string>
     <string name="motd_check_enabled_setting_description">Permite aplicației Butler să preia mesaje importante de la dezvoltator.</string>
+    <string name="onboarding_guided_tours_title">Tururi ghidate</string>
+    <string name="onboarding_guided_tours_description">Afișează sfaturi scurte prima dată când folosești părți din Butler. Folosește „Resetează tururile ghidate” din Setări pentru a le vedea din nou.</string>
     <string name="motd_card_header">Anunț</string>
     <string name="confirm_exit_setting_title">Confirmă ieșirea</string>
     <string name="confirm_exit_setting_description">Arată un dialog de confirmare la ieșirea din aplicație.</string>

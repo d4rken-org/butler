@@ -206,6 +206,8 @@
     <string name="updater_check_enabled_setting_description">Butler کو آن لائن جانچنے دیں کہ نیا ورژن دستیاب ہے یا نہیں۔</string>
     <string name="motd_check_enabled_setting_title">اعلانات کی جانچ کریں</string>
     <string name="motd_check_enabled_setting_description">Butler کو ڈویلپر کے اہم پیغامات حاصل کرنے دیں۔</string>
+    <string name="onboarding_guided_tours_title">رہنمائی کے دورے</string>
+    <string name="onboarding_guided_tours_description">Butler کے حصوں کو پہلی بار استعمال کرنے پر مختصر تجاویز دکھائیں۔ انہیں دوبارہ دیکھنے کے لیے ترتیبات میں \"رہنمائی کے دورے ازسرنو ترتیب دیں\" استعمال کریں۔</string>
     <string name="motd_card_header">اعلان</string>
 
     <string name="confirm_exit_setting_title">باہر نکلنے کی تصدیق</string>

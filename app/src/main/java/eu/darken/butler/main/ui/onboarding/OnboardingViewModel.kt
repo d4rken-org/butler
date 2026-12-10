@@ -9,11 +9,14 @@ import eu.darken.butler.common.datastore.value
 import eu.darken.butler.common.debug.logging.log
 import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.common.navigation.Nav
+import eu.darken.butler.common.tour.TourSettings
 import eu.darken.butler.common.ui.ViewModel4
 import eu.darken.butler.main.core.GeneralSettings
 import eu.darken.butler.main.core.motd.MotdSettings
 import eu.darken.butler.workspace.ui.workspaces.workspaces
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
@@ -21,6 +24,7 @@ class OnboardingViewModel @Inject constructor(
     dispatchers: DispatcherProvider,
     private val generalSettings: GeneralSettings,
     private val motdSettings: MotdSettings,
+    private val tourSettings: TourSettings,
     private val webpageTool: WebpageTool,
 ) : ViewModel4(dispatchers, logTag("Onboarding", "Screen", "VM")) {
 
@@ -28,21 +32,27 @@ class OnboardingViewModel @Inject constructor(
         generalSettings.isOnboardingCompleted.flow,
         generalSettings.isUpdateCheckEnabled.flow,
         motdSettings.isMotdEnabled.flow,
-    ) { isCompleted, isUpdateCheckEnabled, isMotdCheckEnabled ->
+        tourSettings.isGuidedToursEnabled.flow,
+    ) { isCompleted, isUpdateCheckEnabled, isMotdCheckEnabled, isGuidedToursEnabled ->
         State(
             isUpdateCheckEnabled = isUpdateCheckEnabled,
             isMotdCheckEnabled = isMotdCheckEnabled,
+            isGuidedToursEnabled = isGuidedToursEnabled,
         )
     }.asStateFlow()
 
-    fun completeOnboarding() = launch {
-        log(tag) { "completeOnboarding()" }
-        generalSettings.isOnboardingCompleted.value(true)
-        navTo(
-            Nav.Main.workspaces(),
-            popUpTo = Nav.Main.workspaces(),
-            inclusive = true
-        )
+    fun completeOnboarding() {
+        val pendingTourWrite = tourWrite
+        launch {
+            log(tag) { "completeOnboarding()" }
+            pendingTourWrite?.join()
+            generalSettings.isOnboardingCompleted.value(true)
+            navTo(
+                Nav.Main.workspaces(),
+                popUpTo = Nav.Main.workspaces(),
+                inclusive = true
+            )
+        }
     }
 
     fun setUpdateCheckEnabled(enabled: Boolean) = launch {
@@ -53,6 +63,18 @@ class OnboardingViewModel @Inject constructor(
     fun setMotdCheckEnabled(enabled: Boolean) = launch {
         log(tag) { "setMotdCheckEnabled($enabled)" }
         motdSettings.isMotdEnabled.value(enabled)
+    }
+
+    // The first tour can start right after onboarding, so Accept waits for the last requested write.
+    private var tourWrite: Job? = null
+
+    fun setGuidedToursEnabled(enabled: Boolean) {
+        log(tag) { "setGuidedToursEnabled($enabled)" }
+        val previous = tourWrite
+        tourWrite = vmScope.launch {
+            previous?.join()
+            tourSettings.isGuidedToursEnabled.value(enabled)
+        }
     }
 
     fun readPrivacyPolicy() = launch {
@@ -69,6 +91,7 @@ class OnboardingViewModel @Inject constructor(
         val startPage: Page = Page.WELCOME,
         val isUpdateCheckEnabled: Boolean = false,
         val isMotdCheckEnabled: Boolean = false,
+        val isGuidedToursEnabled: Boolean = true,
         val isBeta: Boolean = BuildConfigWrap.BUILD_TYPE != BuildConfigWrap.BuildType.RELEASE,
     ) {
 

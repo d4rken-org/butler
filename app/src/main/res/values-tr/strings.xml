@@ -191,6 +191,8 @@
     <string name="updater_check_enabled_setting_description">Butler\'ın yeni bir sürümün olup olmadığını çevrimiçi denetlemesine izin ver.</string>
     <string name="motd_check_enabled_setting_title">Duyuruları denetle</string>
     <string name="motd_check_enabled_setting_description">Butler\'ın geliştiriciden önemli mesajları almasına izin ver.</string>
+    <string name="onboarding_guided_tours_title">Kılavuzlu turlar</string>
+    <string name="onboarding_guided_tours_description">Butler\'ın bölümlerini ilk kez kullandığınızda kısa ipuçları gösterir. Yeniden görmek için Ayarlar\'daki \"Kılavuzlu turları sıfırla\" seçeneğini kullanın.</string>
     <string name="motd_card_header">Duyuru</string>
 
     <string name="confirm_exit_setting_title">Çıkışı onayla</string>

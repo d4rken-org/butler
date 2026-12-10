@@ -183,6 +183,8 @@
     <string name="updater_check_enabled_setting_description">Butler को ऑनलाइन नया संस्करण उपलब्ध होने की जाँच करने दें।</string>
     <string name="motd_check_enabled_setting_title">घोषणाएँ देखें</string>
     <string name="motd_check_enabled_setting_description">Butler को डेवलपर के महत्वपूर्ण संदेश लाने दें।</string>
+    <string name="onboarding_guided_tours_title">मार्गदर्शित परिचय</string>
+    <string name="onboarding_guided_tours_description">Butler के किसी हिस्से को पहली बार इस्तेमाल करने पर छोटे सुझाव दिखाएँ। इन्हें फिर से देखने के लिए सेटिंग्स में \"मार्गदर्शित परिचय रीसेट करें\" का उपयोग करें।</string>
     <string name="motd_card_header">घोषणा</string>
     <string name="confirm_exit_setting_title">बाहर निकलने की पुष्टि</string>
     <string name="confirm_exit_setting_description">ऐप से बाहर निकलते समय पुष्टि का संवाद दिखाएँ।</string>
