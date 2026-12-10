@@ -27,7 +27,7 @@ class FossUpdateChecker @Inject constructor(
         log(TAG) { "getLatest($channel) checking..." }
 
         val release: GithubApi.ReleaseInfo? = try {
-            if ((settings.lastReleaseCheck.value() - Clock.System.now()) < UPDATE_CHECK_INTERVAL) {
+            if ((Clock.System.now() - settings.lastReleaseCheck.value()) < UPDATE_CHECK_INTERVAL) {
                 log(TAG) { "Using cached release data" }
                 when (channel) {
                     UpdateChecker.Channel.BETA -> settings.lastReleaseBeta.value()
