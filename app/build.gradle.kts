@@ -146,6 +146,11 @@ android {
             // Build metadata of each sshd-* jar (via :lib-ssh).
             pickFirsts.add("META-INF/DEPENDENCIES")
         }
+        jniLibs {
+            // Package the prebuilt .so files from dependency AARs as shipped. Stripping them makes
+            // the APK depend on the build machine's NDK, which breaks reproducible builds.
+            keepDebugSymbols.add("**/*.so")
+        }
     }
 }
 
