@@ -53,3 +53,8 @@
 -keep class org.bouncycastle.jcajce.provider.symmetric.AES$* { <init>(); }
 -keep class org.bouncycastle.jcajce.provider.symmetric.PBEPBKDF2
 -keep class org.bouncycastle.jcajce.provider.symmetric.PBEPBKDF2$* { <init>(); }
+
+# Each constant overrides isSupported(). Unboxing the enum gives R8 several methods competing for one
+# name, and which one gets the plain name depends on thread scheduling, so the APK would differ
+# between build machines (seen with R8 9.3.16). Keeping the enum skips unboxing it.
+-keep enum org.apache.sshd.common.kex.BuiltinKEM
