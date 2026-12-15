@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import eu.darken.butler.common.files.LocalPath
 import eu.darken.butler.common.files.MimeInfo
 import eu.darken.butler.common.storage.DocumentUriResolver
+import eu.darken.butler.common.storage.MediaStoreUriResolver
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -36,16 +37,19 @@ class ExternalOpenRouterTest : BaseTest() {
 
     private lateinit var application: Application
     private val documentUriResolver = mockk<DocumentUriResolver>()
+    private val mediaStoreUriResolver = mockk<MediaStoreUriResolver>()
     private val importer = mockk<ExternalContentImporter>()
 
     @Before
     fun setup() {
         application = ApplicationProvider.getApplicationContext()
+        every { mediaStoreUriResolver.resolve(any()) } returns null
     }
 
     private fun create() = ExternalOpenRouter(
         context = application,
         documentUriResolver = documentUriResolver,
+        mediaStoreUriResolver = mediaStoreUriResolver,
         importer = importer,
         privatePathPrefixes = ExternalOpenRouter.PRIVATE_PATH_PREFIXES,
     )
@@ -285,6 +289,29 @@ class ExternalOpenRouterTest : BaseTest() {
         create().resolveForView(SourceRef.Content(uri), MimeInfo("image/png"), "x", null) shouldBe
             ViewTarget.Streamed(uri, "x", MimeInfo("image/png"), null)
         coVerify(exactly = 0) { importer.importToCache(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a MediaStore download is opened where it lies, so an archive can be browsed`() = runTest {
+        // What Chrome hands out when a finished download is opened.
+        val uri = Uri.parse("content://media/external/downloads/16")
+        val file = readableFile("test.zip")
+        every { mediaStoreUriResolver.resolve(uri) } returns LocalPath.build(file)
+
+        create().resolveForView(SourceRef.Content(uri), MimeInfo("application/zip"), "test.zip", 326L) shouldBe
+            ViewTarget.Stored(LocalPath.build(file.canonicalFile))
+        create().resolveLocation(SourceRef.Content(uri)) shouldBe LocalPath.build(file.canonicalFile)
+    }
+
+    @Test
+    fun `a MediaStore path in app-private storage is never opened as a path`() = runTest {
+        val uri = Uri.parse("content://media/external/file/7")
+        every { mediaStoreUriResolver.resolve(uri) } returns
+            LocalPath.build(File("/data/data/eu.darken.butler/files/x.zip"))
+
+        create().resolveLocation(SourceRef.Content(uri)).shouldBeNull()
+        create().resolveForView(SourceRef.Content(uri), MimeInfo("application/zip"), "x.zip", null) shouldBe
+            ViewTarget.Streamed(uri, "x.zip", MimeInfo("application/zip"), null)
     }
 
     @Test
