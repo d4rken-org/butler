@@ -13,6 +13,7 @@ import eu.darken.butler.common.files.LocalPath
 import eu.darken.butler.common.files.MimeInfo
 import eu.darken.butler.common.files.archive.ArchiveFormat
 import eu.darken.butler.common.storage.DocumentUriResolver
+import eu.darken.butler.common.storage.MediaStoreUriResolver
 import java.io.File
 import java.util.Locale
 import javax.inject.Inject
@@ -29,6 +30,7 @@ import javax.inject.Inject
 class ExternalOpenRouter internal constructor(
     private val context: Context,
     private val documentUriResolver: DocumentUriResolver,
+    private val mediaStoreUriResolver: MediaStoreUriResolver,
     private val importer: ExternalContentImporter,
     private val privatePathPrefixes: Set<String>,
 ) {
@@ -36,8 +38,9 @@ class ExternalOpenRouter internal constructor(
     @Inject constructor(
         @ApplicationContext context: Context,
         documentUriResolver: DocumentUriResolver,
+        mediaStoreUriResolver: MediaStoreUriResolver,
         importer: ExternalContentImporter,
-    ) : this(context, documentUriResolver, importer, PRIVATE_PATH_PREFIXES)
+    ) : this(context, documentUriResolver, mediaStoreUriResolver, importer, PRIVATE_PATH_PREFIXES)
 
     /**
      * Validates the inbound URI and classifies it. Returns null for anything Butler must not touch.
@@ -133,12 +136,12 @@ class ExternalOpenRouter internal constructor(
      * The real file this content lives in, if there is one. Null when it is only reachable through a
      * provider - what Butler would import into its cache has no location worth showing the user.
      *
-     * The resolver concatenates the document ID's sub-path without canonicalizing it, so its output
-     * is held to the same private-path rules as any other local path.
+     * Neither resolver canonicalizes what it returns (a document ID's sub-path, a MediaStore DATA
+     * column), so their output is held to the same private-path rules as any other local path.
      */
     fun resolveLocation(ref: SourceRef): LocalPath? = when (ref) {
         is SourceRef.Local -> ref.path
-        is SourceRef.Content -> documentUriResolver.resolve(ref.uri)
+        is SourceRef.Content -> (mediaStoreUriResolver.resolve(ref.uri) ?: documentUriResolver.resolve(ref.uri))
             ?.let { toLocalRef(it.file) as? SourceRef.Local }
             ?.path
     }
