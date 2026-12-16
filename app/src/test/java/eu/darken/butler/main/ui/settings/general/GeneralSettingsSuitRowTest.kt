@@ -12,6 +12,7 @@ import eu.darken.butler.R
 import eu.darken.butler.common.compose.PreviewWrapper
 import eu.darken.butler.common.compose.tour.GuidedTourController
 import eu.darken.butler.common.datastore.DataStoreValue
+import eu.darken.butler.common.files.mediastore.MediaIndexSettings
 import eu.darken.butler.common.locale.LocaleManager
 import eu.darken.butler.common.theming.ThemeColor
 import eu.darken.butler.common.theming.ThemeMode
@@ -84,6 +85,7 @@ class GeneralSettingsSuitRowTest : ComposeTest() {
                     onConfirmExitEnabledChange = {},
                     onAvoidDisplayCutoutChange = {},
                     onDocumentsProviderEnabledChange = {},
+                    onMediaIndexEnabledChange = {},
                     onNavigateToPreviews = {},
                     onNavigateToShortcuts = {},
                     onResetGuidedTours = {},
@@ -182,6 +184,9 @@ class GeneralSettingsSuitRowTest : ComposeTest() {
                 every { isMotdEnabled } returns mockk { every { flow } returns MutableStateFlow(true) }
             },
             documentsProviderSettings = mockk<DocumentsProviderSettings> {
+                every { isEnabled } returns mockk { every { flow } returns MutableStateFlow(true) }
+            },
+            mediaIndexSettings = mockk<MediaIndexSettings> {
                 every { isEnabled } returns mockk { every { flow } returns MutableStateFlow(true) }
             },
             upgradeRepo = mockk { every { upgradeInfo } returns flowOf(info) },

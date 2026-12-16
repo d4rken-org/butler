@@ -152,4 +152,8 @@
     <!-- Service connection errors -->
     <string name="service_connection_lost_error_title">File operation interrupted</string>
     <string name="service_connection_lost_error_message">The file operation service stopped unexpectedly. Please try again.</string>
+
+    <!-- Media index setting -->
+    <string name="media_index_enabled_title">Update media library</string>
+    <string name="media_index_enabled_desc">Let gallery and music apps see files Butler adds or changes</string>
 </resources>

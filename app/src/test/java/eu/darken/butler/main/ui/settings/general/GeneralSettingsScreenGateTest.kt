@@ -58,6 +58,7 @@ class GeneralSettingsScreenGateTest : ComposeTest() {
                     onConfirmExitEnabledChange = {},
                     onAvoidDisplayCutoutChange = {},
                     onDocumentsProviderEnabledChange = {},
+                    onMediaIndexEnabledChange = {},
                     onNavigateToPreviews = {},
                     onNavigateToShortcuts = {},
                     onResetGuidedTours = {},

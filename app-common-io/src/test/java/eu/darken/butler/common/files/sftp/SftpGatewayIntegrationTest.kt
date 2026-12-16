@@ -187,6 +187,7 @@ class SftpGatewayIntegrationTest : BaseTest() {
             modeSessionFactory = mockk<ModeSessionFactory>(relaxed = true) {
                 coEvery { open(AccessMode.DIRECT) } answers { ModeSession(AccessMode.DIRECT, ops, null, null) }
             },
+            mediaIndexer = mockk(relaxed = true),
         )
     }
 

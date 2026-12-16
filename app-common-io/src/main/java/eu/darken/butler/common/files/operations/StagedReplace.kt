@@ -124,6 +124,9 @@ object StagedReplace {
         }
     }
 
+    /** Whether [name] is a staging or backup sibling [stagingPathFor] or [commit] would create. */
+    fun isSiblingName(name: String): Boolean = SIBLING_NAME.containsMatchIn(name)
+
     /** Best-effort removal of a staging file whose transfer failed. */
     suspend fun <P : APath<P>, PL : APathLookup<P>> discard(staging: P, ops: FileSystemOps<P, PL>) {
         withContext(NonCancellable) {
@@ -255,6 +258,7 @@ object StagedReplace {
         if (!deleted) log(TAG, WARN) { "Replaced original survived as $backup" }
     }
 
+    private val SIBLING_NAME = Regex("""^\.[0-9a-f]{8}\.(part|backup)\.""")
     private const val NAME_ATTEMPTS = 8
     private const val MAX_NAME_BYTES = 255
     private val TAG = logTag("IO", "StagedReplace")

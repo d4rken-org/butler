@@ -4,7 +4,10 @@ import eu.darken.butler.common.files.Existence
 import eu.darken.butler.common.files.LocalPath
 import eu.darken.butler.common.files.LookupOptions
 import eu.darken.butler.common.files.MoveOutcome
+import eu.darken.butler.common.files.io.afterSuccessfulClose
 import eu.darken.butler.common.files.local.LocalPathLookup
+import eu.darken.butler.common.files.mediastore.MediaIndexer
+import eu.darken.butler.common.files.mediastore.MediaIndexer.WrittenAs
 import eu.darken.butler.common.files.metadata.FileSystem
 import eu.darken.butler.common.files.metadata.FileType
 import eu.darken.butler.common.files.metadata.Ownership
@@ -15,9 +18,15 @@ import java.io.InputStream
 import java.io.OutputStream
 import kotlin.time.Instant
 
+/**
+ * With a [mediaIndexer], every write these ops commit (a closed stream or handle, a created file, a
+ * completed move) is reported to it as it happens, so files committed before a later failure or
+ * cancellation are reported too.
+ */
 internal class RoutedLocalFileSystemOps(
     private val router: StaticLocalRouteRouter,
     private val defaultLookupIntent: AccessIntent,
+    private val mediaIndexer: MediaIndexer? = null,
 ) : IntentAwareFileSystemOps<LocalPath, LocalPathLookup> {
 
     override suspend fun lookup(path: LocalPath, options: LookupOptions): LocalPathLookup =
@@ -109,6 +118,7 @@ internal class RoutedLocalFileSystemOps(
     override suspend fun createFile(path: LocalPath, createParents: Boolean) {
         val route = router.routeFor(path, AccessIntent.Write)
         route.ops.createFile(path, createParents)
+        mediaIndexer?.notifyWritten(path, WrittenAs.FILE)
     }
 
     override suspend fun createSymlink(linkPath: LocalPath, targetPath: LocalPath): Boolean {
@@ -134,7 +144,9 @@ internal class RoutedLocalFileSystemOps(
                 "Routed source and destination modes differ: ${sourceRoute.mode} != ${destinationRoute.mode}"
             )
         }
-        return sourceRoute.ops.move(source, destination)
+        return sourceRoute.ops.move(source, destination).also {
+            if (it is MoveOutcome.Moved) mediaIndexer?.notifyWritten(destination, WrittenAs.FILE_OR_DIRECTORY)
+        }
     }
 
     override suspend fun openInputStream(path: LocalPath): InputStream {
@@ -145,14 +157,18 @@ internal class RoutedLocalFileSystemOps(
 
     override suspend fun openOutputStream(path: LocalPath, append: Boolean): OutputStream {
         val route = router.routeFor(path, AccessIntent.Write)
-        return route.session?.retainLeaseFor(route.ops.openOutputStream(path, append))
+        val stream = route.session?.retainLeaseFor(route.ops.openOutputStream(path, append))
             ?: route.ops.openOutputStream(path, append)
+        val indexer = mediaIndexer ?: return stream
+        return stream.afterSuccessfulClose { indexer.notifyWritten(path, WrittenAs.FILE) }
     }
 
     override suspend fun file(path: LocalPath, readWrite: Boolean): FileHandle {
         val route = router.routeFor(path, if (readWrite) AccessIntent.Write else defaultLookupIntent)
-        return route.session?.retainLeaseFor(route.ops.file(path, readWrite))
+        val handle = route.session?.retainLeaseFor(route.ops.file(path, readWrite))
             ?: route.ops.file(path, readWrite)
+        val indexer = mediaIndexer?.takeIf { readWrite } ?: return handle
+        return handle.afterSuccessfulClose { indexer.notifyWritten(path, WrittenAs.FILE) }
     }
 
     override suspend fun setModifiedAt(path: LocalPath, modifiedAt: Instant): Boolean {
@@ -190,6 +206,11 @@ internal class RoutedLocalFileSystemOps(
     }
 
     suspend fun routeFor(path: LocalPath, intent: AccessIntent): Route = router.routeFor(path, intent)
+
+    /** A subtree written past these ops, by a batch on the route's own client. */
+    fun reportWrittenTree(root: LocalPath) {
+        mediaIndexer?.notifyWritten(root, WrittenAs.FILE_OR_DIRECTORY)
+    }
 
     suspend fun batchEligibility(request: BatchEligibilityRequest): BatchEligibility =
         router.batchEligibility(request)

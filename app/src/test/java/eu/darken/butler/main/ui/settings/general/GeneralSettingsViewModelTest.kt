@@ -2,6 +2,7 @@ package eu.darken.butler.main.ui.settings.general
 
 import eu.darken.butler.common.compose.tour.GuidedTourController
 import eu.darken.butler.common.datastore.DataStoreValue
+import eu.darken.butler.common.files.mediastore.MediaIndexSettings
 import eu.darken.butler.common.locale.LocaleManager
 import eu.darken.butler.common.theming.ThemeColor
 import eu.darken.butler.common.theming.ThemeMode
@@ -38,6 +39,7 @@ class GeneralSettingsViewModelTest : BaseTest() {
     private lateinit var displayCutoutAvoided: MutableStateFlow<Boolean>
     private lateinit var motdEnabled: MutableStateFlow<Boolean>
     private lateinit var documentsProviderEnabled: MutableStateFlow<Boolean>
+    private lateinit var mediaIndexEnabled: MutableStateFlow<Boolean>
 
     private lateinit var suitColor: MutableStateFlow<Int?>
 
@@ -49,10 +51,12 @@ class GeneralSettingsViewModelTest : BaseTest() {
     private lateinit var displayCutoutValue: DataStoreValue<Boolean>
     private lateinit var motdValue: DataStoreValue<Boolean>
     private lateinit var documentsProviderValue: DataStoreValue<Boolean>
+    private lateinit var mediaIndexValue: DataStoreValue<Boolean>
 
     private lateinit var generalSettings: GeneralSettings
     private lateinit var motdSettings: MotdSettings
     private lateinit var documentsProviderSettings: DocumentsProviderSettings
+    private lateinit var mediaIndexSettings: MediaIndexSettings
 
     private val localeManager: LocaleManager = mockk(relaxed = true)
     private val guidedTourController: GuidedTourController = mockk(relaxed = true)
@@ -68,6 +72,7 @@ class GeneralSettingsViewModelTest : BaseTest() {
         displayCutoutAvoided = MutableStateFlow(true)
         motdEnabled = MutableStateFlow(true)
         documentsProviderEnabled = MutableStateFlow(true)
+        mediaIndexEnabled = MutableStateFlow(true)
         suitColor = MutableStateFlow(null)
 
         suitColorValue = mockk {
@@ -90,6 +95,7 @@ class GeneralSettingsViewModelTest : BaseTest() {
         displayCutoutValue = booleanValue(displayCutoutAvoided)
         motdValue = booleanValue(motdEnabled)
         documentsProviderValue = booleanValue(documentsProviderEnabled)
+        mediaIndexValue = booleanValue(mediaIndexEnabled)
 
         generalSettings = mockk {
             every { themeMode } returns mockk { every { flow } returns MutableStateFlow(ThemeMode.SYSTEM) }
@@ -104,6 +110,7 @@ class GeneralSettingsViewModelTest : BaseTest() {
         }
         motdSettings = mockk { every { isMotdEnabled } returns motdValue }
         documentsProviderSettings = mockk { every { isEnabled } returns documentsProviderValue }
+        mediaIndexSettings = mockk { every { isEnabled } returns mediaIndexValue }
     }
 
     private fun booleanValue(source: MutableStateFlow<Boolean>): DataStoreValue<Boolean> = mockk {
@@ -118,6 +125,7 @@ class GeneralSettingsViewModelTest : BaseTest() {
         localeManager = localeManager,
         motdSettings = motdSettings,
         documentsProviderSettings = documentsProviderSettings,
+        mediaIndexSettings = mediaIndexSettings,
         upgradeRepo = upgradeRepo,
     )
 
@@ -167,7 +175,34 @@ class GeneralSettingsViewModelTest : BaseTest() {
         coVerify(exactly = 0) { updateCheckValue.update(any()) }
         coVerify(exactly = 0) { motdValue.update(any()) }
         coVerify(exactly = 0) { documentsProviderValue.update(any()) }
+        coVerify(exactly = 0) { mediaIndexValue.update(any()) }
         coVerify(exactly = 0) { customSeedValue.update(any()) }
         coVerify(exactly = 0) { customPaletteValue.update(any()) }
+    }
+
+    @Test
+    fun `isMediaIndexEnabled reflects the stored preference`() = runTest {
+        mediaIndexEnabled.value = false
+        createViewModel().state.filterNotNull().first().let {
+            it.isMediaIndexEnabled shouldBe false
+            it.isDocumentsProviderEnabled shouldBe true
+        }
+    }
+
+    @Test
+    fun `State defaults the media index switch to on`() {
+        GeneralSettingsViewModel.State().isMediaIndexEnabled shouldBe true
+    }
+
+    @Test
+    fun `updateMediaIndexEnabled writes only the media index preference`() = runTest {
+        createViewModel().updateMediaIndexEnabled(false)
+
+        val written = slot<(Boolean) -> Boolean?>()
+        coVerify { mediaIndexValue.update(capture(written)) }
+        written.captured(true) shouldBe false
+
+        coVerify(exactly = 0) { documentsProviderValue.update(any()) }
+        coVerify(exactly = 0) { displayCutoutValue.update(any()) }
     }
 }

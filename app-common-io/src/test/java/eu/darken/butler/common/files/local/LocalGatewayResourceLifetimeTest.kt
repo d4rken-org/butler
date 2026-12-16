@@ -17,6 +17,8 @@ import eu.darken.butler.common.files.local.routing.ModeSession
 import eu.darken.butler.common.files.local.routing.ModeSessionFactory
 import eu.darken.butler.common.files.local.routing.RouteDecision
 import eu.darken.butler.common.files.local.service.IsolatedServiceClient
+import eu.darken.butler.common.files.mediastore.MediaIndexer
+import eu.darken.butler.common.files.mediastore.MediaIndexer.WrittenAs
 import eu.darken.butler.common.files.metadata.FileType
 import eu.darken.butler.common.root.RootManager
 import eu.darken.butler.common.root.service.RootServiceClient
@@ -32,6 +34,7 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -80,6 +83,7 @@ class LocalGatewayResourceLifetimeTest : BaseTest() {
     private lateinit var dispatcherProvider: TestDispatcherProvider
     private lateinit var testScope: TestScope
     private lateinit var gateway: LocalGateway
+    private lateinit var mockMediaIndexer: MediaIndexer
 
     @Before
     fun setup() {
@@ -95,6 +99,7 @@ class LocalGatewayResourceLifetimeTest : BaseTest() {
         mockFileOpsClient = mockk()
         dispatcherProvider = TestDispatcherProvider()
         testScope = TestScope()
+        mockMediaIndexer = mockk(relaxed = true)
 
         every { mockRootManager.useRoot } returns flowOf(false)
         every { mockAdbManager.useAdb } returns flowOf(false)
@@ -113,6 +118,7 @@ class LocalGatewayResourceLifetimeTest : BaseTest() {
             storageManager = mockStorageManager,
             routingPolicy = mockRoutingPolicy,
             modeSessionFactory = mockModeSessionFactory,
+            mediaIndexer = mockMediaIndexer,
         )
     }
 
@@ -320,6 +326,61 @@ class LocalGatewayResourceLifetimeTest : BaseTest() {
         }
 
         verify(exactly = 1) { heldResource.close() }
+    }
+
+    @Test
+    fun `file ROOT read-write handle reports the write after releasing the held resource`() = runTest2 {
+        val path = LocalPath.build("/data/file")
+        every { mockRootManager.useRoot } returns flowOf(true)
+        val heldResource = mockRootResource()
+        coEvery { mockRootServiceClient.get() } returnsMany listOf(mockRootResource(), mockRootResource(), heldResource)
+        coEvery { mockFileOpsClient.file(path, true) } returns mockk<FileHandle>(relaxed = true)
+
+        val handle = gateway.file(path, readWrite = true, mode = LocalGateway.Mode.ROOT)
+        verify(exactly = 0) { mockMediaIndexer.notifyWritten(any(), any()) }
+
+        handle.close()
+
+        verifyOrder {
+            heldResource.close()
+            mockMediaIndexer.notifyWritten(path, WrittenAs.FILE)
+        }
+    }
+
+    @Test
+    fun `file ROOT handle whose close fails still releases the held resource and reports nothing`() = runTest2 {
+        val path = LocalPath.build("/data/file")
+        every { mockRootManager.useRoot } returns flowOf(true)
+        val heldResource = mockRootResource()
+        coEvery { mockRootServiceClient.get() } returnsMany listOf(mockRootResource(), mockRootResource(), heldResource)
+        coEvery { mockFileOpsClient.file(path, true) } returns object : FileHandle(readWrite = true) {
+            override fun protectedRead(fileOffset: Long, array: ByteArray, arrayOffset: Int, byteCount: Int) = -1
+            override fun protectedWrite(fileOffset: Long, array: ByteArray, arrayOffset: Int, byteCount: Int) = Unit
+            override fun protectedFlush() = Unit
+            override fun protectedResize(size: Long) = Unit
+            override fun protectedSize() = 0L
+            override fun protectedClose() = throw IOException("connection lost")
+        }
+
+        val handle = gateway.file(path, readWrite = true, mode = LocalGateway.Mode.ROOT)
+
+        shouldThrow<IOException> { handle.close() }
+        verify(exactly = 1) { heldResource.close() }
+        verify(exactly = 0) { mockMediaIndexer.notifyWritten(any(), any()) }
+    }
+
+    @Test
+    fun `file ROOT read-only handle is not wrapped for reporting`() = runTest2 {
+        val path = LocalPath.build("/data/file")
+        every { mockRootManager.useRoot } returns flowOf(true)
+        val heldResource = mockRootResource()
+        coEvery { mockRootServiceClient.get() } returnsMany listOf(mockRootResource(), mockRootResource(), heldResource)
+        coEvery { mockFileOpsClient.file(path, false) } returns mockk<FileHandle>(relaxed = true)
+
+        gateway.file(path, readWrite = false, mode = LocalGateway.Mode.ROOT).close()
+
+        verify(exactly = 1) { heldResource.close() }
+        verify(exactly = 0) { mockMediaIndexer.notifyWritten(any(), any()) }
     }
 
     // ========================================================================
