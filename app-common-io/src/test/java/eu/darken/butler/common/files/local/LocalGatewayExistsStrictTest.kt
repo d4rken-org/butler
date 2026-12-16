@@ -90,6 +90,7 @@ class LocalGatewayExistsStrictTest : BaseTest() {
             storageManager = mockStorageManager,
             routingPolicy = mockRoutingPolicy,
             modeSessionFactory = mockModeSessionFactory,
+            mediaIndexer = mockk(relaxed = true),
         )
     }
 

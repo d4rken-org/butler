@@ -7,6 +7,7 @@ import eu.darken.butler.common.coroutine.DispatcherProvider
 import eu.darken.butler.common.datastore.value
 import eu.darken.butler.common.debug.logging.log
 import eu.darken.butler.common.debug.logging.logTag
+import eu.darken.butler.common.files.mediastore.MediaIndexSettings
 import eu.darken.butler.common.flow.combine
 import eu.darken.butler.common.hasApiLevel
 import eu.darken.butler.common.locale.LocaleManager
@@ -38,6 +39,7 @@ constructor(
     private val localeManager: LocaleManager,
     private val motdSettings: MotdSettings,
     private val documentsProviderSettings: DocumentsProviderSettings,
+    private val mediaIndexSettings: MediaIndexSettings,
     private val upgradeRepo: UpgradeRepo,
 ) : ViewModel4(dispatcherProvider, logTag("Settings", "General", "ViewModel")) {
 
@@ -49,8 +51,9 @@ constructor(
         generalSettings.isConfirmExitEnabled.flow,
         generalSettings.isDisplayCutoutAvoided.flow,
         documentsProviderSettings.isEnabled.flow,
+        mediaIndexSettings.isEnabled.flow,
         upgradeRepo.upgradeInfo,
-    ) { themeState, languageSwitcher, updateCheckEnabled, motdEnabled, confirmExitEnabled, avoidDisplayCutout, isDocumentsProviderEnabled, upgradeInfo ->
+    ) { themeState, languageSwitcher, updateCheckEnabled, motdEnabled, confirmExitEnabled, avoidDisplayCutout, isDocumentsProviderEnabled, isMediaIndexEnabled, upgradeInfo ->
         State(
             themeState = themeState,
             showLanguageSwitcher = languageSwitcher,
@@ -59,6 +62,7 @@ constructor(
             confirmExitEnabled = confirmExitEnabled,
             avoidDisplayCutout = avoidDisplayCutout,
             isDocumentsProviderEnabled = isDocumentsProviderEnabled,
+            isMediaIndexEnabled = isMediaIndexEnabled,
             isUpgraded = upgradeInfo.isPro,
         )
     }
@@ -125,6 +129,11 @@ constructor(
         documentsProviderSettings.isEnabled.value(enabled)
     }
 
+    fun updateMediaIndexEnabled(enabled: Boolean) = launch {
+        log(tag) { "updateMediaIndexEnabled($enabled)" }
+        mediaIndexSettings.isEnabled.value(enabled)
+    }
+
     /** The only way back once the user picked "Disable all tours" from a tour's exit confirm. */
     fun resetGuidedTours() = launch {
         log(tag) { "resetGuidedTours()" }
@@ -154,6 +163,7 @@ constructor(
         val confirmExitEnabled: Boolean = true,
         val avoidDisplayCutout: Boolean = false,
         val isDocumentsProviderEnabled: Boolean = true,
+        val isMediaIndexEnabled: Boolean = true,
         val isUpgraded: Boolean = false,
     )
 }

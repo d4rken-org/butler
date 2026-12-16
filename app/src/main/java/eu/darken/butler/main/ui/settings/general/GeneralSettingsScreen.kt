@@ -17,6 +17,7 @@ import androidx.compose.material.icons.twotone.Fullscreen
 import androidx.compose.material.icons.twotone.Image
 import androidx.compose.material.icons.twotone.Notifications
 import androidx.compose.material.icons.twotone.Palette
+import androidx.compose.material.icons.twotone.PhotoLibrary
 import androidx.compose.material.icons.twotone.PushPin
 import androidx.compose.material.icons.twotone.School
 import androidx.compose.material.icons.twotone.Translate
@@ -87,6 +88,7 @@ fun GeneralSettingsScreen(
     onConfirmExitEnabledChange: (Boolean) -> Unit,
     onAvoidDisplayCutoutChange: (Boolean) -> Unit,
     onDocumentsProviderEnabledChange: (Boolean) -> Unit,
+    onMediaIndexEnabledChange: (Boolean) -> Unit,
     onNavigateToPreviews: () -> Unit,
     onNavigateToShortcuts: () -> Unit,
     onResetGuidedTours: () -> Unit,
@@ -274,6 +276,17 @@ fun GeneralSettingsScreen(
             }
 
             item {
+                SettingsSwitchItem(
+                    icon = Icons.TwoTone.PhotoLibrary,
+                    title = stringResource(eu.darken.butler.common.io.R.string.media_index_enabled_title),
+                    subtitle = stringResource(eu.darken.butler.common.io.R.string.media_index_enabled_desc),
+                    checked = state.isMediaIndexEnabled,
+                    onCheckedChange = onMediaIndexEnabledChange,
+                )
+                SettingsDivider()
+            }
+
+            item {
                 SettingsBaseItem(
                     icon = Icons.TwoTone.PushPin,
                     title = stringResource(R.string.shortcuts_settings_title),
@@ -425,6 +438,7 @@ private fun GeneralSettingsScreenPreview() {
         onConfirmExitEnabledChange = {},
         onAvoidDisplayCutoutChange = {},
         onDocumentsProviderEnabledChange = {},
+        onMediaIndexEnabledChange = {},
         onNavigateToPreviews = {},
         onNavigateToShortcuts = {},
         onResetGuidedTours = {},
@@ -450,6 +464,7 @@ private fun GeneralSettingsScreenUpgradedPreview() {
         onConfirmExitEnabledChange = {},
         onAvoidDisplayCutoutChange = {},
         onDocumentsProviderEnabledChange = {},
+        onMediaIndexEnabledChange = {},
         onNavigateToPreviews = {},
         onNavigateToShortcuts = {},
         onResetGuidedTours = {},
@@ -479,6 +494,7 @@ fun GeneralSettingsScreenHost(vm: GeneralSettingsViewModel = hiltViewModel()) {
             onConfirmExitEnabledChange = { vm.updateConfirmExitEnabled(it) },
             onAvoidDisplayCutoutChange = { vm.updateAvoidDisplayCutout(it) },
             onDocumentsProviderEnabledChange = { vm.updateDocumentsProviderEnabled(it) },
+            onMediaIndexEnabledChange = { vm.updateMediaIndexEnabled(it) },
             onNavigateToPreviews = { vm.navigateToPreviews() },
             onNavigateToShortcuts = { vm.navigateToShortcuts() },
             onResetGuidedTours = { vm.resetGuidedTours() },

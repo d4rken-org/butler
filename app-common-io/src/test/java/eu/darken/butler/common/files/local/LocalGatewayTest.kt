@@ -30,6 +30,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.test.TestScope
@@ -106,6 +107,7 @@ class LocalGatewayTest : BaseTest() {
             storageManager = mockStorageManager,
             routingPolicy = mockRoutingPolicy,
             modeSessionFactory = mockModeSessionFactory,
+            mediaIndexer = mockk(relaxed = true),
         )
     }
 
@@ -291,7 +293,10 @@ class LocalGatewayTest : BaseTest() {
 
         val result = gateway.openOutputStream(path, append = false, mode = LocalGateway.Mode.DIRECT)
 
-        result shouldBe mockOutputStream
+        result.write(1)
+        result.close()
+        verify(exactly = 1) { mockOutputStream.write(1) }
+        verify(exactly = 1) { mockOutputStream.close() }
         coVerify(exactly = 1) { mockFileSystemOps.openOutputStream(path, false) }
     }
 

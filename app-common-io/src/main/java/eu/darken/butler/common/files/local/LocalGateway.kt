@@ -27,6 +27,7 @@ import eu.darken.butler.common.files.errors.PathPermissionDeniedException
 import eu.darken.butler.common.files.errors.PathPermissionDeniedException.Reason
 import eu.darken.butler.common.files.errors.ServiceConnectionLostException
 import eu.darken.butler.common.files.permissions.PermissionErrorClassifier
+import eu.darken.butler.common.files.io.afterSuccessfulClose
 import eu.darken.butler.common.files.io.callbacks
 import eu.darken.butler.common.files.local.accessibility.LocalPathAccessChecker
 import eu.darken.butler.common.files.local.ipc.FileOpsClient
@@ -46,6 +47,8 @@ import eu.darken.butler.common.files.local.service.runModuleAction
 import eu.darken.butler.common.files.local.walkers.DirectLocalWalker
 import eu.darken.butler.common.files.local.walkers.IndirectLocalWalker
 import eu.darken.butler.common.files.local.walkers.RoutedLocalWalker
+import eu.darken.butler.common.files.mediastore.MediaIndexer
+import eu.darken.butler.common.files.mediastore.MediaIndexer.WrittenAs
 import eu.darken.butler.common.files.metadata.FileSystem
 import eu.darken.butler.common.files.metadata.Ownership
 import eu.darken.butler.common.files.metadata.Permissions
@@ -91,6 +94,7 @@ class LocalGateway @Inject constructor(
     private val storageManager: StorageManager2,
     private val routingPolicy: LocalPathRoutingPolicy,
     private val modeSessionFactory: ModeSessionFactory,
+    private val mediaIndexer: MediaIndexer,
 ) : APathGateway<LocalPath, LocalPathLookup> {
 
     // Represents the resource that keeps the gateway resources alive
@@ -396,14 +400,17 @@ class LocalGateway @Inject constructor(
         path: LocalPath,
         createParents: Boolean = false,
         mode: Mode = Mode.AUTO
-    ): Unit = executeWithModeSelection(
-        mode = mode,
-        operation = "createFile",
-        path = path,
-        forWriting = true,
-        directOp = { fileSystemOps.createFile(path, createParents) },
-        clientOp = { it.createFile(path, createParents) },
-    )
+    ) {
+        executeWithModeSelection(
+            mode = mode,
+            operation = "createFile",
+            path = path,
+            forWriting = true,
+            directOp = { fileSystemOps.createFile(path, createParents) },
+            clientOp = { it.createFile(path, createParents) },
+        )
+        mediaIndexer.notifyWritten(path, WrittenAs.FILE)
+    }
 
     override suspend fun createSymlink(linkPath: LocalPath, targetPath: LocalPath): Boolean =
         createSymlink(linkPath, targetPath, Mode.AUTO)
@@ -465,7 +472,9 @@ class LocalGateway @Inject constructor(
         forWriting = true,
         directOp = { fileSystemOps.move(source, destination) },
         clientOp = { it.move(source, destination) },
-    )
+    ).also {
+        if (it is MoveOutcome.Moved) mediaIndexer.notifyWritten(destination, WrittenAs.FILE_OR_DIRECTORY)
+    }
 
     override suspend fun lookup(path: LocalPath, options: LookupOptions): LocalPathLookup =
         lookup(path, options, Mode.AUTO)
@@ -735,7 +744,9 @@ class LocalGateway @Inject constructor(
         forWriting = readWrite,
         directOp = { fileSystemOps.file(path, readWrite) },
         modeOp = { fileViaIpc(it, path, readWrite) },
-    )
+    ).let { handle ->
+        if (readWrite) handle.afterSuccessfulClose { mediaIndexer.notifyWritten(path, WrittenAs.FILE) } else handle
+    }
 
     override suspend fun openInputStream(path: LocalPath): InputStream = openInputStream(path, Mode.AUTO)
 
@@ -765,7 +776,7 @@ class LocalGateway @Inject constructor(
         forWriting = true,
         directOp = { fileSystemOps.openOutputStream(path, append) },
         clientOp = { it.openOutputStream(path, append) },
-    )
+    ).afterSuccessfulClose { mediaIndexer.notifyWritten(path, WrittenAs.FILE) }
 
     override suspend fun setModifiedAt(path: LocalPath, modifiedAt: Instant): Boolean = setModifiedAt(
         path,
@@ -966,9 +977,14 @@ class LocalGateway @Inject constructor(
     ): Flow<CopyAction.State<LocalPath, LocalPathLookup, LocalPath, LocalPathLookup>> = flow {
         log(TAG, VERBOSE) { "copy(): ${sources.size} sources to $destination" }
 
+        // Routed AUTO copies report each file as it is committed, the whole-operation modes only know the result
         suspend fun relay(
             states: Flow<CopyAction.State<LocalPath, LocalPathLookup, LocalPath, LocalPathLookup>>,
+            reportResult: Boolean = true,
         ) = states.collect { state ->
+            if (reportResult && state is CopyAction.State.Completed) {
+                mediaIndexer.notifyWritten(state.copied.map { it.second })
+            }
             emit(state)
             if (state is CopyAction.State.Completed) {
                 log(TAG, INFO) { "copy(): Finished, copied ${state.copied.size} items" }
@@ -1006,7 +1022,7 @@ class LocalGateway @Inject constructor(
                 log(TAG, VERBOSE) { "copy(AUTO:routed): To $destination" }
                 withRouting { router ->
                     val sourceOps = RoutedLocalFileSystemOps(router, AccessIntent.Read)
-                    val destOps = RoutedLocalFileSystemOps(router, AccessIntent.Write)
+                    val destOps = RoutedLocalFileSystemOps(router, AccessIntent.Write, mediaIndexer)
 
                     sources.forEach { sourceOps.ensurePlanned(it, AccessIntent.Read) }
                     destOps.ensurePlanned(destination, AccessIntent.Write)
@@ -1025,7 +1041,8 @@ class LocalGateway @Inject constructor(
                             options = transferOptions,
                             strategy = LocalPathCopyStrategy(fileSystemOps),
                             onIssue = onIssue,
-                        )
+                        ),
+                        reportResult = false,
                     )
                 }
             }
@@ -1051,9 +1068,14 @@ class LocalGateway @Inject constructor(
     ): Flow<MoveAction.State<LocalPath, LocalPathLookup, LocalPath, LocalPathLookup>> = flow {
         log(TAG, VERBOSE) { "move(): ${sources.size} sources to $destination" }
 
+        // Routed AUTO moves report each entry as it is committed, the whole-operation modes only know the result
         suspend fun relay(
             states: Flow<MoveAction.State<LocalPath, LocalPathLookup, LocalPath, LocalPathLookup>>,
+            reportResult: Boolean = true,
         ) = states.collect { state ->
+            if (reportResult && state is MoveAction.State.Completed<*, *, *, *>) {
+                mediaIndexer.notifyWritten(state.movedFiles.map { it.second })
+            }
             emit(state)
             if (state is MoveAction.State.Completed<*, *, *, *>) {
                 log(TAG, INFO) { "move(): Finished, moved ${state.movedFiles.size} items" }
@@ -1090,8 +1112,9 @@ class LocalGateway @Inject constructor(
             Mode.AUTO -> {
                 log(TAG, VERBOSE) { "move(AUTO:routed): To $destination" }
                 withRouting { router ->
-                    val sourceOps = RoutedLocalFileSystemOps(router, AccessIntent.Delete)
-                    val destOps = RoutedLocalFileSystemOps(router, AccessIntent.Write)
+                    // The move strategies rename through the source ops, so both report
+                    val sourceOps = RoutedLocalFileSystemOps(router, AccessIntent.Delete, mediaIndexer)
+                    val destOps = RoutedLocalFileSystemOps(router, AccessIntent.Write, mediaIndexer)
 
                     sources.forEach { sourceOps.ensurePlanned(it, AccessIntent.Delete) }
                     destOps.ensurePlanned(destination, AccessIntent.Write)
@@ -1106,7 +1129,8 @@ class LocalGateway @Inject constructor(
                             strategy = LocalPathMoveStrategy(fileSystemOps),
                             options = transferOptions,
                             onIssue = onIssue,
-                        )
+                        ),
+                        reportResult = false,
                     )
                 }
             }
@@ -1137,6 +1161,9 @@ class LocalGateway @Inject constructor(
             type = type,
             onIssue = onIssue,
         ).collect { state ->
+            if (state is CreateAction.State.Completed<*, *> && type == CreateAction.CreateType.FILE) {
+                (state.created as? LocalPathLookup)?.let { mediaIndexer.notifyWritten(it.lookedUp, WrittenAs.FILE) }
+            }
             emit(state)
             if (state is CreateAction.State.Completed<*, *>) {
                 log(TAG, INFO) { "create(): Finished, created ${state.created}" }

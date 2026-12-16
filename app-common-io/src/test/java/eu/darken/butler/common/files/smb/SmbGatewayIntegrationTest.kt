@@ -218,6 +218,7 @@ class SmbGatewayIntegrationTest : BaseTest() {
             modeSessionFactory = mockk<ModeSessionFactory>(relaxed = true) {
                 coEvery { open(AccessMode.DIRECT) } answers { ModeSession(AccessMode.DIRECT, localOps, null, null) }
             },
+            mediaIndexer = mockk(relaxed = true),
         )
         return GatewaySwitch(
             appScope = TestScope(),

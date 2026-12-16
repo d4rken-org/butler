@@ -632,9 +632,11 @@ internal class GenericPathCopy<
         }
 
         var forwardedBatchProgress = false
+        var batchStarted = false
         try {
             ensureBatchDestinationParent(destinationRoot)
             ensureBatchDestinationAbsent(destinationRoot)
+            batchStarted = true
             batch.copySubtreeExact(
                 sourceRoot = sourceRoot,
                 destinationRoot = destinationRoot,
@@ -682,6 +684,9 @@ internal class GenericPathCopy<
             handleBatchCopyError(e, item, canRetry = false)
         } catch (e: Exception) {
             handleBatchCopyError(e, item)
+        } finally {
+            // The batch wrote on its client, past destOps, and may have committed files before failing
+            if (batchStarted) (destOps as? RoutedLocalFileSystemOps)?.reportWrittenTree(destinationRoot)
         }
     }
 
