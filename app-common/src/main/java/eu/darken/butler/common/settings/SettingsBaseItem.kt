@@ -24,7 +24,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -124,10 +123,7 @@ fun SettingsBaseItem(
                 )
                 if (requiresUpgrade) {
                     Spacer(Modifier.width(6.dp))
-                    UpgradeBadge(
-                        modifier = Modifier.alpha(contentAlpha),
-                        showLabel = LocalDensity.current.fontScale < BADGE_ICON_ONLY_FONT_SCALE,
-                    )
+                    UpgradeBadge(modifier = Modifier.alpha(contentAlpha))
                 }
             }
 
@@ -178,8 +174,6 @@ fun SettingsBaseItem(
         }
     }
 }
-
-private const val BADGE_ICON_ONLY_FONT_SCALE = 1.5f
 
 @Preview2
 @ComposePreviewWrapper(ButlerPreviewWrapper::class)

@@ -1,9 +1,12 @@
 package eu.darken.butler.common.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.twotone.Stars
 import androidx.compose.material3.Icon
@@ -12,48 +15,66 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewWrapper as ComposePreviewWrapper
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import eu.darken.butler.common.R
 import eu.darken.butler.common.compose.ButlerPreviewWrapper
 import eu.darken.butler.common.compose.Preview2
 
 /**
- * Inline "Pro"/"FOSS" chip rendered next to a settings row title when the feature requires an
- * upgrade. Pure presentation, taps are handled by the hosting row.
+ * Marks a feature that needs an upgrade: a tonal "PRO"/"FOSS" chip, or only the star from
+ * [ICON_ONLY_FONT_SCALE] on so a large title keeps its room. Both forms announce [label].
+ * Sizes are in sp so the chip grows with the text. Pure presentation, taps belong to the host.
  *
  * [label] exists so previews can show both flavor values, production callers use the default.
- * With [showLabel] off only the star is drawn, and it carries [label] as its description.
  */
 @Composable
 fun UpgradeBadge(
     modifier: Modifier = Modifier,
-    label: String = stringResource(R.string.app_name_upgrade_postfix),
-    showLabel: Boolean = true,
+    label: String = stringResource(R.string.common_upgrade_badge_label),
 ) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val density = LocalDensity.current
+    if (density.fontScale >= ICON_ONLY_FONT_SCALE) {
         Icon(
             imageVector = Icons.TwoTone.Stars,
-            // Decorative while the label is shown, the label is the accessible announcement.
-            contentDescription = label.takeUnless { showLabel },
+            contentDescription = label,
             tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(16.dp),
+            modifier = modifier.size(with(density) { 18.sp.toDp() }),
         )
-        if (showLabel) {
-            Spacer(Modifier.width(2.dp))
+        return
+    }
+
+    with(density) {
+        Row(
+            modifier = modifier
+                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                .padding(start = 3.sp.toDp(), top = 2.sp.toDp(), end = 7.sp.toDp(), bottom = 2.sp.toDp()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Decorative, the label next to it is the announcement.
+            Icon(
+                imageVector = Icons.TwoTone.Stars,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(14.sp.toDp()),
+            )
+            Spacer(Modifier.width(3.sp.toDp()))
             Text(
                 text = label,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
                 style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
             )
         }
     }
 }
+
+private const val ICON_ONLY_FONT_SCALE = 1.5f
 
 @Preview2
 @ComposePreviewWrapper(ButlerPreviewWrapper::class)
@@ -69,9 +90,9 @@ private fun UpgradeBadgeFossPreview() {
     UpgradeBadge(label = "FOSS")
 }
 
-@Preview2
+@Preview(showBackground = true, name = "Large font", fontScale = 1.5f)
 @ComposePreviewWrapper(ButlerPreviewWrapper::class)
 @Composable
-private fun UpgradeBadgeIconOnlyPreview() {
-    UpgradeBadge(showLabel = false)
+private fun UpgradeBadgeLargeFontPreview() {
+    UpgradeBadge()
 }

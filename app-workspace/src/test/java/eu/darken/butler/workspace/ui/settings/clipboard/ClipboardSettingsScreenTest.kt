@@ -20,7 +20,7 @@ import eu.darken.butler.common.R as CommonR
 class ClipboardSettingsScreenTest : ComposeTest() {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val badgeLabel = context.getString(CommonR.string.app_name_upgrade_postfix)
+    private val badgeLabel = context.getString(CommonR.string.common_upgrade_badge_label)
     private val removeOnPasteTitle = context.getString(R.string.clipboard_settings_remove_on_paste_title)
     private val maxItemsTitle = context.getString(R.string.clipboard_settings_max_items_title)
 

@@ -616,7 +616,7 @@ class WorkspaceButtonTest : ComposeTest() {
     @Config(qualifiers = "w412dp-h915dp-port")
     fun `a free user sees the badge on a geometry above the recommendation`() {
         val badgeLabel = ApplicationProvider.getApplicationContext<Context>()
-            .getString(CommonR.string.app_name_upgrade_postfix)
+            .getString(CommonR.string.common_upgrade_badge_label)
         openLayoutDialog(RecordingButtonProvider(WorkspaceButtonViewModel.State()), isPro = false)
 
         composeTestRule.onNodeWithText("Dual horizontal").assertExists()
@@ -664,7 +664,7 @@ class WorkspaceButtonTest : ComposeTest() {
     @Config(qualifiers = "w412dp-h915dp-port")
     fun `a pro user gets no badge on the same geometry`() {
         val badgeLabel = ApplicationProvider.getApplicationContext<Context>()
-            .getString(CommonR.string.app_name_upgrade_postfix)
+            .getString(CommonR.string.common_upgrade_badge_label)
         openLayoutDialog(RecordingButtonProvider(WorkspaceButtonViewModel.State()), isPro = true)
 
         composeTestRule.onNodeWithText("Dual horizontal").assertExists()

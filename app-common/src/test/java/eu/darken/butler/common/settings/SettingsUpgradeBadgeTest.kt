@@ -26,7 +26,7 @@ import testhelpers.ComposeTest
 class SettingsUpgradeBadgeTest : ComposeTest() {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val badgeLabel = context.getString(R.string.app_name_upgrade_postfix)
+    private val badgeLabel = context.getString(R.string.common_upgrade_badge_label)
 
     private var clicks = 0
     private var upgrades = 0

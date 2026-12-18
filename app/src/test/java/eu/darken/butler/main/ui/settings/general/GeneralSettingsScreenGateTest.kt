@@ -23,7 +23,7 @@ import eu.darken.butler.common.R as CommonR
 class GeneralSettingsScreenGateTest : ComposeTest() {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val badgeLabel = context.getString(CommonR.string.app_name_upgrade_postfix)
+    private val badgeLabel = context.getString(CommonR.string.common_upgrade_badge_label)
     private val modeTitle = context.getString(R.string.ui_theme_mode_setting_label)
     private val styleTitle = context.getString(R.string.ui_theme_style_setting_label)
     private val colorTitle = context.getString(R.string.ui_theme_color_setting_label)
