@@ -24,30 +24,34 @@ import eu.darken.butler.common.compose.Preview2
  * upgrade. Pure presentation, taps are handled by the hosting row.
  *
  * [label] exists so previews can show both flavor values, production callers use the default.
+ * With [showLabel] off only the star is drawn, and it carries [label] as its description.
  */
 @Composable
 fun UpgradeBadge(
     modifier: Modifier = Modifier,
     label: String = stringResource(R.string.app_name_upgrade_postfix),
+    showLabel: Boolean = true,
 ) {
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Decorative, the adjacent label is the accessible announcement.
         Icon(
             imageVector = Icons.TwoTone.Stars,
-            contentDescription = null,
+            // Decorative while the label is shown, the label is the accessible announcement.
+            contentDescription = label.takeUnless { showLabel },
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(16.dp),
         )
-        Spacer(Modifier.width(2.dp))
-        Text(
-            text = label,
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
-        )
+        if (showLabel) {
+            Spacer(Modifier.width(2.dp))
+            Text(
+                text = label,
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -63,4 +67,11 @@ private fun UpgradeBadgePreview() {
 @Composable
 private fun UpgradeBadgeFossPreview() {
     UpgradeBadge(label = "FOSS")
+}
+
+@Preview2
+@ComposePreviewWrapper(ButlerPreviewWrapper::class)
+@Composable
+private fun UpgradeBadgeIconOnlyPreview() {
+    UpgradeBadge(showLabel = false)
 }

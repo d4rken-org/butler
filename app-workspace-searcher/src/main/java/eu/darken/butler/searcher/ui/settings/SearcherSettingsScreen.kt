@@ -122,6 +122,7 @@ fun SearcherSettingsScreen(
                     title = stringResource(R.string.searcher_settings_max_results_title),
                     subtitle = stringResource(R.string.searcher_settings_max_results_subtitle),
                     value = state.maxSearchResults.toString(),
+                    showValueArrow = false,
                     onClick = {
                         // Cycle through common preset values
                         val newValue = when (state.maxSearchResults) {

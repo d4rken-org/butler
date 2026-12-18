@@ -20,7 +20,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -47,6 +46,7 @@ import eu.darken.butler.common.navigation.NavigationEventHandler
 import eu.darken.butler.common.settings.SettingsBaseItem
 import eu.darken.butler.common.settings.SettingsCategoryHeader
 import eu.darken.butler.common.settings.SettingsDivider
+import eu.darken.butler.common.settings.SettingsSwitchItem
 import androidx.compose.runtime.collectAsState
 
 @Composable
@@ -129,17 +129,12 @@ fun ShortcutsSettingsScreen(
                 .padding(paddingValues),
         ) {
             item {
-                SettingsBaseItem(
+                SettingsSwitchItem(
+                    icon = Icons.TwoTone.DynamicFeed,
                     title = stringResource(R.string.shortcuts_settings_enabled_title),
                     subtitle = stringResource(R.string.shortcuts_settings_enabled_subtitle),
-                    onClick = { onToggleEnabled(!state.isEnabled) },
-                    icon = Icons.TwoTone.DynamicFeed,
-                    trailingContent = {
-                        Switch(
-                            checked = state.isEnabled,
-                            onCheckedChange = onToggleEnabled,
-                        )
-                    },
+                    checked = state.isEnabled,
+                    onCheckedChange = onToggleEnabled,
                 )
                 SettingsDivider()
             }
@@ -149,17 +144,12 @@ fun ShortcutsSettingsScreen(
                 item { SettingsCategoryHeader(stringResource(R.string.shortcuts_settings_last_accessed_title)) }
 
                 item {
-                    SettingsBaseItem(
+                    SettingsSwitchItem(
+                        icon = Icons.TwoTone.History,
                         title = stringResource(R.string.shortcuts_settings_auto_remember_title),
                         subtitle = stringResource(R.string.shortcuts_settings_auto_remember_subtitle),
-                        onClick = { onToggleAutoRemember(!state.autoRememberEnabled) },
-                        icon = Icons.TwoTone.History,
-                        trailingContent = {
-                            Switch(
-                                checked = state.autoRememberEnabled,
-                                onCheckedChange = onToggleAutoRemember,
-                            )
-                        },
+                        checked = state.autoRememberEnabled,
+                        onCheckedChange = onToggleAutoRemember,
                     )
                     SettingsDivider()
                 }

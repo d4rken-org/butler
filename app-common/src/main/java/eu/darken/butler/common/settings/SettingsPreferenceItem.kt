@@ -15,6 +15,7 @@ import eu.darken.butler.common.compose.PreviewWrapper
  * A non-null [onUpgrade] gates the row while it is enabled: it gets the badge and every tap goes
  * to [onUpgrade] instead of [onClick]. A row with `enabled = false` shows no badge and keeps its
  * normal inert behavior even with an upgrade action, because upgrading would not make it usable.
+ * A gated row hides the value arrow, because a tap opens the upgrade rather than a picker.
  */
 @Composable
 fun SettingsPreferenceItem(
@@ -25,6 +26,7 @@ fun SettingsPreferenceItem(
     subtitle: String? = null,
     value: String? = null,
     valueStyle: TextStyle? = null,
+    showValueArrow: Boolean = true,
     enabled: Boolean = true,
     onUpgrade: (() -> Unit)? = null,
 ) {
@@ -38,6 +40,7 @@ fun SettingsPreferenceItem(
         subtitle = subtitle,
         value = value,
         valueStyle = valueStyle,
+        showValueArrow = showValueArrow && upgradeAction == null,
         enabled = enabled,
         requiresUpgrade = upgradeAction != null,
     )

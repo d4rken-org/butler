@@ -3,11 +3,17 @@ package eu.darken.butler.common.settings
 import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.twotone.Settings
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import eu.darken.butler.common.R
 import eu.darken.butler.common.compose.PreviewWrapper
@@ -82,8 +88,8 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
             }
         }
 
-        // A row tap lands in the title column, so it would miss the Switch either way. The absent
-        // toggleable node is what proves the Switch itself cannot be hit.
+        // A gated row is a plain clickable, not a switch: no toggleable node exists, and a tap routes
+        // to the upgrade.
         composeTestRule.onNode(isToggleable()).assertDoesNotExist()
 
         composeTestRule.onNodeWithText(TITLE).performClick()
@@ -155,6 +161,44 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
         composeTestRule.onNodeWithText(TITLE).performClick()
         upgrades shouldBe 0
         toggles shouldBe 0
+    }
+
+    private fun renderGatedAtFontScale(fontScale: Float) {
+        composeTestRule.setContent {
+            PreviewWrapper {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                    SettingsPreferenceItem(
+                        icon = Icons.TwoTone.Settings,
+                        title = TITLE,
+                        subtitle = SUBTITLE,
+                        onClick = { clicks++ },
+                        onUpgrade = { upgrades++ },
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `just below large text the badge keeps its label`() {
+        renderGatedAtFontScale(1.49f)
+
+        composeTestRule.onNodeWithText(badgeLabel, useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithContentDescription(badgeLabel, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `at large text the badge is only the star and still announces the label`() {
+        renderGatedAtFontScale(1.5f)
+
+        composeTestRule.onNodeWithText(badgeLabel, useUnmergedTree = true).assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription(badgeLabel, useUnmergedTree = true).assertExists()
+        composeTestRule.onNode(hasText(TITLE) and hasContentDescription(badgeLabel)).assertExists()
+
+        composeTestRule.onNodeWithText(TITLE).performClick()
+        upgrades shouldBe 1
+        clicks shouldBe 0
     }
 
     companion object {
