@@ -623,7 +623,7 @@ class WorkspaceButtonTest : ComposeTest() {
         openLayoutDialog(RecordingButtonProvider(WorkspaceButtonViewModel.State()), isPro = false)
 
         composeTestRule.onNodeWithText("Dual horizontal").assertExists()
-        composeTestRule.onNodeWithContentDescription(badgeLabel).performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText(badgeLabel).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -674,6 +674,6 @@ class WorkspaceButtonTest : ComposeTest() {
         openLayoutDialog(RecordingButtonProvider(WorkspaceButtonViewModel.State()), isPro = true)
 
         composeTestRule.onNodeWithText("Dual horizontal").assertExists()
-        composeTestRule.onNodeWithContentDescription(badgeLabel).assertDoesNotExist()
+        composeTestRule.onNodeWithText(badgeLabel).assertDoesNotExist()
     }
 }

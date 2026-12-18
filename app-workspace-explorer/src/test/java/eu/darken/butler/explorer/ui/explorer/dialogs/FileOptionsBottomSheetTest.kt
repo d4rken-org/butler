@@ -8,7 +8,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -127,7 +126,7 @@ class FileOptionsBottomSheetTest : ComposeTest() {
         composeTestRule.onAllNodes(hasText(text)).fetchSemanticsNodes().size
 
     private fun describedCount(description: String): Int =
-        composeTestRule.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().size
+        composeTestRule.onAllNodes(hasText(description)).fetchSemanticsNodes().size
 
     @Test
     fun `a local file can be shared and opened with another app`() {

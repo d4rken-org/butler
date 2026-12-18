@@ -10,11 +10,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
@@ -58,7 +57,7 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
             }
         }
 
-        composeTestRule.onNodeWithContentDescription(badgeDescription).assertDoesNotExist()
+        composeTestRule.onNodeWithText(badgeDescription).assertDoesNotExist()
 
         composeTestRule.onNodeWithText(TITLE).performClick()
         clicks shouldBe 1
@@ -79,7 +78,7 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
             }
         }
 
-        composeTestRule.onNodeWithContentDescription(badgeDescription).assertIsDisplayed()
+        composeTestRule.onNodeWithText(badgeDescription).assertIsDisplayed()
 
         composeTestRule.onNodeWithText(TITLE).performClick()
         upgrades shouldBe 1
@@ -103,11 +102,32 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
 
         composeTestRule.onNode(isToggleable()).assertDoesNotExist()
         val button = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
-        composeTestRule.onNode(button and hasText(TITLE) and hasContentDescription(badgeDescription)).assertExists()
+        composeTestRule.onNode(button and hasText(TITLE) and hasText(badgeDescription)).assertExists()
 
         composeTestRule.onNodeWithText(TITLE).performClick()
         upgrades shouldBe 1
         toggles shouldBe 0
+    }
+
+    @Test
+    fun `a gated switch row that is on can still be turned off`() {
+        val changes = mutableListOf<Boolean>()
+        composeTestRule.setContent {
+            PreviewWrapper {
+                SettingsSwitchItem(
+                    icon = Icons.TwoTone.Settings,
+                    title = TITLE,
+                    subtitle = SUBTITLE,
+                    checked = true,
+                    onCheckedChange = { changes += it },
+                    onUpgrade = { upgrades++ },
+                )
+            }
+        }
+
+        composeTestRule.onNode(isToggleable() and hasText(badgeDescription)).assertIsOn().performClick()
+        changes shouldBe listOf(false)
+        upgrades shouldBe 0
     }
 
     @Test
@@ -124,7 +144,7 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
             }
         }
 
-        composeTestRule.onNodeWithContentDescription(badgeDescription).assertDoesNotExist()
+        composeTestRule.onNodeWithText(badgeDescription).assertDoesNotExist()
 
         composeTestRule.onNode(isToggleable()).assertIsEnabled()
         composeTestRule.onNode(isToggleable()).performClick()
@@ -146,7 +166,7 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
             }
         }
 
-        composeTestRule.onNodeWithContentDescription(badgeDescription).assertDoesNotExist()
+        composeTestRule.onNodeWithText(badgeDescription).assertDoesNotExist()
 
         composeTestRule.onNodeWithText(TITLE).performClick()
         upgrades shouldBe 0
@@ -169,7 +189,7 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
             }
         }
 
-        composeTestRule.onNodeWithContentDescription(badgeDescription).assertDoesNotExist()
+        composeTestRule.onNodeWithText(badgeDescription).assertDoesNotExist()
 
         composeTestRule.onNodeWithText(TITLE).performClick()
         upgrades shouldBe 0
@@ -194,7 +214,7 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
     }
 
     private fun badgeBounds() =
-        composeTestRule.onNodeWithContentDescription(badgeDescription, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        composeTestRule.onNodeWithText(badgeDescription, useUnmergedTree = true).getUnclippedBoundsInRoot()
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -203,7 +223,7 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
 
         val badge = badgeBounds()
         badge.width shouldBeGreaterThan badge.height * 1.5f
-        composeTestRule.onNode(hasText(TITLE) and hasContentDescription(badgeDescription)).assertExists()
+        composeTestRule.onNode(hasText(TITLE) and hasText(badgeDescription)).assertExists()
     }
 
     @Test
@@ -213,7 +233,7 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
 
         val badge = badgeBounds()
         (badge.width - badge.height).value.absoluteValue shouldBeLessThan 1f
-        composeTestRule.onNode(hasText(TITLE) and hasContentDescription(badgeDescription)).assertExists()
+        composeTestRule.onNode(hasText(TITLE) and hasText(badgeDescription)).assertExists()
 
         composeTestRule.onNodeWithText(TITLE).performClick()
         upgrades shouldBe 1

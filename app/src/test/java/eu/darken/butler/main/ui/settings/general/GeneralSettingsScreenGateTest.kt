@@ -5,7 +5,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -110,7 +110,7 @@ class GeneralSettingsScreenGateTest : ComposeTest() {
     fun `free users get a badge on all four appearance rows`() {
         setScreen(isUpgraded = false)
 
-        composeTestRule.onAllNodesWithContentDescription(badgeLabel).assertCountEquals(4)
+        composeTestRule.onAllNodesWithText(badgeLabel).assertCountEquals(4)
         composeTestRule.onNodeWithText(colorTitle).assertIsEnabled()
     }
 
@@ -119,7 +119,7 @@ class GeneralSettingsScreenGateTest : ComposeTest() {
         setScreen(isUpgraded = false, style = ThemeStyle.MATERIAL_YOU)
 
         // Suit, mode and style only - upgrading would not unlock a row the theme style owns.
-        composeTestRule.onAllNodesWithContentDescription(badgeLabel).assertCountEquals(3)
+        composeTestRule.onAllNodesWithText(badgeLabel).assertCountEquals(3)
         composeTestRule.onNodeWithText(colorTitle).assertIsNotEnabled()
     }
 
@@ -127,7 +127,7 @@ class GeneralSettingsScreenGateTest : ComposeTest() {
     fun `pro users get no badge at all`() {
         setScreen(isUpgraded = true)
 
-        composeTestRule.onAllNodesWithContentDescription(badgeLabel).assertCountEquals(0)
+        composeTestRule.onAllNodesWithText(badgeLabel).assertCountEquals(0)
         composeTestRule.onNodeWithText(colorTitle).assertIsEnabled()
     }
 
@@ -135,7 +135,7 @@ class GeneralSettingsScreenGateTest : ComposeTest() {
     fun `material you disables the color row for pro users too`() {
         setScreen(isUpgraded = true, style = ThemeStyle.MATERIAL_YOU)
 
-        composeTestRule.onAllNodesWithContentDescription(badgeLabel).assertCountEquals(0)
+        composeTestRule.onAllNodesWithText(badgeLabel).assertCountEquals(0)
         composeTestRule.onNodeWithText(colorTitle).assertIsNotEnabled()
     }
 }

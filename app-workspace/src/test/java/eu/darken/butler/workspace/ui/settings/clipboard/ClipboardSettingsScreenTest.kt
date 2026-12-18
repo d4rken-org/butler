@@ -3,8 +3,9 @@ package eu.darken.butler.workspace.ui.settings.clipboard
 import android.content.Context
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.isToggleable
-import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -27,21 +28,21 @@ class ClipboardSettingsScreenTest : ComposeTest() {
     private val removeOnPasteTitle = context.getString(R.string.clipboard_settings_remove_on_paste_title)
     private val maxItemsTitle = context.getString(R.string.clipboard_settings_max_items_title)
 
-    private var toggles = 0
+    private val removeOnPasteChanges = mutableListOf<Boolean>()
     private var maxItems: Int? = null
     private var upgrades = 0
 
-    private fun setScreen(isUpgraded: Boolean) {
+    private fun setScreen(isUpgraded: Boolean, removeOnPaste: Boolean = false) {
         composeTestRule.setContent {
             PreviewWrapper {
                 ClipboardSettingsScreen(
                     state = ClipboardSettingsViewModel.State(
-                        removeOnPaste = false,
+                        removeOnPaste = removeOnPaste,
                         maxItems = 3,
                         isUpgraded = isUpgraded,
                     ),
                     onNavigateUp = {},
-                    onToggleRemoveOnPaste = { toggles++ },
+                    onSetRemoveOnPaste = { removeOnPasteChanges += it },
                     onSetMaxItems = { maxItems = it },
                     onUpgradeButler = { upgrades++ },
                 )
@@ -53,7 +54,16 @@ class ClipboardSettingsScreenTest : ComposeTest() {
     fun `both rows are badged for free users`() {
         setScreen(isUpgraded = false)
 
-        composeTestRule.onAllNodesWithContentDescription(badgeLabel).assertCountEquals(2)
+        composeTestRule.onAllNodesWithText(badgeLabel).assertCountEquals(2)
+    }
+
+    @Test
+    fun `a free user can still turn an active remove-on-paste off`() {
+        setScreen(isUpgraded = false, removeOnPaste = true)
+
+        composeTestRule.onNode(isToggleable()).assertIsOn().performClick()
+        removeOnPasteChanges shouldBe listOf(false)
+        upgrades shouldBe 0
     }
 
     @Test
@@ -64,7 +74,7 @@ class ClipboardSettingsScreenTest : ComposeTest() {
 
         composeTestRule.onNodeWithText(removeOnPasteTitle).performClick()
         upgrades shouldBe 1
-        toggles shouldBe 0
+        removeOnPasteChanges shouldBe emptyList()
     }
 
     @Test
@@ -81,10 +91,10 @@ class ClipboardSettingsScreenTest : ComposeTest() {
     fun `pro users get no badge and working controls`() {
         setScreen(isUpgraded = true)
 
-        composeTestRule.onAllNodesWithContentDescription(badgeLabel).assertCountEquals(0)
+        composeTestRule.onAllNodesWithText(badgeLabel).assertCountEquals(0)
 
         composeTestRule.onNode(isToggleable()).performClick()
-        toggles shouldBe 1
+        removeOnPasteChanges.size shouldBe 1
 
         composeTestRule.onNodeWithText(maxItemsTitle).performClick()
         composeTestRule.onNodeWithText(DIALOG_ONLY_OPTION).assertIsDisplayed()

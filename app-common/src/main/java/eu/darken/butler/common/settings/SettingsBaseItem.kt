@@ -3,6 +3,7 @@ package eu.darken.butler.common.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -35,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import eu.darken.butler.common.compose.ButlerPreviewWrapper
 import eu.darken.butler.common.compose.Preview2
 import eu.darken.butler.common.compose.PreviewWrapper
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsBaseItem(
@@ -46,6 +49,7 @@ fun SettingsBaseItem(
     iconTinted: Boolean = true,
     iconSize: Dp = 24.dp,
     subtitle: String? = null,
+    disabledReason: String? = null,
     value: String? = null,
     valueStyle: TextStyle? = null,
     showValueArrow: Boolean = true,
@@ -90,19 +94,24 @@ fun SettingsBaseItem(
             Color.Unspecified
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Icon, badge and trailing content center on the title's FIRST line, not the wrapped block.
+        // [0] is that line's center, [1] the badge's half height. Written during the title row's
+        // measure and read when the rows align their children in the same pass; not state.
+        val lineCenters = remember { IntArray(2) }
+        Row {
+            val centered = Modifier.alignBy { it.measuredHeight / 2 }
             if (icon != null) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    modifier = Modifier.size(iconSize),
+                    modifier = centered.size(iconSize),
                     tint = tint,
                 )
             } else if (iconPainter != null) {
                 Icon(
                     painter = iconPainter,
                     contentDescription = null,
-                    modifier = Modifier.size(iconSize),
+                    modifier = centered.size(iconSize),
                     tint = tint,
                 )
             }
@@ -110,8 +119,8 @@ fun SettingsBaseItem(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = if (hasIcon) 16.dp else 0.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(start = if (hasIcon) 16.dp else 0.dp)
+                    .alignBy { maxOf(lineCenters[0], lineCenters[1]) },
             ) {
                 Text(
                     text = title,
@@ -119,15 +128,24 @@ fun SettingsBaseItem(
                     style = MaterialTheme.typography.bodyLarge.copy(hyphens = Hyphens.Auto),
                     fontWeight = FontWeight.Normal,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
-                    modifier = Modifier.weight(1f, fill = false),
+                    onTextLayout = { lineCenters[0] = ((it.getLineTop(0) + it.getLineBottom(0)) / 2).roundToInt() },
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .alignBy { lineCenters[0] },
                 )
                 if (requiresUpgrade) {
                     Spacer(Modifier.width(6.dp))
-                    UpgradeBadge(modifier = Modifier.alpha(contentAlpha))
+                    UpgradeBadge(
+                        modifier = Modifier
+                            .alpha(contentAlpha)
+                            .alignBy { (it.measuredHeight / 2).also { half -> lineCenters[1] = half } },
+                    )
                 }
             }
 
-            trailingContent?.invoke()
+            if (trailingContent != null) {
+                Box(modifier = centered) { trailingContent() }
+            }
         }
 
         if (subtitle != null) {
@@ -135,6 +153,16 @@ fun SettingsBaseItem(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+
+        if (disabledReason != null) {
+            // Says why the row is disabled, so it stays at full contrast while the rest dims.
+            Text(
+                text = disabledReason,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
             )
         }

@@ -201,11 +201,10 @@ fun GeneralSettingsScreen(
                 SettingsPreferenceItem(
                     icon = Icons.TwoTone.Palette,
                     title = stringResource(R.string.ui_theme_color_setting_label),
-                    subtitle = if (isMaterialYouActive) {
-                        stringResource(R.string.ui_theme_color_setting_disabled_materialyou)
-                    } else {
-                        stringResource(R.string.ui_theme_color_setting_explanation)
-                    },
+                    subtitle = stringResource(R.string.ui_theme_color_setting_explanation)
+                        .takeUnless { isMaterialYouActive },
+                    disabledReason = stringResource(R.string.ui_theme_color_setting_disabled_materialyou)
+                        .takeIf { isMaterialYouActive },
                     value = if (isMaterialYouActive) {
                         stringResource(R.string.ui_theme_color_value_system)
                     } else {
@@ -214,7 +213,7 @@ fun GeneralSettingsScreen(
                     enabled = !isMaterialYouActive,
                     onClick = { if (!isMaterialYouActive) showThemeColorDialog = true },
                     // Material You owning the color is not a tier problem, so no badge there:
-                    // upgrading would not unlock the row and the subtitle already explains it.
+                    // upgrading would not unlock the row and the disabled reason already explains it.
                     onUpgrade = if (state.isUpgraded || isMaterialYouActive) null else onUpgradeButler,
                 )
             }

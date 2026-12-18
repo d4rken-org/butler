@@ -11,12 +11,13 @@ import eu.darken.butler.common.ui.ViewModel4
 import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.core.clipboard.ClipboardSettings
 import javax.inject.Inject
+import kotlinx.coroutines.flow.first
 
 @HiltViewModel
 class ClipboardSettingsViewModel @Inject constructor(
     dispatcherProvider: DispatcherProvider,
     private val clipboardSettings: ClipboardSettings,
-    upgradeRepo: UpgradeRepo,
+    private val upgradeRepo: UpgradeRepo,
 ) : ViewModel4(dispatcherProvider, logTag("Clipboard", "Settings", "Screen", "VM")) {
 
     val state = combine(
@@ -31,9 +32,10 @@ class ClipboardSettingsViewModel @Inject constructor(
         )
     }.asStateFlow()
 
-    fun toggleRemoveOnPaste() = launch {
-        val current = clipboardSettings.removeOnPaste.value()
-        clipboardSettings.removeOnPaste.value(!current)
+    // Turning it off is always allowed; turning it on needs Pro, even if a stale UI asks for it.
+    fun setRemoveOnPaste(enabled: Boolean) = launch {
+        if (enabled && !upgradeRepo.upgradeInfo.first().isPro) return@launch
+        clipboardSettings.removeOnPaste.value(enabled)
     }
 
     fun setMaxItems(count: Int) = launch {

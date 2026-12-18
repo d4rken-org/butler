@@ -18,7 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewWrapper as ComposePreviewWrapper
@@ -42,7 +43,9 @@ fun UpgradeBadge(
 ) {
     val density = LocalDensity.current
     val description = stringResource(R.string.common_requires_upgrade_description, label)
-    val announced = modifier.clearAndSetSemantics { contentDescription = description }
+    // Announced as text, not a content description: a row merging the badge then reads its texts
+    // in order (title, this, description) instead of letting the description replace them.
+    val announced = modifier.clearAndSetSemantics { text = AnnotatedString(description) }
     if (density.fontScale >= ICON_ONLY_FONT_SCALE) {
         Icon(
             imageVector = Icons.TwoTone.Stars,
