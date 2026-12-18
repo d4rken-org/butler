@@ -17,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewWrapper as ComposePreviewWrapper
@@ -27,8 +29,9 @@ import eu.darken.butler.common.compose.Preview2
 
 /**
  * Marks a feature that needs an upgrade: a tonal "PRO"/"FOSS" chip, or only the star from
- * [ICON_ONLY_FONT_SCALE] on so a large title keeps its room. Both forms announce [label].
- * Sizes are in sp so the chip grows with the text. Pure presentation, taps belong to the host.
+ * [ICON_ONLY_FONT_SCALE] on so a large title keeps its room. Both forms announce
+ * "Requires upgrade, PRO". Sizes are in sp so the chip grows with the text. Pure presentation,
+ * taps belong to the host.
  *
  * [label] exists so previews can show both flavor values, production callers use the default.
  */
@@ -38,24 +41,25 @@ fun UpgradeBadge(
     label: String = stringResource(R.string.common_upgrade_badge_label),
 ) {
     val density = LocalDensity.current
+    val description = stringResource(R.string.common_requires_upgrade_description, label)
+    val announced = modifier.clearAndSetSemantics { contentDescription = description }
     if (density.fontScale >= ICON_ONLY_FONT_SCALE) {
         Icon(
             imageVector = Icons.TwoTone.Stars,
-            contentDescription = label,
+            contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
-            modifier = modifier.size(with(density) { 18.sp.toDp() }),
+            modifier = announced.size(with(density) { 18.sp.toDp() }),
         )
         return
     }
 
     with(density) {
         Row(
-            modifier = modifier
+            modifier = announced
                 .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
                 .padding(start = 3.sp.toDp(), top = 2.sp.toDp(), end = 7.sp.toDp(), bottom = 2.sp.toDp()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Decorative, the label next to it is the announcement.
             Icon(
                 imageVector = Icons.TwoTone.Stars,
                 contentDescription = null,

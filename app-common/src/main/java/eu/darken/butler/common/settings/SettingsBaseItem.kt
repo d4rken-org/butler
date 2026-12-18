@@ -29,7 +29,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewWrapper as ComposePreviewWrapper
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -58,6 +57,8 @@ fun SettingsBaseItem(
 ) {
     require(checked == null || onLongClick == null) { "A toggleable row can't have a long-press action" }
 
+    // A Pro-locked row opens the upgrade, so it is announced as a button.
+    val role = Role.Button.takeIf { requiresUpgrade }
     val interaction = when {
         checked != null -> Modifier.toggleable(
             value = checked,
@@ -68,11 +69,12 @@ fun SettingsBaseItem(
 
         onLongClick != null -> Modifier.combinedClickable(
             enabled = enabled,
+            role = role,
             onClick = onClick,
             onLongClick = onLongClick,
         )
 
-        else -> Modifier.clickable(enabled = enabled, onClick = onClick)
+        else -> Modifier.clickable(enabled = enabled, role = role, onClick = onClick)
     }
     Column(
         modifier = modifier
@@ -80,10 +82,10 @@ fun SettingsBaseItem(
             .then(interaction)
             .padding(horizontal = 16.dp, vertical = 16.dp),
     ) {
-        val contentAlpha = if (enabled) 1f else 0.5f
+        val contentAlpha = if (enabled) 1f else DISABLED_ALPHA
         val hasIcon = icon != null || iconPainter != null
         val tint = if (iconTinted) {
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f * contentAlpha)
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha)
         } else {
             Color.Unspecified
         }
@@ -117,8 +119,6 @@ fun SettingsBaseItem(
                     style = MaterialTheme.typography.bodyLarge.copy(hyphens = Hyphens.Auto),
                     fontWeight = FontWeight.Normal,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (requiresUpgrade) {
@@ -134,17 +134,13 @@ fun SettingsBaseItem(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f * contentAlpha),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
                 modifier = Modifier.padding(top = 6.dp),
             )
         }
 
         if (value != null) {
-            val valueColor = if (enabled) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f * contentAlpha)
-            }
+            val valueColor = MaterialTheme.colorScheme.primary.copy(alpha = contentAlpha)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -162,7 +158,8 @@ fun SettingsBaseItem(
                     color = valueColor,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (showValueArrow && enabled) {
+                // The arrow promises a picker: a disabled or Pro-locked row opens none.
+                if (showValueArrow && enabled && !requiresUpgrade) {
                     Icon(
                         imageVector = Icons.Filled.ArrowDropDown,
                         contentDescription = null,
@@ -174,6 +171,8 @@ fun SettingsBaseItem(
         }
     }
 }
+
+private const val DISABLED_ALPHA = 0.38f
 
 @Preview2
 @ComposePreviewWrapper(ButlerPreviewWrapper::class)
@@ -224,7 +223,6 @@ private fun SettingsBaseItemGatedPreview() {
         title = "Pro-gated item",
         subtitle = "Shows the upgrade badge next to the title",
         value = "System default",
-        showValueArrow = false,
         onClick = {},
         icon = Icons.TwoTone.Settings,
         requiresUpgrade = true,

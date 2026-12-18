@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isToggleable
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -20,7 +20,10 @@ import eu.darken.butler.common.R as CommonR
 class ClipboardSettingsScreenTest : ComposeTest() {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val badgeLabel = context.getString(CommonR.string.common_upgrade_badge_label)
+    private val badgeLabel = context.getString(
+        CommonR.string.common_requires_upgrade_description,
+        context.getString(CommonR.string.common_upgrade_badge_label),
+    )
     private val removeOnPasteTitle = context.getString(R.string.clipboard_settings_remove_on_paste_title)
     private val maxItemsTitle = context.getString(R.string.clipboard_settings_max_items_title)
 
@@ -50,7 +53,7 @@ class ClipboardSettingsScreenTest : ComposeTest() {
     fun `both rows are badged for free users`() {
         setScreen(isUpgraded = false)
 
-        composeTestRule.onAllNodesWithText(badgeLabel).assertCountEquals(2)
+        composeTestRule.onAllNodesWithContentDescription(badgeLabel).assertCountEquals(2)
     }
 
     @Test
@@ -78,7 +81,7 @@ class ClipboardSettingsScreenTest : ComposeTest() {
     fun `pro users get no badge and working controls`() {
         setScreen(isUpgraded = true)
 
-        composeTestRule.onAllNodesWithText(badgeLabel).assertCountEquals(0)
+        composeTestRule.onAllNodesWithContentDescription(badgeLabel).assertCountEquals(0)
 
         composeTestRule.onNode(isToggleable()).performClick()
         toggles shouldBe 1

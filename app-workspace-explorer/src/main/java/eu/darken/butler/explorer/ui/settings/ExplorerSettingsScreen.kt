@@ -39,7 +39,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import eu.darken.butler.common.error.ErrorEventHandler
 import eu.darken.butler.common.navigation.NavigationEventHandler
 import eu.darken.butler.common.settings.SettingsCategoryHeader
-import eu.darken.butler.common.settings.SettingsDivider
 import eu.darken.butler.common.settings.SettingsPreferenceItem
 import eu.darken.butler.common.settings.SettingsSwitchItem
 import eu.darken.butler.common.ui.DurationInputDialog
@@ -235,7 +234,6 @@ fun ExplorerSettingsScreen(
                         checked = state.confirmTrashMove,
                         onCheckedChange = onToggleConfirmTrashMove,
                     )
-                    SettingsDivider()
                 }
 
                 item {
@@ -249,7 +247,6 @@ fun ExplorerSettingsScreen(
                         ),
                         onClick = { showAutoDeleteDialog = true },
                     )
-                    SettingsDivider()
                 }
 
                 item {

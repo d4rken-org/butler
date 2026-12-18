@@ -38,7 +38,6 @@ import eu.darken.butler.common.error.ErrorEventHandler
 import eu.darken.butler.common.formatFileSize
 import eu.darken.butler.common.navigation.NavigationEventHandler
 import eu.darken.butler.common.settings.SettingsBaseItem
-import eu.darken.butler.common.settings.SettingsDivider
 import eu.darken.butler.common.settings.SettingsPreferenceItem
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.launch
@@ -111,7 +110,6 @@ fun PreviewsSettingsScreen(
                     subtitle = diskSizeText,
                     onClick = { showClearDiskDialog = true }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -121,7 +119,6 @@ fun PreviewsSettingsScreen(
                     subtitle = memorySizeText,
                     onClick = { showClearMemoryDialog = true }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -248,9 +245,6 @@ private fun CacheSizeSelectionDialog(
                         subtitle = if (isCurrent) "Current" else null,
                         onClick = { onSizeSelected(sizeBytes) }
                     )
-                    if (index < sizes.size - 1) {
-                        SettingsDivider()
-                    }
                 }
             }
         },

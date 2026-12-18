@@ -49,7 +49,6 @@ import eu.darken.butler.common.navigation.NavigationEventHandler
 import eu.darken.butler.common.navigation.destSetup
 import eu.darken.butler.common.settings.SettingsBaseItem
 import eu.darken.butler.common.settings.SettingsCategoryHeader
-import eu.darken.butler.common.settings.SettingsDivider
 import androidx.compose.runtime.collectAsState
 import eu.darken.butler.editor.ui.editor
 import eu.darken.butler.explorer.ui.explorer
@@ -168,7 +167,6 @@ fun SettingsIndexScreen(
                     subtitle = stringResource(R.string.general_settings_desc),
                     onClick = { onNavigateTo(Nav.Settings.general()) },
                 )
-                SettingsDivider()
             }
 
             item {
@@ -178,7 +176,6 @@ fun SettingsIndexScreen(
                     subtitle = stringResource(R.string.setup_settings_description),
                     onClick = { onNavigateTo(Nav.Main.destSetup(showCompleted = true)) },
                 )
-                SettingsDivider()
             }
 
             item {
@@ -188,7 +185,6 @@ fun SettingsIndexScreen(
                     subtitle = stringResource(R.string.workspace_settings_subtitle),
                     onClick = { onNavigateTo(Nav.Settings.workspaces()) },
                 )
-                SettingsDivider()
             }
 
             item {
@@ -198,7 +194,6 @@ fun SettingsIndexScreen(
                     subtitle = stringResource(R.string.clipboard_settings_subtitle),
                     onClick = { onNavigateTo(Nav.Settings.clipboard()) },
                 )
-                SettingsDivider()
             }
 
             item { SettingsCategoryHeader(stringResource(R.string.settings_category_tools_label)) }
@@ -210,7 +205,6 @@ fun SettingsIndexScreen(
                     subtitle = stringResource(R.string.explorer_settings_subtitle),
                     onClick = { onNavigateTo(Nav.Settings.explorer()) },
                 )
-                SettingsDivider()
             }
 
             item {
@@ -220,7 +214,6 @@ fun SettingsIndexScreen(
                     subtitle = stringResource(R.string.searcher_settings_subtitle),
                     onClick = { onNavigateTo(Nav.Settings.searcher()) },
                 )
-                SettingsDivider()
             }
 
             item {
@@ -230,7 +223,6 @@ fun SettingsIndexScreen(
                     subtitle = stringResource(R.string.editor_settings_subtitle),
                     onClick = { onNavigateTo(Nav.Settings.editor()) },
                 )
-                SettingsDivider()
             }
 
             item {
@@ -240,7 +232,6 @@ fun SettingsIndexScreen(
                     subtitle = stringResource(R.string.viewer_settings_subtitle),
                     onClick = { onNavigateTo(Nav.Settings.viewer()) },
                 )
-                SettingsDivider()
             }
 
             item {
@@ -250,7 +241,6 @@ fun SettingsIndexScreen(
                     subtitle = stringResource(R.string.history_settings_subtitle),
                     onClick = { onNavigateTo(Nav.Settings.history()) },
                 )
-                SettingsDivider()
             }
 
             item { SettingsCategoryHeader(stringResource(R.string.settings_category_other_label)) }
@@ -268,7 +258,6 @@ fun SettingsIndexScreen(
                     },
                     onClick = { onNavigateTo(Nav.Settings.upgradeStatus()) },
                 )
-                SettingsDivider()
             }
 
             item {
@@ -278,7 +267,6 @@ fun SettingsIndexScreen(
                     subtitle = stringResource(R.string.settings_support_description),
                     onClick = { onNavigateTo(Nav.Settings.support()) },
                 )
-                SettingsDivider()
             }
 
             item {
@@ -308,7 +296,6 @@ fun SettingsIndexScreen(
                         }
                     } else null,
                 )
-                SettingsDivider()
             }
 
             item {
@@ -318,7 +305,6 @@ fun SettingsIndexScreen(
                     subtitle = stringResource(R.string.settings_acknowledgements_description),
                     onClick = { onNavigateTo(Nav.Settings.acks()) },
                 )
-                SettingsDivider()
             }
 
             item {

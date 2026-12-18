@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -124,6 +125,9 @@ class FileOptionsBottomSheetTest : ComposeTest() {
 
     private fun countOf(text: String): Int =
         composeTestRule.onAllNodes(hasText(text)).fetchSemanticsNodes().size
+
+    private fun describedCount(description: String): Int =
+        composeTestRule.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().size
 
     @Test
     fun `a local file can be shared and opened with another app`() {
@@ -297,28 +301,37 @@ class FileOptionsBottomSheetTest : ComposeTest() {
         countOf("Unhide") shouldBe 0
     }
 
-    /** The Pro chip's label is the flavor-specific badge label; its presence is what matters. */
+    /** The Pro chip announces the flavor-specific badge label; its presence is what matters. */
     @Test
     fun `Hide carries the upgrade marker for a free user only`() {
-        val marker = context.getString(CommonR.string.common_upgrade_badge_label)
+        val marker = context.getString(
+            CommonR.string.common_requires_upgrade_description,
+            context.getString(CommonR.string.common_upgrade_badge_label),
+        )
 
         setSheetContent(localFile, isHidden = false, isPro = false)
-        countOf(marker) shouldBe 1
+        describedCount(marker) shouldBe 1
     }
 
     @Test
     fun `Hide carries no upgrade marker for a Pro user`() {
-        val marker = context.getString(CommonR.string.common_upgrade_badge_label)
+        val marker = context.getString(
+            CommonR.string.common_requires_upgrade_description,
+            context.getString(CommonR.string.common_upgrade_badge_label),
+        )
 
         setSheetContent(localFile, isHidden = false, isPro = true)
-        countOf(marker) shouldBe 0
+        describedCount(marker) shouldBe 0
     }
 
     @Test
     fun `Unhide carries no upgrade marker for a free user`() {
-        val marker = context.getString(CommonR.string.common_upgrade_badge_label)
+        val marker = context.getString(
+            CommonR.string.common_requires_upgrade_description,
+            context.getString(CommonR.string.common_upgrade_badge_label),
+        )
 
         setSheetContent(localFile, isHidden = true, isPro = false)
-        countOf(marker) shouldBe 0
+        describedCount(marker) shouldBe 0
     }
 }

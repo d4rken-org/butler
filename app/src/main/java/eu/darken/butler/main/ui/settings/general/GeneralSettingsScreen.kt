@@ -60,7 +60,6 @@ import eu.darken.butler.common.settings.EnumSelectorDialog
 import eu.darken.butler.common.settings.MascotSuitColorDialog
 import eu.darken.butler.common.settings.SettingsBaseItem
 import eu.darken.butler.common.settings.SettingsCategoryHeader
-import eu.darken.butler.common.settings.SettingsDivider
 import eu.darken.butler.common.settings.SettingsPreferenceItem
 import eu.darken.butler.common.settings.SettingsSwitchItem
 import eu.darken.butler.common.settings.ThemeColorSelectorDialog
@@ -172,7 +171,6 @@ fun GeneralSettingsScreen(
                         )
                     },
                 )
-                SettingsDivider()
             }
 
             item {
@@ -184,7 +182,6 @@ fun GeneralSettingsScreen(
                     onClick = { showThemeModeDialog = true },
                     onUpgrade = if (state.isUpgraded) null else onUpgradeButler,
                 )
-                SettingsDivider()
             }
 
             item {
@@ -196,7 +193,6 @@ fun GeneralSettingsScreen(
                     onClick = { showThemeStyleDialog = true },
                     onUpgrade = if (state.isUpgraded) null else onUpgradeButler,
                 )
-                SettingsDivider()
             }
 
             item {
@@ -221,7 +217,6 @@ fun GeneralSettingsScreen(
                     // upgrading would not unlock the row and the subtitle already explains it.
                     onUpgrade = if (state.isUpgraded || isMaterialYouActive) null else onUpgradeButler,
                 )
-                SettingsDivider()
             }
 
             onLanguageSwitcher?.let { action ->
@@ -232,7 +227,6 @@ fun GeneralSettingsScreen(
                         subtitle = stringResource(R.string.ui_language_override_desc),
                         onClick = { action.invoke() }
                     )
-                    SettingsDivider()
                 }
             }
 
@@ -244,7 +238,6 @@ fun GeneralSettingsScreen(
                     checked = state.avoidDisplayCutout,
                     onCheckedChange = onAvoidDisplayCutoutChange
                 )
-                SettingsDivider()
             }
 
             item {
@@ -255,7 +248,6 @@ fun GeneralSettingsScreen(
                     checked = state.confirmExitEnabled,
                     onCheckedChange = onConfirmExitEnabledChange
                 )
-                SettingsDivider()
             }
 
             item {
@@ -272,7 +264,6 @@ fun GeneralSettingsScreen(
                     checked = state.isDocumentsProviderEnabled,
                     onCheckedChange = onDocumentsProviderEnabledChange
                 )
-                SettingsDivider()
             }
 
             item {
@@ -283,7 +274,6 @@ fun GeneralSettingsScreen(
                     checked = state.isMediaIndexEnabled,
                     onCheckedChange = onMediaIndexEnabledChange,
                 )
-                SettingsDivider()
             }
 
             item {
@@ -308,7 +298,6 @@ fun GeneralSettingsScreen(
                     subtitle = stringResource(R.string.previews_settings_subtitle),
                     onClick = onNavigateToPreviews,
                 )
-                SettingsDivider()
             }
 
             item {
@@ -325,7 +314,6 @@ fun GeneralSettingsScreen(
                         }
                     },
                 )
-                SettingsDivider()
             }
 
             item {
@@ -337,7 +325,6 @@ fun GeneralSettingsScreen(
                     checked = state.updateCheckEnabled,
                     onCheckedChange = onUpdateCheckEnabledChange
                 )
-                SettingsDivider()
             }
 
             item {

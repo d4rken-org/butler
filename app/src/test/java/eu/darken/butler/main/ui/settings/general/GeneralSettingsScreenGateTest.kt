@@ -5,7 +5,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -23,7 +23,10 @@ import eu.darken.butler.common.R as CommonR
 class GeneralSettingsScreenGateTest : ComposeTest() {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val badgeLabel = context.getString(CommonR.string.common_upgrade_badge_label)
+    private val badgeLabel = context.getString(
+        CommonR.string.common_requires_upgrade_description,
+        context.getString(CommonR.string.common_upgrade_badge_label),
+    )
     private val modeTitle = context.getString(R.string.ui_theme_mode_setting_label)
     private val styleTitle = context.getString(R.string.ui_theme_style_setting_label)
     private val colorTitle = context.getString(R.string.ui_theme_color_setting_label)
@@ -107,7 +110,7 @@ class GeneralSettingsScreenGateTest : ComposeTest() {
     fun `free users get a badge on all four appearance rows`() {
         setScreen(isUpgraded = false)
 
-        composeTestRule.onAllNodesWithText(badgeLabel).assertCountEquals(4)
+        composeTestRule.onAllNodesWithContentDescription(badgeLabel).assertCountEquals(4)
         composeTestRule.onNodeWithText(colorTitle).assertIsEnabled()
     }
 
@@ -116,7 +119,7 @@ class GeneralSettingsScreenGateTest : ComposeTest() {
         setScreen(isUpgraded = false, style = ThemeStyle.MATERIAL_YOU)
 
         // Suit, mode and style only - upgrading would not unlock a row the theme style owns.
-        composeTestRule.onAllNodesWithText(badgeLabel).assertCountEquals(3)
+        composeTestRule.onAllNodesWithContentDescription(badgeLabel).assertCountEquals(3)
         composeTestRule.onNodeWithText(colorTitle).assertIsNotEnabled()
     }
 
@@ -124,7 +127,7 @@ class GeneralSettingsScreenGateTest : ComposeTest() {
     fun `pro users get no badge at all`() {
         setScreen(isUpgraded = true)
 
-        composeTestRule.onAllNodesWithText(badgeLabel).assertCountEquals(0)
+        composeTestRule.onAllNodesWithContentDescription(badgeLabel).assertCountEquals(0)
         composeTestRule.onNodeWithText(colorTitle).assertIsEnabled()
     }
 
@@ -132,7 +135,7 @@ class GeneralSettingsScreenGateTest : ComposeTest() {
     fun `material you disables the color row for pro users too`() {
         setScreen(isUpgraded = true, style = ThemeStyle.MATERIAL_YOU)
 
-        composeTestRule.onAllNodesWithText(badgeLabel).assertCountEquals(0)
+        composeTestRule.onAllNodesWithContentDescription(badgeLabel).assertCountEquals(0)
         composeTestRule.onNodeWithText(colorTitle).assertIsNotEnabled()
     }
 }

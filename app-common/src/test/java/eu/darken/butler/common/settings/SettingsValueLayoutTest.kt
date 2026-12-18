@@ -145,6 +145,28 @@ class SettingsValueLayoutTest : ComposeTest() {
         style.fontWeight shouldBe FontWeight.Medium
     }
 
+    @Test
+    fun `an rtl layout puts the value at the start edge, after its arrow`() {
+        composeTestRule.setContent {
+            PreviewWrapper {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    SettingsPreferenceItem(
+                        icon = Icons.TwoTone.Settings,
+                        title = TITLE,
+                        subtitle = SUBTITLE,
+                        value = VALUE,
+                        onClick = {},
+                        modifier = Modifier.testTag(ROW),
+                    )
+                }
+            }
+        }
+
+        val row = composeTestRule.onNodeWithTag(ROW, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val value = composeTestRule.onNodeWithText(VALUE, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        (value.left - (row.left + 16.dp + 20.dp)).abs() shouldBeLessThan 1.dp
+    }
+
     private fun valueStyle(text: String): TextStyle {
         val results = mutableListOf<TextLayoutResult>()
         composeTestRule.onNodeWithText(text, useUnmergedTree = true)

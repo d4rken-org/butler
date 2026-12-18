@@ -46,7 +46,6 @@ import eu.darken.butler.common.compose.PreviewWrapper
 import eu.darken.butler.common.error.ErrorEventHandler
 import eu.darken.butler.common.navigation.NavigationEventHandler
 import eu.darken.butler.common.settings.SettingsCategoryHeader
-import eu.darken.butler.common.settings.SettingsDivider
 import eu.darken.butler.common.settings.SettingsPreferenceItem
 import eu.darken.butler.common.settings.SettingsSwitchItem
 import eu.darken.butler.common.ui.SecondsDurationInputDialog
@@ -102,7 +101,6 @@ fun EditorSettingsScreen(
                     checked = state.showLineNumbers,
                     onCheckedChange = onShowLineNumbersChange
                 )
-                SettingsDivider()
             }
 
             item {
@@ -113,7 +111,6 @@ fun EditorSettingsScreen(
                     checked = state.wordWrap,
                     onCheckedChange = onWordWrapChange
                 )
-                SettingsDivider()
             }
 
             item {
@@ -124,7 +121,6 @@ fun EditorSettingsScreen(
                     checked = state.syntaxHighlighting,
                     onCheckedChange = onSyntaxHighlightingChange
                 )
-                SettingsDivider()
             }
 
             item {
@@ -135,7 +131,6 @@ fun EditorSettingsScreen(
                     value = stringResource(R.string.editor_settings_font_size_value, state.fontSize),
                     onClick = { showFontSizeDialog = true },
                 )
-                SettingsDivider()
             }
 
             item {
@@ -160,7 +155,6 @@ fun EditorSettingsScreen(
                     checked = state.autoSaveEnabled,
                     onCheckedChange = onAutoSaveEnabledChange
                 )
-                SettingsDivider()
             }
 
             item {

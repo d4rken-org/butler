@@ -32,7 +32,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.runtime.collectAsState
 import eu.darken.butler.common.error.ErrorEventHandler
 import eu.darken.butler.common.navigation.NavigationEventHandler
-import eu.darken.butler.common.settings.SettingsDivider
 import eu.darken.butler.common.settings.SettingsPreferenceItem
 import eu.darken.butler.common.settings.SettingsSwitchItem
 import eu.darken.butler.history.R
@@ -92,7 +91,6 @@ fun HistorySettingsScreen(
                     checked = state.saveHistory,
                     onCheckedChange = onSaveHistoryChange,
                 )
-                SettingsDivider()
             }
             item {
                 SettingsPreferenceItem(
@@ -102,7 +100,6 @@ fun HistorySettingsScreen(
                     value = state.maxHistoryItems.toString(),
                     onClick = { showMaxDialog = true },
                 )
-                SettingsDivider()
             }
             item {
                 SettingsPreferenceItem(

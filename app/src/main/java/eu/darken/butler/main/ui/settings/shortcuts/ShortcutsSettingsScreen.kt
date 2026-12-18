@@ -45,7 +45,6 @@ import eu.darken.butler.common.error.ErrorEventHandler
 import eu.darken.butler.common.navigation.NavigationEventHandler
 import eu.darken.butler.common.settings.SettingsBaseItem
 import eu.darken.butler.common.settings.SettingsCategoryHeader
-import eu.darken.butler.common.settings.SettingsDivider
 import eu.darken.butler.common.settings.SettingsSwitchItem
 import androidx.compose.runtime.collectAsState
 
@@ -136,7 +135,6 @@ fun ShortcutsSettingsScreen(
                     checked = state.isEnabled,
                     onCheckedChange = onToggleEnabled,
                 )
-                SettingsDivider()
             }
 
             if (state.isEnabled) {
@@ -151,7 +149,6 @@ fun ShortcutsSettingsScreen(
                         checked = state.autoRememberEnabled,
                         onCheckedChange = onToggleAutoRemember,
                     )
-                    SettingsDivider()
                 }
 
                 if (state.autoRememberEnabled) {
@@ -163,7 +160,6 @@ fun ShortcutsSettingsScreen(
                             onClick = { showMaxShortcutsDialog = true },
                             icon = Icons.TwoTone.FormatListNumbered,
                         )
-                        SettingsDivider()
                     }
 
                     item {
@@ -174,7 +170,6 @@ fun ShortcutsSettingsScreen(
                             onClick = { showMinAccessDialog = true },
                             icon = Icons.TwoTone.TouchApp,
                         )
-                        SettingsDivider()
                     }
 
                     item {
@@ -187,7 +182,6 @@ fun ShortcutsSettingsScreen(
                             onClick = {},
                             icon = Icons.TwoTone.Info,
                         )
-                        SettingsDivider()
                     }
 
                     item {
