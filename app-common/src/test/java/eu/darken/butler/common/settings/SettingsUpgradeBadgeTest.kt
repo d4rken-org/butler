@@ -1,6 +1,7 @@
 package eu.darken.butler.common.settings
 
 import android.content.Context
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.twotone.Settings
 import androidx.compose.runtime.CompositionLocalProvider
@@ -131,6 +132,37 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
     }
 
     @Test
+    fun `a locked row reads title, badge, description in order`() {
+        composeTestRule.setContent {
+            PreviewWrapper {
+                Column {
+                    SettingsSwitchItem(
+                        icon = Icons.TwoTone.Settings,
+                        title = TITLE,
+                        subtitle = SUBTITLE,
+                        checked = false,
+                        onCheckedChange = {},
+                        onUpgrade = {},
+                    )
+                    SettingsPreferenceItem(
+                        icon = Icons.TwoTone.Settings,
+                        title = TITLE2,
+                        subtitle = SUBTITLE,
+                        onClick = {},
+                        onUpgrade = {},
+                    )
+                }
+            }
+        }
+
+        fun spokenTexts(title: String) = composeTestRule.onNode(hasText(title) and hasText(badgeDescription))
+            .fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+
+        spokenTexts(TITLE) shouldBe listOf(TITLE, badgeDescription, SUBTITLE)
+        spokenTexts(TITLE2) shouldBe listOf(TITLE2, badgeDescription, SUBTITLE)
+    }
+
+    @Test
     fun `an ungated switch row keeps its toggle`() {
         composeTestRule.setContent {
             PreviewWrapper {
@@ -242,6 +274,7 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
 
     companion object {
         private const val TITLE = "Row title"
+        private const val TITLE2 = "Second row title"
         private const val SUBTITLE = "Row subtitle"
     }
 }

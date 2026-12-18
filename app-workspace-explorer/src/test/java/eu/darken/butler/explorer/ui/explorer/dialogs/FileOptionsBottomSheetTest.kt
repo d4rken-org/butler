@@ -125,9 +125,6 @@ class FileOptionsBottomSheetTest : ComposeTest() {
     private fun countOf(text: String): Int =
         composeTestRule.onAllNodes(hasText(text)).fetchSemanticsNodes().size
 
-    private fun describedCount(description: String): Int =
-        composeTestRule.onAllNodes(hasText(description)).fetchSemanticsNodes().size
-
     @Test
     fun `a local file can be shared and opened with another app`() {
         setSheetContent(localFile)
@@ -309,7 +306,7 @@ class FileOptionsBottomSheetTest : ComposeTest() {
         )
 
         setSheetContent(localFile, isHidden = false, isPro = false)
-        describedCount(marker) shouldBe 1
+        countOf(marker) shouldBe 1
     }
 
     @Test
@@ -320,7 +317,7 @@ class FileOptionsBottomSheetTest : ComposeTest() {
         )
 
         setSheetContent(localFile, isHidden = false, isPro = true)
-        describedCount(marker) shouldBe 0
+        countOf(marker) shouldBe 0
     }
 
     @Test
@@ -331,6 +328,6 @@ class FileOptionsBottomSheetTest : ComposeTest() {
         )
 
         setSheetContent(localFile, isHidden = true, isPro = false)
-        describedCount(marker) shouldBe 0
+        countOf(marker) shouldBe 0
     }
 }

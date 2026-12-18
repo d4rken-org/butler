@@ -31,8 +31,8 @@ import eu.darken.butler.common.compose.Preview2
 /**
  * Marks a feature that needs an upgrade: a tonal "PRO"/"FOSS" chip, or only the star from
  * [ICON_ONLY_FONT_SCALE] on so a large title keeps its room. Both forms announce
- * "Requires upgrade, PRO". Sizes are in sp so the chip grows with the text. Pure presentation,
- * taps belong to the host.
+ * [R.string.common_requires_upgrade_description] with [label]. Sizes are in sp so the chip grows
+ * with the text. Pure presentation, taps belong to the host.
  *
  * [label] exists so previews can show both flavor values, production callers use the default.
  */
@@ -43,8 +43,8 @@ fun UpgradeBadge(
 ) {
     val density = LocalDensity.current
     val description = stringResource(R.string.common_requires_upgrade_description, label)
-    // Announced as text, not a content description: a row merging the badge then reads its texts
-    // in order (title, this, description) instead of letting the description replace them.
+    // Text, not a content description, so a merged settings row keeps its own text in reading order.
+    // Pinned by `a locked row reads title, badge, description in order` in SettingsUpgradeBadgeTest.
     val announced = modifier.clearAndSetSemantics { text = AnnotatedString(description) }
     if (density.fontScale >= ICON_ONLY_FONT_SCALE) {
         Icon(

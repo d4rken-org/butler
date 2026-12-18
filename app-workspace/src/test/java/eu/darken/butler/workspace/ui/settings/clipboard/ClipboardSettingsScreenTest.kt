@@ -94,7 +94,7 @@ class ClipboardSettingsScreenTest : ComposeTest() {
         composeTestRule.onAllNodesWithText(badgeLabel).assertCountEquals(0)
 
         composeTestRule.onNode(isToggleable()).performClick()
-        removeOnPasteChanges.size shouldBe 1
+        removeOnPasteChanges shouldBe listOf(true)
 
         composeTestRule.onNodeWithText(maxItemsTitle).performClick()
         composeTestRule.onNodeWithText(DIALOG_ONLY_OPTION).assertIsDisplayed()

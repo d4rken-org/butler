@@ -167,6 +167,26 @@ class SettingsValueLayoutTest : ComposeTest() {
         (value.left - (row.left + 16.dp + 20.dp)).abs() shouldBeLessThan 1.dp
     }
 
+    @Test
+    fun `a disabled row dims its description but not the reason it is disabled`() {
+        composeTestRule.setContent {
+            PreviewWrapper {
+                SettingsPreferenceItem(
+                    icon = Icons.TwoTone.Settings,
+                    title = TITLE,
+                    subtitle = SUBTITLE,
+                    disabledReason = REASON,
+                    value = VALUE,
+                    enabled = false,
+                    onClick = {},
+                )
+            }
+        }
+
+        valueStyle(SUBTITLE).color.alpha shouldBeLessThan 0.5f
+        valueStyle(REASON).color.alpha shouldBe 1f
+    }
+
     private fun valueStyle(text: String): TextStyle {
         val results = mutableListOf<TextLayoutResult>()
         composeTestRule.onNodeWithText(text, useUnmergedTree = true)
@@ -183,5 +203,6 @@ class SettingsValueLayoutTest : ComposeTest() {
         private const val SUBTITLE = "Choose tab layout in portrait orientation."
         private const val VALUE = "Adaptive (Single with tab rail)"
         private const val PATH = "/storage/emulated/0/Download/Telegram/Documents"
+        private const val REASON = "Requires Android 12 or newer."
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -104,14 +105,14 @@ fun SettingsBaseItem(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    modifier = centered.size(iconSize),
+                    modifier = centered.testTag(SETTINGS_ITEM_ICON_TAG).size(iconSize),
                     tint = tint,
                 )
             } else if (iconPainter != null) {
                 Icon(
                     painter = iconPainter,
                     contentDescription = null,
-                    modifier = centered.size(iconSize),
+                    modifier = centered.testTag(SETTINGS_ITEM_ICON_TAG).size(iconSize),
                     tint = tint,
                 )
             }
@@ -120,7 +121,7 @@ fun SettingsBaseItem(
                 modifier = Modifier
                     .weight(1f)
                     .padding(start = if (hasIcon) 16.dp else 0.dp)
-                    .alignBy { maxOf(lineCenters[0], lineCenters[1]) },
+                    .alignBy { if (requiresUpgrade) maxOf(lineCenters[0], lineCenters[1]) else lineCenters[0] },
             ) {
                 Text(
                     text = title,
@@ -144,7 +145,7 @@ fun SettingsBaseItem(
             }
 
             if (trailingContent != null) {
-                Box(modifier = centered) { trailingContent() }
+                Box(modifier = centered.testTag(SETTINGS_ITEM_TRAILING_TAG)) { trailingContent() }
             }
         }
 
@@ -202,6 +203,9 @@ fun SettingsBaseItem(
 
 private const val DISABLED_ALPHA = 0.38f
 
+internal const val SETTINGS_ITEM_ICON_TAG = "settings_item_icon"
+internal const val SETTINGS_ITEM_TRAILING_TAG = "settings_item_trailing"
+
 @Preview2
 @ComposePreviewWrapper(ButlerPreviewWrapper::class)
 @Composable
@@ -234,7 +238,8 @@ private fun SettingsBaseItemPreview() {
         )
         SettingsBaseItem(
             title = "Disabled item",
-            subtitle = "Content is drawn at half opacity and the value has no arrow",
+            subtitle = "Content is dimmed and the value has no arrow",
+            disabledReason = "Requires Android 12 or newer.",
             value = "Value",
             enabled = false,
             onClick = {},
