@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -86,7 +87,7 @@ class ClipboardSettingsEntitlementTest : BaseTest() {
 
     @Test
     fun `the clipboard keeps the free default number of clips for a confirmed free user`() = runTest {
-        val repo = ClipboardRepo(settings(maxItems = 10), upgradeRepo(confirmedFree))
+        val repo = ClipboardRepo(settings(maxItems = 10), upgradeRepo(confirmedFree), backgroundScope)
 
         repeat(5) { repo.add(ClipboardClip.Text(origin = Workspace.Id(), content = "clip $it")) }
 
@@ -96,7 +97,7 @@ class ClipboardSettingsEntitlementTest : BaseTest() {
     @Test
     fun `Pro and unconfirmed users keep the stored number of clips`() = runTest {
         for (info in listOf(pro, unsettled, failed)) {
-            val repo = ClipboardRepo(settings(maxItems = 10), upgradeRepo(info))
+            val repo = ClipboardRepo(settings(maxItems = 10), upgradeRepo(info), backgroundScope)
 
             repeat(5) { repo.add(ClipboardClip.Text(origin = Workspace.Id(), content = "clip $it")) }
 
@@ -110,6 +111,7 @@ class ClipboardSettingsEntitlementTest : BaseTest() {
         val repo = ClipboardRepo(
             settings(maxItems = 10),
             mockk<UpgradeRepo> { every { this@mockk.upgradeInfo } returns upgradeInfo },
+            backgroundScope,
         )
         repeat(5) { repo.add(ClipboardClip.Text(origin = Workspace.Id(), content = "clip $it")) }
         val shown = repo.state.stateIn(backgroundScope, SharingStarted.Eagerly, null)
@@ -119,6 +121,11 @@ class ClipboardSettingsEntitlementTest : BaseTest() {
         shown.value!!.entries.map { (it as ClipboardClip.Text).content } shouldBe listOf("clip 4", "clip 3", "clip 2")
         // Still held, so their files stay protected while hidden.
         repo.held.first().entries.size shouldBe 5
+        // A new subscriber starts from the confirmed answer, never from an optimistic full list.
+        val lateSizes = mutableListOf<Int>()
+        backgroundScope.launch { repo.state.collect { lateSizes += it.entries.size } }
+        runCurrent()
+        lateSizes shouldBe listOf(3)
 
         upgradeInfo.value = pro
         runCurrent()
@@ -127,7 +134,7 @@ class ClipboardSettingsEntitlementTest : BaseTest() {
 
     @Test
     fun `a pasted copy is removed while remove-after-paste applies`() = runTest {
-        val repo = ClipboardRepo(settings(removeOnPaste = false), upgradeRepo(confirmedFree))
+        val repo = ClipboardRepo(settings(removeOnPaste = false), upgradeRepo(confirmedFree), backgroundScope)
         val clip = ClipboardClip.Text(origin = Workspace.Id(), content = "snippet")
         repo.add(clip)
 
@@ -138,7 +145,7 @@ class ClipboardSettingsEntitlementTest : BaseTest() {
 
     @Test
     fun `a Pro user's opt-out keeps a pasted copy`() = runTest {
-        val repo = ClipboardRepo(settings(removeOnPaste = false), upgradeRepo(pro))
+        val repo = ClipboardRepo(settings(removeOnPaste = false), upgradeRepo(pro), backgroundScope)
         val clip = ClipboardClip.Text(origin = Workspace.Id(), content = "snippet")
         repo.add(clip)
 
@@ -149,7 +156,7 @@ class ClipboardSettingsEntitlementTest : BaseTest() {
 
     @Test
     fun `a pasted file copy is removed while remove-after-paste applies`() = runTest {
-        val repo = ClipboardRepo(settings(removeOnPaste = true), upgradeRepo(pro))
+        val repo = ClipboardRepo(settings(removeOnPaste = true), upgradeRepo(pro), backgroundScope)
         val clip = ClipboardClip.Paths(origin = Workspace.Id(), paths = emptyList(), mode = ClipboardClip.Paths.Mode.COPY)
         repo.add(clip)
 
@@ -161,7 +168,7 @@ class ClipboardSettingsEntitlementTest : BaseTest() {
     @Test
     fun `an opt-out is kept while the upgrade state is unconfirmed`() = runTest {
         for (info in listOf(unsettled, failed)) {
-            val repo = ClipboardRepo(settings(removeOnPaste = false), upgradeRepo(info))
+            val repo = ClipboardRepo(settings(removeOnPaste = false), upgradeRepo(info), backgroundScope)
             val clip = ClipboardClip.Text(origin = Workspace.Id(), content = "snippet")
             repo.add(clip)
 
@@ -173,7 +180,7 @@ class ClipboardSettingsEntitlementTest : BaseTest() {
 
     @Test
     fun `a cut clip is left for the move that uses it up`() = runTest {
-        val repo = ClipboardRepo(settings(removeOnPaste = true), upgradeRepo(confirmedFree))
+        val repo = ClipboardRepo(settings(removeOnPaste = true), upgradeRepo(confirmedFree), backgroundScope)
         val clip = ClipboardClip.Paths(
             origin = Workspace.Id(),
             paths = emptyList(),

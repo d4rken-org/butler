@@ -5,12 +5,15 @@ import eu.darken.butler.common.debug.logging.log
 import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.upgrade.hasProAccess
+import eu.darken.butler.common.coroutine.AppScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -21,6 +24,7 @@ import kotlin.uuid.Uuid
 class ClipboardRepo @Inject constructor(
     private val clipboardSettings: ClipboardSettings,
     private val upgradeRepo: UpgradeRepo,
+    @AppScope appScope: CoroutineScope,
 ) {
 
     private val lock = Mutex()
@@ -29,11 +33,15 @@ class ClipboardRepo @Inject constructor(
     /** Every clip held, including the ones [state] hides. For tracking what is in use, not for display. */
     val held: Flow<State> = _state
 
-    private val effectiveMaxItems: Flow<Int> = combine(
-        clipboardSettings.maxItems.flow,
-        // Unknown counts as Pro, like effectiveMaxItems().
-        upgradeRepo.upgradeInfo.map { it.hasProAccess }.onStart { emit(true) }.distinctUntilChanged(),
-    ) { stored, hasProAccess -> if (hasProAccess) stored else ClipboardSettings.MAX_ITEMS_FREE_DEFAULT }
+    // Shared, so a new subscriber starts from the current answer; only the very first one is unknown,
+    // which counts as Pro like effectiveMaxItems().
+    private val hasProAccess: StateFlow<Boolean> = upgradeRepo.upgradeInfo
+        .map { it.hasProAccess }
+        .stateIn(appScope, SharingStarted.Eagerly, true)
+
+    private val effectiveMaxItems: Flow<Int> = combine(clipboardSettings.maxItems.flow, hasProAccess) { stored, pro ->
+        if (pro) stored else ClipboardSettings.MAX_ITEMS_FREE_DEFAULT
+    }
 
     /** Clips beyond the size that applies right now are hidden, not dropped. */
     val state: Flow<State> = combine(_state, effectiveMaxItems) { state, maxItems ->

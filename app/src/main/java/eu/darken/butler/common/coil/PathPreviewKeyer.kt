@@ -1,10 +1,14 @@
 package eu.darken.butler.common.coil
 
+import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.ui.graphics.toArgb
 import coil3.key.Keyer
 import coil3.request.Options
 import coil3.size.Dimension
+import dagger.hilt.android.qualifiers.ApplicationContext
 import eu.darken.butler.common.files.APathLookup
+import eu.darken.butler.common.theming.ThemeMode
 import eu.darken.butler.common.theming.ThemeState
 import eu.darken.butler.main.core.AppTheme
 import java.util.Locale
@@ -16,6 +20,7 @@ import javax.inject.Inject
  * stale bitmaps with wrong theme colors after theme changes.
  */
 class PathPreviewKeyer @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val appTheme: AppTheme,
 ) : Keyer<APathLookup<*>> {
 
@@ -27,12 +32,18 @@ class PathPreviewKeyer @Inject constructor(
 
         // Include path, theme, request size, plus file size + mtime so a replaced file at the same
         // path invalidates its cached (generated) preview.
-        // Format: "path-preview-<path-hash>-<mode>-<style>-<color>-<seedRgb>-<palette>-<w>x<h>-<bytes>-<mtimeMs>"
+        // Format: "path-preview-<path-hash>-<mode>[-day|-night]-<style>-<color>-<seedRgb>-<palette>-<w>x<h>-<bytes>-<mtimeMs>"
         return buildString {
             append("path-preview-")
             append(data.path.hashCode())
             append("-")
             append(themeState.mode.name.lowercase())
+            // SYSTEM renders light or dark depending on the device, so the key has to say which.
+            if (themeState.mode == ThemeMode.SYSTEM) {
+                val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                    Configuration.UI_MODE_NIGHT_YES
+                append(if (night) "-night" else "-day")
+            }
             append("-")
             append(themeState.style.name.lowercase())
             append("-")

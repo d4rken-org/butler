@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
@@ -389,6 +390,22 @@ class WorkspaceButtonViewModelTest : BaseTest() {
 
             coVerify(exactly = 0) { settings.portrait.update(any()) }
             events shouldBe listOf(NavEvent.GoTo(DestinationUpgrade))
+        }
+
+    @Test
+    fun `setPanelMode pins extra panes when the upgrade state never answers`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val settings = PanelModeSettings()
+            val vm = createVM(
+                dispatcher = UnconfinedTestDispatcher(testScheduler),
+                workspaceSettings = settings.settings,
+                upgradeRepo = mockk<UpgradeRepo>().apply { every { upgradeInfo } returns MutableSharedFlow() },
+            )
+
+            vm.setPanelMode(landscape = false, mode = WorkspacePanelMode.DUAL_VERTICAL, recommendedPaneCount = 1)
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { settings.portrait.update(any()) }
         }
 
     @Test
