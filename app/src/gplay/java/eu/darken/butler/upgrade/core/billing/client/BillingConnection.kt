@@ -60,6 +60,11 @@ class BillingConnection(
         val subSnapshot: Collection<Purchase>? = null,
         val overlay: List<OverlayEntry> = emptyList(),
         val eventGen: Long = 0L,
+        // A refresh this connection had BOTH product types answer. Only then can the merged view
+        // prove that something is NOT owned: two partial refreshes that each failed a different
+        // type fill both snapshots without either being a complete lookup. Sticky, so a later
+        // failure keeps the last complete answer.
+        val hasCompleteLookup: Boolean = false,
     ) {
 
         internal fun withEvent(
@@ -90,6 +95,7 @@ class BillingConnection(
             return copy(
                 iapSnapshot = iap ?: iapSnapshot,
                 subSnapshot = sub ?: subSnapshot,
+                hasCompleteLookup = hasCompleteLookup || isComplete,
                 // A successful per-type query is authoritative for that type: overlay entries it
                 // could have seen (gen <= start) are superseded by its result. Entries of a FAILED
                 // type survive, as do events that arrived after the query started. Untyped entries
@@ -154,8 +160,17 @@ class BillingConnection(
     // served a stale failure. Consumed by a single persistent collector chain.
     val purchaseFailures: Flow<BillingResult> = failureChannel.receiveAsFlow()
 
-    val purchases: Flow<Collection<Purchase>> = state
-        .mapNotNull { current -> current.takeIf { it.isSettled }?.merged() }
+    // The merged view plus whether it can prove absence, from the SAME committed state: a separate
+    // completeness flow could pair with a different commit.
+    data class Ownership(
+        val purchases: Collection<Purchase>,
+        val isComplete: Boolean,
+    )
+
+    val purchases: Flow<Ownership> = state
+        .mapNotNull { current ->
+            current.takeIf { it.isSettled }?.let { Ownership(it.merged(), it.hasCompleteLookup) }
+        }
         .setupCommonEventHandlers(TAG) { "purchases" }
 
     // Called synchronously from the PurchasesUpdatedListener on Play's callback thread:

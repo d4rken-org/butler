@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -109,6 +110,7 @@ class BillingManagerTest : BaseTest() {
         // time, partial error); overrides the plain refreshResults shorthand.
         refreshes: List<BillingConnection.PurchaseRefresh>? = null,
         purchasesFlow: Flow<Collection<Purchase>> = flowOf(emptyList()),
+        ownershipComplete: Boolean = true,
         freshUpdatesFlow: Flow<BillingConnection.FreshUpdate> = emptyFlow(),
         failures: Flow<BillingResult> = emptyFlow(),
     ) = mockk<BillingConnection>().apply {
@@ -122,7 +124,7 @@ class BillingManagerTest : BaseTest() {
                 )
             }
             )
-        every { purchases } returns purchasesFlow
+        every { purchases } returns purchasesFlow.map { BillingConnection.Ownership(it, isComplete = ownershipComplete) }
         every { freshUpdates } returns freshUpdatesFlow
         every { purchaseFailures } returns failures
     }
@@ -267,7 +269,7 @@ class BillingManagerTest : BaseTest() {
         )
 
         val fresh = manager.freshBillingData.first()
-        fresh.data shouldBe BillingData(listOf(owned))
+        fresh.data shouldBe BillingData(listOf(owned), isComplete = false)
         fresh.isFullSnapshot shouldBe false
         // The commit time must propagate verbatim: the entitlement layer keys episode ordering on it.
         fresh.occurredAt shouldBe 4242L
@@ -329,6 +331,11 @@ class BillingManagerTest : BaseTest() {
 
         manager.billingData.first().purchases.size shouldBe 1
         manager.isFailureSettled.first() shouldBe false
+    }
+
+    @Test fun `billing data says whether both product types answered`() = runTest2 {
+        manager(connection(ownershipComplete = true)).billingData.first().isComplete shouldBe true
+        manager(connection(ownershipComplete = false)).billingData.first().isComplete shouldBe false
     }
 
     @Test fun `a cold refresh that can't verify anything retries instead of starving billing`() = runTest2 {

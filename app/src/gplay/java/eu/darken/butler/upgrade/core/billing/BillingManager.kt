@@ -229,7 +229,7 @@ class BillingManager @Inject constructor(
         .shareIn(scope, WhileSubscribed(3000L, 0L), replay = 1)
 
     val billingData: Flow<BillingData> = purchases
-        .map { BillingData.from(it) }
+        .map { BillingData.from(it.purchases, isComplete = it.isComplete) }
         .shareIn(scope, WhileSubscribed(3000L, 0L), replay = 1)
 
     val purchaseFailures: Flow<BillingResult> = connectionHolder
@@ -253,7 +253,13 @@ class BillingManager @Inject constructor(
         // Through from() like every other exit, although the connection only ever puts PURCHASED
         // purchases on this stream: if that invariant ever broke, splitting keeps the grace
         // bookkeeping from stamping a pending payment as a confirmation.
-        .map { FreshData(data = BillingData.from(it.purchases), isFullSnapshot = it.isFullSnapshot, occurredAt = it.occurredAt) }
+        .map {
+            FreshData(
+                data = BillingData.from(it.purchases, isComplete = it.isFullSnapshot),
+                isFullSnapshot = it.isFullSnapshot,
+                occurredAt = it.occurredAt,
+            )
+        }
         .setupCommonEventHandlers(TAG) { "freshBillingData" }
         // Same belt as `purchases`: an Eagerly shared flow that dies stays dead, and this one feeds
         // both the grace bookkeeping and the ack collector's re-drive signal.
@@ -283,7 +289,7 @@ class BillingManager @Inject constructor(
             // (e.g. SUBS-only) fresh emission can never become the retried set.
             purchases,
             merge(freshBillingData.map { }, ackRetryTrigger.map { }),
-        ) { currentPurchases, _ -> currentPurchases }
+        ) { current, _ -> current.purchases }
             .onEach { runAckPass(it) }
             .setupCommonEventHandlers(TAG) { "connection-acks" }
             // Never-dying belt: runAckPass only lets CancellationException escape, so this catches
@@ -594,7 +600,7 @@ class BillingManager @Inject constructor(
         // reducer's commit, in commit order — not here.
         val fresh = useConnection { refreshPurchases() }
         processReconciliation(fresh)
-        return BillingData.from(fresh.purchases)
+        return BillingData.from(fresh.purchases, isComplete = fresh.isComplete)
     }
 
     // Strict variant for the pre-purchase gates: unlike refresh(), anything short of a COMPLETE
@@ -615,7 +621,7 @@ class BillingManager @Inject constructor(
             log(TAG, WARN) { "refreshStrict() incomplete: ${error.asLog()}" }
             throw error.tryMapUserFriendly()
         }
-        return BillingData.from(fresh.purchases)
+        return BillingData.from(fresh.purchases, isComplete = true)
     }
 
     companion object {

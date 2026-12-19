@@ -141,6 +141,9 @@ class UpgradeRepoGplayTest : BaseTest() {
         UpgradeRepoGplay.Info(gracePeriod = true, billingData = BillingData(emptySet()), isSettled = true)
             .isConfirmedNotPro shouldBe false
 
+        // One product type failed: what was found is real, a missing purchase is not proven.
+        UpgradeRepoGplay.Info(billingData = BillingData(emptySet(), isComplete = false), isSettled = true)
+            .isConfirmedNotPro shouldBe false
         // A lookup result next to a failure.
         UpgradeRepoGplay.Info(billingData = BillingData(emptySet()), error = IllegalStateException(), isSettled = true)
             .isConfirmedNotPro shouldBe false
@@ -968,9 +971,12 @@ class UpgradeRepoGplayTest : BaseTest() {
             every { products } returns listOf("some.unknown.product")
             every { purchaseTime } returns 1_000L
         }
-        val repo = repo(lastProAt = 0L, billingData = BillingData(setOf(unknown)))
+        val repo = repo(lastProAt = 0L, billingData = BillingData(setOf(unknown), isComplete = false))
 
-        repo.upgradeInfo.first { it.isSettled }.isPro shouldBe false
+        val info = repo.upgradeInfo.first { it.isSettled }
+        info.isPro shouldBe false
+        // Settled, but half an answer: a missing purchase is not confirmed.
+        info.isConfirmedNotPro shouldBe false
     }
 
     // endregion

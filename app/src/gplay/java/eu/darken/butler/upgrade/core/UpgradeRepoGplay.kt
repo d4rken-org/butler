@@ -619,10 +619,14 @@ class UpgradeRepoGplay @Inject constructor(
 
         override val isPro: Boolean = upgrades.isNotEmpty() || gracePeriod
 
-        // Settled alone also covers an unreachable Play; only a committed lookup (billingData)
-        // confirms there is no purchase. Pinned in UpgradeRepoGplayTest.
+        /** Play answered for both product types, so a purchase that isn't listed really is missing. */
+        val isLookupComplete: Boolean
+            get() = billingData?.isComplete == true
+
+        // Settled alone also covers an unreachable Play or a lookup where one product type failed;
+        // only a complete lookup confirms there is no purchase. Pinned in UpgradeRepoGplayTest.
         override val isConfirmedNotPro: Boolean
-            get() = billingData != null && !isPro && error == null
+            get() = isLookupComplete && !isPro && error == null
 
         override val upgradedAt: Instant? = upgrades
             .maxByOrNull { it.purchase.purchaseTime }
