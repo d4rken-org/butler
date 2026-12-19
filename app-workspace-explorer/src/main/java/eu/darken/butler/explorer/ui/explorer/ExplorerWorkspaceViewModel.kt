@@ -149,6 +149,7 @@ import eu.darken.butler.workspace.core.launchPicker
 import eu.darken.butler.workspace.core.clipboard.ClipboardClip
 import eu.darken.butler.workspace.core.clipboard.ClipboardRepo
 import eu.darken.butler.workspace.core.clipboard.ClipboardSettings
+import eu.darken.butler.workspace.core.clipboard.effectiveRemoveOnPaste
 import eu.darken.butler.workspace.core.operations.AppInstallLauncher
 import eu.darken.butler.workspace.core.operations.Operation
 import eu.darken.butler.workspace.core.operations.OperationPathPlan
@@ -2429,7 +2430,7 @@ class ExplorerWorkspaceViewModel @AssistedInject constructor(
                         // sources are lost from the clipboard while still on disk.
                         ClipboardClip.Paths.Mode.CUT -> if (completed.error == null) clipboardRepo.remove(clip.id)
                         ClipboardClip.Paths.Mode.COPY -> {
-                            if (completed.error == null && clipboardSettings.removeOnPaste.value()) {
+                            if (completed.error == null && clipboardSettings.effectiveRemoveOnPaste(upgradeRepo)) {
                                 clipboardRepo.remove(clip.id)
                             }
                         }

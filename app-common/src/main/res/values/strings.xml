@@ -82,6 +82,8 @@
     <string name="general_duration_input_label">Duration</string>
     <string name="general_size_input_label">Size</string>
     <string name="general_upgrade_action">Upgrade</string>
+    <!-- Screen reader announcement of the Pro badge. %1$s is the badge label, "PRO" or "FOSS". Don't name a tier or "Pro" in the translation, the label follows. -->
+    <string name="common_requires_upgrade_description">Requires upgrade, %1$s</string>
     <string name="general_refresh_action">Refresh</string>
     <string name="general_clear_action">Clear</string>
     <string name="general_expand_action">Expand</string>

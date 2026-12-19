@@ -60,7 +60,6 @@ import eu.darken.butler.common.settings.EnumSelectorDialog
 import eu.darken.butler.common.settings.MascotSuitColorDialog
 import eu.darken.butler.common.settings.SettingsBaseItem
 import eu.darken.butler.common.settings.SettingsCategoryHeader
-import eu.darken.butler.common.settings.SettingsDivider
 import eu.darken.butler.common.settings.SettingsPreferenceItem
 import eu.darken.butler.common.settings.SettingsSwitchItem
 import eu.darken.butler.common.settings.ThemeColorSelectorDialog
@@ -172,7 +171,6 @@ fun GeneralSettingsScreen(
                         )
                     },
                 )
-                SettingsDivider()
             }
 
             item {
@@ -184,7 +182,6 @@ fun GeneralSettingsScreen(
                     onClick = { showThemeModeDialog = true },
                     onUpgrade = if (state.isUpgraded) null else onUpgradeButler,
                 )
-                SettingsDivider()
             }
 
             item {
@@ -196,7 +193,6 @@ fun GeneralSettingsScreen(
                     onClick = { showThemeStyleDialog = true },
                     onUpgrade = if (state.isUpgraded) null else onUpgradeButler,
                 )
-                SettingsDivider()
             }
 
             item {
@@ -205,11 +201,10 @@ fun GeneralSettingsScreen(
                 SettingsPreferenceItem(
                     icon = Icons.TwoTone.Palette,
                     title = stringResource(R.string.ui_theme_color_setting_label),
-                    subtitle = if (isMaterialYouActive) {
-                        stringResource(R.string.ui_theme_color_setting_disabled_materialyou)
-                    } else {
-                        stringResource(R.string.ui_theme_color_setting_explanation)
-                    },
+                    subtitle = stringResource(R.string.ui_theme_color_setting_explanation)
+                        .takeUnless { isMaterialYouActive },
+                    disabledReason = stringResource(R.string.ui_theme_color_setting_disabled_materialyou)
+                        .takeIf { isMaterialYouActive },
                     value = if (isMaterialYouActive) {
                         stringResource(R.string.ui_theme_color_value_system)
                     } else {
@@ -218,10 +213,9 @@ fun GeneralSettingsScreen(
                     enabled = !isMaterialYouActive,
                     onClick = { if (!isMaterialYouActive) showThemeColorDialog = true },
                     // Material You owning the color is not a tier problem, so no badge there:
-                    // upgrading would not unlock the row and the subtitle already explains it.
+                    // upgrading would not unlock the row and the disabled reason already explains it.
                     onUpgrade = if (state.isUpgraded || isMaterialYouActive) null else onUpgradeButler,
                 )
-                SettingsDivider()
             }
 
             onLanguageSwitcher?.let { action ->
@@ -232,7 +226,6 @@ fun GeneralSettingsScreen(
                         subtitle = stringResource(R.string.ui_language_override_desc),
                         onClick = { action.invoke() }
                     )
-                    SettingsDivider()
                 }
             }
 
@@ -244,7 +237,6 @@ fun GeneralSettingsScreen(
                     checked = state.avoidDisplayCutout,
                     onCheckedChange = onAvoidDisplayCutoutChange
                 )
-                SettingsDivider()
             }
 
             item {
@@ -255,7 +247,6 @@ fun GeneralSettingsScreen(
                     checked = state.confirmExitEnabled,
                     onCheckedChange = onConfirmExitEnabledChange
                 )
-                SettingsDivider()
             }
 
             item {
@@ -272,7 +263,6 @@ fun GeneralSettingsScreen(
                     checked = state.isDocumentsProviderEnabled,
                     onCheckedChange = onDocumentsProviderEnabledChange
                 )
-                SettingsDivider()
             }
 
             item {
@@ -283,7 +273,6 @@ fun GeneralSettingsScreen(
                     checked = state.isMediaIndexEnabled,
                     onCheckedChange = onMediaIndexEnabledChange,
                 )
-                SettingsDivider()
             }
 
             item {
@@ -308,7 +297,6 @@ fun GeneralSettingsScreen(
                     subtitle = stringResource(R.string.previews_settings_subtitle),
                     onClick = onNavigateToPreviews,
                 )
-                SettingsDivider()
             }
 
             item {
@@ -325,7 +313,6 @@ fun GeneralSettingsScreen(
                         }
                     },
                 )
-                SettingsDivider()
             }
 
             item {
@@ -337,7 +324,6 @@ fun GeneralSettingsScreen(
                     checked = state.updateCheckEnabled,
                     onCheckedChange = onUpdateCheckEnabledChange
                 )
-                SettingsDivider()
             }
 
             item {

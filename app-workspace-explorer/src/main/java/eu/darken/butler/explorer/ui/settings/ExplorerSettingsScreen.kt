@@ -34,11 +34,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import eu.darken.butler.common.error.ErrorEventHandler
 import eu.darken.butler.common.navigation.NavigationEventHandler
 import eu.darken.butler.common.settings.SettingsCategoryHeader
-import eu.darken.butler.common.settings.SettingsDivider
 import eu.darken.butler.common.settings.SettingsPreferenceItem
 import eu.darken.butler.common.settings.SettingsSwitchItem
 import eu.darken.butler.common.ui.DurationInputDialog
@@ -119,7 +119,7 @@ fun ExplorerSettingsScreen(
                         is DefaultStartLocation.Directory -> location.path.shownPath.get(context)
                     },
                     valueStyle = MaterialTheme.typography.bodyMedium
-                        .asPathStyle()
+                        .asPathStyle(textAlign = TextAlign.End)
                         .takeIf { state.startLocation is DefaultStartLocation.Directory },
                     onClick = onOpenStartLocation,
                 )
@@ -184,6 +184,7 @@ fun ExplorerSettingsScreen(
                         stringResource(R.string.explorer_settings_hidden_paths_value_none)
                     },
                     onClick = onOpenHiddenPaths,
+                    showValueArrow = false,
                 )
             }
 
@@ -199,6 +200,7 @@ fun ExplorerSettingsScreen(
                             state.folderSortRuleCount,
                         ),
                         onClick = { showClearFolderSortRulesDialog = true },
+                        showValueArrow = false,
                     )
                 }
             }
@@ -232,7 +234,6 @@ fun ExplorerSettingsScreen(
                         checked = state.confirmTrashMove,
                         onCheckedChange = onToggleConfirmTrashMove,
                     )
-                    SettingsDivider()
                 }
 
                 item {
@@ -246,7 +247,6 @@ fun ExplorerSettingsScreen(
                         ),
                         onClick = { showAutoDeleteDialog = true },
                     )
-                    SettingsDivider()
                 }
 
                 item {

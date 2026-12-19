@@ -39,7 +39,6 @@ import eu.darken.butler.common.compose.PreviewWrapper
 import eu.darken.butler.common.error.ErrorEventHandler
 import eu.darken.butler.common.navigation.NavigationEventHandler
 import eu.darken.butler.common.settings.SettingsCategoryHeader
-import eu.darken.butler.common.settings.SettingsDivider
 import eu.darken.butler.common.settings.SettingsPreferenceItem
 import eu.darken.butler.common.settings.SettingsSwitchItem
 import androidx.compose.runtime.collectAsState
@@ -109,7 +108,6 @@ fun SearcherSettingsScreen(
                     checked = state.openFilesOnTap,
                     onCheckedChange = onOpenFilesOnTapChange,
                 )
-                SettingsDivider()
             }
 
             item {
@@ -122,6 +120,7 @@ fun SearcherSettingsScreen(
                     title = stringResource(R.string.searcher_settings_max_results_title),
                     subtitle = stringResource(R.string.searcher_settings_max_results_subtitle),
                     value = state.maxSearchResults.toString(),
+                    showValueArrow = false,
                     onClick = {
                         // Cycle through common preset values
                         val newValue = when (state.maxSearchResults) {
@@ -136,7 +135,6 @@ fun SearcherSettingsScreen(
                         onMaxSearchResultsChange(newValue)
                     }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -151,7 +149,6 @@ fun SearcherSettingsScreen(
                     checked = state.contentSearchBinaries,
                     onCheckedChange = onContentSearchBinariesChange
                 )
-                SettingsDivider()
             }
 
             item {
@@ -166,7 +163,6 @@ fun SearcherSettingsScreen(
                     checked = state.saveHistory,
                     onCheckedChange = onSaveHistoryChange
                 )
-                SettingsDivider()
             }
 
             item {
@@ -177,7 +173,6 @@ fun SearcherSettingsScreen(
                     value = state.maxHistoryItems.toString(),
                     onClick = { showMaxHistoryDialog = true },
                 )
-                SettingsDivider()
             }
 
             item {

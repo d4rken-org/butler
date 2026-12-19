@@ -28,7 +28,6 @@ import eu.darken.butler.common.compose.icons.Discord
 import eu.darken.butler.common.error.ErrorEventHandler
 import eu.darken.butler.common.navigation.NavigationEventHandler
 import eu.darken.butler.common.settings.SettingsCategoryHeader
-import eu.darken.butler.common.settings.SettingsDivider
 import eu.darken.butler.common.settings.SettingsPreferenceItem
 
 @Composable
@@ -83,7 +82,6 @@ fun SupportScreen(
                     subtitle = stringResource(R.string.settings_support_wiki_description),
                     onClick = { onOpenUrl(ButlerLinks.DOCUMENTATION) },
                 )
-                SettingsDivider()
             }
 
             item {
@@ -93,7 +91,6 @@ fun SupportScreen(
                     subtitle = stringResource(R.string.settings_support_issue_tracker_description),
                     onClick = { onOpenUrl(ButlerLinks.ISSUES) },
                 )
-                SettingsDivider()
             }
 
             item {
@@ -103,7 +100,6 @@ fun SupportScreen(
                     subtitle = stringResource(R.string.settings_support_discord_description),
                     onClick = { onOpenUrl("https://discord.gg/ktMbDBAp4K") },
                 )
-                SettingsDivider()
             }
 
             item {
@@ -113,7 +109,6 @@ fun SupportScreen(
                     subtitle = stringResource(R.string.support_contact_description),
                     onClick = onContactSupport,
                 )
-                SettingsDivider()
             }
 
             item { SettingsCategoryHeader(stringResource(R.string.settings_category_other_label)) }
@@ -125,7 +120,6 @@ fun SupportScreen(
                     subtitle = stringResource(R.string.settings_support_bugreports_desc),
                     onClick = onOpenBugReports,
                 )
-                SettingsDivider()
             }
         }
     }

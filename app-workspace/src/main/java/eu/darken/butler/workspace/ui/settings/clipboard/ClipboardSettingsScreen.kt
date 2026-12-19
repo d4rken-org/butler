@@ -46,7 +46,7 @@ fun ClipboardSettingsScreen(
     modifier: Modifier = Modifier,
     state: ClipboardSettingsViewModel.State,
     onNavigateUp: () -> Unit,
-    onToggleRemoveOnPaste: () -> Unit,
+    onSetRemoveOnPaste: (Boolean) -> Unit,
     onSetMaxItems: (Int) -> Unit,
     onUpgradeButler: () -> Unit,
 ) {
@@ -82,7 +82,7 @@ fun ClipboardSettingsScreen(
                     title = stringResource(R.string.clipboard_settings_remove_on_paste_title),
                     subtitle = stringResource(R.string.clipboard_settings_remove_on_paste_desc),
                     checked = state.removeOnPaste,
-                    onCheckedChange = { onToggleRemoveOnPaste() },
+                    onCheckedChange = onSetRemoveOnPaste,
                     onUpgrade = if (state.isUpgraded) null else onUpgradeButler,
                 )
             }
@@ -165,7 +165,7 @@ private fun ClipboardSettingsScreenPreview() {
             isUpgraded = true,
         ),
         onNavigateUp = {},
-        onToggleRemoveOnPaste = {},
+        onSetRemoveOnPaste = {},
         onSetMaxItems = {},
         onUpgradeButler = {},
     )
@@ -177,12 +177,12 @@ private fun ClipboardSettingsScreenPreview() {
 private fun ClipboardSettingsScreenLockedPreview() {
     ClipboardSettingsScreen(
         state = ClipboardSettingsViewModel.State(
-            removeOnPaste = false,
+            removeOnPaste = true,
             maxItems = 3,
             isUpgraded = false,
         ),
         onNavigateUp = {},
-        onToggleRemoveOnPaste = {},
+        onSetRemoveOnPaste = {},
         onSetMaxItems = {},
         onUpgradeButler = {},
     )
@@ -199,7 +199,7 @@ fun ClipboardSettingsScreenHost(vm: ClipboardSettingsViewModel = hiltViewModel()
         ClipboardSettingsScreen(
             state = vmState,
             onNavigateUp = { vm.navUp() },
-            onToggleRemoveOnPaste = { vm.toggleRemoveOnPaste() },
+            onSetRemoveOnPaste = { vm.setRemoveOnPaste(it) },
             onSetMaxItems = { vm.setMaxItems(it) },
             onUpgradeButler = { vm.upgradeButler() },
         )

@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.performClick
@@ -38,8 +37,9 @@ class ViewerSettingsScreenTest : ComposeTest() {
         composeTestRule.waitForIdle()
     }
 
+    // The whole settings row is the switch, so the toggleable node carries the title itself.
     private fun switchOf(titleRes: Int): SemanticsNodeInteraction = composeTestRule.onNode(
-        isToggleable() and hasAnyAncestor(hasText(context.getString(titleRes))),
+        isToggleable() and hasText(context.getString(titleRes)),
     )
 
     private val swipeSwitch get() = switchOf(R.string.viewer_settings_swipe_between_files_title)

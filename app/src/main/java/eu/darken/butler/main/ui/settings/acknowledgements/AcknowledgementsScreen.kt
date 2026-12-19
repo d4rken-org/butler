@@ -27,7 +27,6 @@ import eu.darken.butler.common.error.ErrorEventHandler
 import eu.darken.butler.common.navigation.NavigationEventHandler
 import eu.darken.butler.common.settings.SettingsBaseItem
 import eu.darken.butler.common.settings.SettingsCategoryHeader
-import eu.darken.butler.common.settings.SettingsDivider
 import androidx.compose.runtime.collectAsState
 
 @Composable
@@ -77,7 +76,6 @@ fun AcknowledgementsScreen(
                         subtitle = stringResource(R.string.settings_acks_translate_desc),
                         onClick = { onOpenUrl("http://crowdin.com/project/butler") }
                     )
-                    SettingsDivider()
                 }
 
                 item {
@@ -99,7 +97,6 @@ fun AcknowledgementsScreen(
                         subtitle = stringResource(R.string.settings_acks_crowdin_desc),
                         onClick = { onOpenUrl("http://crowdin.com/project/butler") }
                     )
-                    SettingsDivider()
                 }
             }
 
@@ -119,7 +116,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_android_subtitle),
                     onClick = { onOpenUrl("https://source.android.com/source/licenses.html") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -128,7 +124,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_kotlin_subtitle),
                     onClick = { onOpenUrl("https://github.com/JetBrains/kotlin") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -137,7 +132,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_dagger_subtitle),
                     onClick = { onOpenUrl("https://github.com/google/dagger") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -146,7 +140,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_librootjava_subtitle),
                     onClick = { onOpenUrl("https://github.com/Chainfire/librootjava") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -155,7 +148,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_librootkotlinx_subtitle),
                     onClick = { onOpenUrl("https://github.com/Mygod/librootkotlinx") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -164,7 +156,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_porter_subtitle),
                     onClick = { onOpenUrl("https://github.com/d4rken-org/porter") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -173,7 +164,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_shizuku_subtitle),
                     onClick = { onOpenUrl("https://github.com/RikkaApps/Shizuku") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -182,7 +172,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_material_design_icons_subtitle),
                     onClick = { onOpenUrl("https://github.com/Templarian/MaterialDesign") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -191,7 +180,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_lottie_subtitle),
                     onClick = { onOpenUrl("https://github.com/airbnb/lottie-android") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -202,7 +190,6 @@ fun AcknowledgementsScreen(
                         onOpenUrl("https://developer.android.com/distribute/tools/promote/brand.html")
                     }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -211,7 +198,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_jetpack_compose_subtitle),
                     onClick = { onOpenUrl("https://developer.android.com/jetpack/compose") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -220,7 +206,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_jetpack_libraries_subtitle),
                     onClick = { onOpenUrl("https://developer.android.com/jetpack") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -229,7 +214,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_kotlin_extensions_subtitle),
                     onClick = { onOpenUrl("https://github.com/Kotlin/kotlinx.coroutines") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -238,7 +222,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_coil_subtitle),
                     onClick = { onOpenUrl("https://github.com/coil-kt/coil") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -247,7 +230,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_bouncycastle_subtitle),
                     onClick = { onOpenUrl("https://www.bouncycastle.org/about/license/") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -256,7 +238,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_apache_mina_sshd_subtitle),
                     onClick = { onOpenUrl("https://github.com/apache/mina-sshd") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -265,7 +246,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_slf4j_subtitle),
                     onClick = { onOpenUrl("https://www.slf4j.org/") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -274,7 +254,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_libarchive_subtitle),
                     onClick = { onOpenUrl("https://github.com/libarchive/libarchive") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -283,7 +262,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_7zip_subtitle),
                     onClick = { onOpenUrl("https://www.7-zip.org/") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -292,7 +270,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_square_libraries_subtitle),
                     onClick = { onOpenUrl("https://square.github.io/") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -301,7 +278,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_accompanist_subtitle),
                     onClick = { onOpenUrl("https://github.com/google/accompanist") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -310,7 +286,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_reorderable_subtitle),
                     onClick = { onOpenUrl("https://github.com/Calvin-LL/Reorderable") }
                 )
-                SettingsDivider()
             }
 
             item {
@@ -319,7 +294,6 @@ fun AcknowledgementsScreen(
                     subtitle = stringResource(R.string.acknowledgement_semver_subtitle),
                     onClick = { onOpenUrl("https://github.com/z4kn4fein/kotlin-semver") }
                 )
-                SettingsDivider()
             }
 
             item {

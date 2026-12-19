@@ -11,12 +11,13 @@ import eu.darken.butler.common.ui.ViewModel4
 import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.core.clipboard.ClipboardSettings
 import javax.inject.Inject
+import kotlinx.coroutines.flow.first
 
 @HiltViewModel
 class ClipboardSettingsViewModel @Inject constructor(
     dispatcherProvider: DispatcherProvider,
     private val clipboardSettings: ClipboardSettings,
-    upgradeRepo: UpgradeRepo,
+    private val upgradeRepo: UpgradeRepo,
 ) : ViewModel4(dispatcherProvider, logTag("Clipboard", "Settings", "Screen", "VM")) {
 
     val state = combine(
@@ -25,15 +26,17 @@ class ClipboardSettingsViewModel @Inject constructor(
         upgradeRepo.upgradeInfo,
     ) { removeOnPaste, maxItems, upgradeInfo ->
         State(
-            removeOnPaste = removeOnPaste,
+            // The locked row shows what paste actually does: without Pro that is the free default.
+            removeOnPaste = if (upgradeInfo.isPro) removeOnPaste else ClipboardSettings.REMOVE_ON_PASTE_FREE_DEFAULT,
             maxItems = maxItems,
             isUpgraded = upgradeInfo.isPro,
         )
     }.asStateFlow()
 
-    fun toggleRemoveOnPaste() = launch {
-        val current = clipboardSettings.removeOnPaste.value()
-        clipboardSettings.removeOnPaste.value(!current)
+    // A tap from a frame drawn before Pro lapsed must not overwrite what a resubscriber gets back.
+    fun setRemoveOnPaste(enabled: Boolean) = launch {
+        if (!upgradeRepo.upgradeInfo.first().isPro) return@launch
+        clipboardSettings.removeOnPaste.value(enabled)
     }
 
     fun setMaxItems(count: Int) = launch {

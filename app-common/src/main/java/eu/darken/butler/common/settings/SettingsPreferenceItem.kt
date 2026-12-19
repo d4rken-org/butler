@@ -23,8 +23,10 @@ fun SettingsPreferenceItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    disabledReason: String? = null,
     value: String? = null,
     valueStyle: TextStyle? = null,
+    showValueArrow: Boolean = true,
     enabled: Boolean = true,
     onUpgrade: (() -> Unit)? = null,
 ) {
@@ -36,8 +38,10 @@ fun SettingsPreferenceItem(
         onClick = upgradeAction ?: onClick,
         modifier = modifier,
         subtitle = subtitle,
+        disabledReason = disabledReason,
         value = value,
         valueStyle = valueStyle,
+        showValueArrow = showValueArrow,
         enabled = enabled,
         requiresUpgrade = upgradeAction != null,
     )

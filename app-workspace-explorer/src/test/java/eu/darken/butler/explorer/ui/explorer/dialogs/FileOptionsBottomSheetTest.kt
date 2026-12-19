@@ -297,10 +297,13 @@ class FileOptionsBottomSheetTest : ComposeTest() {
         countOf("Unhide") shouldBe 0
     }
 
-    /** The Pro chip's label is the flavor-specific upgrade postfix; its presence is what matters. */
+    /** The Pro chip announces the flavor-specific badge label; its presence is what matters. */
     @Test
     fun `Hide carries the upgrade marker for a free user only`() {
-        val marker = context.getString(CommonR.string.app_name_upgrade_postfix)
+        val marker = context.getString(
+            CommonR.string.common_requires_upgrade_description,
+            context.getString(CommonR.string.common_upgrade_badge_label),
+        )
 
         setSheetContent(localFile, isHidden = false, isPro = false)
         countOf(marker) shouldBe 1
@@ -308,7 +311,10 @@ class FileOptionsBottomSheetTest : ComposeTest() {
 
     @Test
     fun `Hide carries no upgrade marker for a Pro user`() {
-        val marker = context.getString(CommonR.string.app_name_upgrade_postfix)
+        val marker = context.getString(
+            CommonR.string.common_requires_upgrade_description,
+            context.getString(CommonR.string.common_upgrade_badge_label),
+        )
 
         setSheetContent(localFile, isHidden = false, isPro = true)
         countOf(marker) shouldBe 0
@@ -316,7 +322,10 @@ class FileOptionsBottomSheetTest : ComposeTest() {
 
     @Test
     fun `Unhide carries no upgrade marker for a free user`() {
-        val marker = context.getString(CommonR.string.app_name_upgrade_postfix)
+        val marker = context.getString(
+            CommonR.string.common_requires_upgrade_description,
+            context.getString(CommonR.string.common_upgrade_badge_label),
+        )
 
         setSheetContent(localFile, isHidden = true, isPro = false)
         countOf(marker) shouldBe 0

@@ -1,26 +1,45 @@
 package eu.darken.butler.common.settings
 
 import android.content.Context
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.twotone.Settings
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
 import eu.darken.butler.common.R
 import eu.darken.butler.common.compose.PreviewWrapper
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.comparables.shouldBeGreaterThan
+import io.kotest.matchers.floats.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import testhelpers.ComposeTest
+import kotlin.math.absoluteValue
 
 @Config(qualifiers = "w400dp-h800dp")
 class SettingsUpgradeBadgeTest : ComposeTest() {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val badgeLabel = context.getString(R.string.app_name_upgrade_postfix)
+    private val badgeDescription = context.getString(
+        R.string.common_requires_upgrade_description,
+        context.getString(R.string.common_upgrade_badge_label),
+    )
 
     private var clicks = 0
     private var upgrades = 0
@@ -39,7 +58,7 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
             }
         }
 
-        composeTestRule.onNodeWithText(badgeLabel).assertDoesNotExist()
+        composeTestRule.onNodeWithText(badgeDescription).assertDoesNotExist()
 
         composeTestRule.onNodeWithText(TITLE).performClick()
         clicks shouldBe 1
@@ -60,7 +79,7 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
             }
         }
 
-        composeTestRule.onNodeWithText(badgeLabel).assertIsDisplayed()
+        composeTestRule.onNodeWithText(badgeDescription).assertIsDisplayed()
 
         composeTestRule.onNodeWithText(TITLE).performClick()
         upgrades shouldBe 1
@@ -68,7 +87,7 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
     }
 
     @Test
-    fun `a gated switch row has no toggle left to hit`() {
+    fun `a gated switch row is an upgrade button, not a switch`() {
         composeTestRule.setContent {
             PreviewWrapper {
                 SettingsSwitchItem(
@@ -82,13 +101,67 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
             }
         }
 
-        // A row tap lands in the title column, so it would miss the Switch either way. The absent
-        // toggleable node is what proves the Switch itself cannot be hit.
         composeTestRule.onNode(isToggleable()).assertDoesNotExist()
+        val button = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        composeTestRule.onNode(button and hasText(TITLE) and hasText(badgeDescription)).assertExists()
 
         composeTestRule.onNodeWithText(TITLE).performClick()
         upgrades shouldBe 1
         toggles shouldBe 0
+    }
+
+    @Test
+    fun `a gated switch row that is on is still only an upgrade button`() {
+        val changes = mutableListOf<Boolean>()
+        composeTestRule.setContent {
+            PreviewWrapper {
+                SettingsSwitchItem(
+                    icon = Icons.TwoTone.Settings,
+                    title = TITLE,
+                    subtitle = SUBTITLE,
+                    checked = true,
+                    onCheckedChange = { changes += it },
+                    onUpgrade = { upgrades++ },
+                )
+            }
+        }
+
+        composeTestRule.onNode(isToggleable()).assertDoesNotExist()
+        val button = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        composeTestRule.onNode(button and hasText(TITLE)).performClick()
+        upgrades shouldBe 1
+        changes.shouldBeEmpty()
+    }
+
+    @Test
+    fun `a locked row reads title, badge, description in order`() {
+        composeTestRule.setContent {
+            PreviewWrapper {
+                Column {
+                    SettingsSwitchItem(
+                        icon = Icons.TwoTone.Settings,
+                        title = TITLE,
+                        subtitle = SUBTITLE,
+                        checked = false,
+                        onCheckedChange = {},
+                        onUpgrade = {},
+                    )
+                    SettingsPreferenceItem(
+                        icon = Icons.TwoTone.Settings,
+                        title = TITLE2,
+                        subtitle = SUBTITLE,
+                        onClick = {},
+                        onUpgrade = {},
+                    )
+                }
+            }
+        }
+
+        fun spokenTexts(title: String) = composeTestRule.onNode(hasText(title) and hasText(badgeDescription))
+            .fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+
+        spokenTexts(TITLE) shouldBe listOf(TITLE, badgeDescription, SUBTITLE)
+        spokenTexts(TITLE2) shouldBe listOf(TITLE2, badgeDescription, SUBTITLE)
     }
 
     @Test
@@ -105,7 +178,7 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
             }
         }
 
-        composeTestRule.onNodeWithText(badgeLabel).assertDoesNotExist()
+        composeTestRule.onNodeWithText(badgeDescription).assertDoesNotExist()
 
         composeTestRule.onNode(isToggleable()).assertIsEnabled()
         composeTestRule.onNode(isToggleable()).performClick()
@@ -127,7 +200,7 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
             }
         }
 
-        composeTestRule.onNodeWithText(badgeLabel).assertDoesNotExist()
+        composeTestRule.onNodeWithText(badgeDescription).assertDoesNotExist()
 
         composeTestRule.onNodeWithText(TITLE).performClick()
         upgrades shouldBe 0
@@ -150,15 +223,60 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
             }
         }
 
-        composeTestRule.onNodeWithText(badgeLabel).assertDoesNotExist()
+        composeTestRule.onNodeWithText(badgeDescription).assertDoesNotExist()
 
         composeTestRule.onNodeWithText(TITLE).performClick()
         upgrades shouldBe 0
         toggles shouldBe 0
     }
 
+    private fun renderGatedAtFontScale(fontScale: Float) {
+        composeTestRule.setContent {
+            PreviewWrapper {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                    SettingsPreferenceItem(
+                        icon = Icons.TwoTone.Settings,
+                        title = TITLE,
+                        subtitle = SUBTITLE,
+                        onClick = { clicks++ },
+                        onUpgrade = { upgrades++ },
+                    )
+                }
+            }
+        }
+    }
+
+    private fun badgeBounds() =
+        composeTestRule.onNodeWithText(badgeDescription, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `just below large text the badge is a chip`() {
+        renderGatedAtFontScale(1.49f)
+
+        val badge = badgeBounds()
+        badge.width shouldBeGreaterThan badge.height * 1.5f
+        composeTestRule.onNode(hasText(TITLE) and hasText(badgeDescription)).assertExists()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `at large text the badge is only the star and announces the same`() {
+        renderGatedAtFontScale(1.5f)
+
+        val badge = badgeBounds()
+        (badge.width - badge.height).value.absoluteValue shouldBeLessThan 1f
+        composeTestRule.onNode(hasText(TITLE) and hasText(badgeDescription)).assertExists()
+
+        composeTestRule.onNodeWithText(TITLE).performClick()
+        upgrades shouldBe 1
+        clicks shouldBe 0
+    }
+
     companion object {
         private const val TITLE = "Row title"
+        private const val TITLE2 = "Second row title"
         private const val SUBTITLE = "Row subtitle"
     }
 }
