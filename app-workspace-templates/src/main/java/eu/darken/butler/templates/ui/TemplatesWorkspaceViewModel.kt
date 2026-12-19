@@ -11,6 +11,7 @@ import eu.darken.butler.common.debug.logging.log
 import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.common.ui.ViewModel4
 import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.butler.upgrade.hasProAccess
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.WorkspaceAction
 import eu.darken.butler.workspace.core.WorkspaceEvent
@@ -56,7 +57,7 @@ class TemplatesWorkspaceViewModel @AssistedInject constructor(
         State(
             id = id,
             templates = temps,
-            isUpgraded = upgradeInfo.isPro,
+            isUpgraded = upgradeInfo.hasProAccess,
             versionDescription = BuildConfigWrap.VERSION_DESCRIPTION_SHORT,
             customTitle = currentCustomTitle,
         )

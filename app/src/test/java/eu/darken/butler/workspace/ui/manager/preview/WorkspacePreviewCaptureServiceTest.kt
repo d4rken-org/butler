@@ -8,7 +8,9 @@ import eu.darken.butler.common.ca.toCaString
 import eu.darken.butler.common.theming.ThemeColor
 import eu.darken.butler.common.theming.ThemeMode
 import eu.darken.butler.common.theming.ThemePalette
+import eu.darken.butler.common.theming.ThemeState
 import eu.darken.butler.common.theming.ThemeStyle
+import eu.darken.butler.main.core.AppTheme
 import eu.darken.butler.main.core.GeneralSettings
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.WorkspacePauseGate
@@ -97,7 +99,7 @@ class WorkspacePreviewCaptureServiceTest : BaseTest() {
     private val service = WorkspacePreviewCaptureService(
         composableBitmapRenderer = renderer,
         dispatcherProvider = TestDispatcherProvider(),
-        generalSettings = generalSettings,
+        appTheme = mockk<AppTheme> { every { current } returns ThemeState() },
         workspacePauseGate = pauseGate,
         workspaceRepo = workspaceRepo,
         pageHosts = emptyMap(),

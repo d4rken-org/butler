@@ -62,10 +62,14 @@ class GeneralSettingsViewModelTest : BaseTest() {
     private val guidedTourController: GuidedTourController = mockk(relaxed = true)
     private lateinit var upgradeRepo: UpgradeRepo
 
+    private fun setPro(pro: Boolean) {
+        val info: UpgradeRepo.Info = mockk { every { isPro } returns pro; every { isConfirmedNotPro } returns !pro }
+        upgradeRepo = mockk { every { upgradeInfo } returns flowOf(info) }
+    }
+
     @BeforeEach
     fun setup() {
-        val info: UpgradeRepo.Info = mockk { every { isPro } returns false }
-        upgradeRepo = mockk { every { upgradeInfo } returns flowOf(info) }
+        setPro(false)
 
         updateCheckEnabled = MutableStateFlow(true)
         confirmExitEnabled = MutableStateFlow(true)
@@ -150,6 +154,7 @@ class GeneralSettingsViewModelTest : BaseTest() {
 
     @Test
     fun `updateThemeCustom writes the seed and the palette`() = runTest {
+        setPro(true)
         createViewModel().updateThemeCustom(0x1565C0, ThemePalette.MONOCHROME)
 
         val seed = slot<(Int?) -> Int?>()
@@ -161,6 +166,14 @@ class GeneralSettingsViewModelTest : BaseTest() {
         palette.captured(ThemePalette.TONAL_SPOT) shouldBe ThemePalette.MONOCHROME
 
         coVerify(exactly = 0) { suitColorValue.update(any()) }
+    }
+
+    @Test
+    fun `a confirmed free user's theme change leaves the stored theme alone`() = runTest {
+        createViewModel().updateThemeCustom(0x1565C0, ThemePalette.MONOCHROME)
+
+        coVerify(exactly = 0) { customSeedValue.update(any()) }
+        coVerify(exactly = 0) { customPaletteValue.update(any()) }
     }
 
     @Test

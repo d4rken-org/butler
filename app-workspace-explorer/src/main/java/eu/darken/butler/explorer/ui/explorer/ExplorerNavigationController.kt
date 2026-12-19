@@ -32,7 +32,7 @@ import eu.darken.butler.explorer.core.engine.TrashItemReference
 import eu.darken.butler.explorer.core.favorites.ExplorerFavoritesRepo
 import eu.darken.butler.explorer.ui.explorer.dialogs.ExplorerDialogState
 import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.isProForUi
+import eu.darken.butler.upgrade.hasProAccess
 import eu.darken.butler.workspace.contracts.viewer.ViewerSupport
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.WorkspaceEvent
@@ -190,7 +190,7 @@ class ExplorerNavigationController(
             is ExplorerItem.Storage -> when {
                 // Browsing network storage is Pro. The rows stay listed either way - that is where
                 // the offer is - but opening one means a session, sign-in prompt included.
-                item is ExplorerItem.Storage.Network && !upgradeRepo.isProForUi() -> {
+                item is ExplorerItem.Storage.Network && !upgradeRepo.hasProAccess() -> {
                     log(tag, INFO) { "Browsing network storage is Pro-only, showing the upgrade hint" }
                     onNetworkLocked()
                 }

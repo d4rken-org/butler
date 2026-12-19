@@ -11,7 +11,7 @@ import eu.darken.butler.common.datastore.createValue
 import eu.darken.butler.common.datastore.value
 import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.isProForUi
+import eu.darken.butler.upgrade.hasProAccess
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -27,7 +27,7 @@ class ClipboardSettings @Inject constructor(
 
     val removeOnPaste = dataStore.createValue("clipboard.remove.on.paste", REMOVE_ON_PASTE_FREE_DEFAULT)
 
-    val maxItems = dataStore.createValue("clipboard.max.items", 3)
+    val maxItems = dataStore.createValue("clipboard.max.items", MAX_ITEMS_FREE_DEFAULT)
 
     override val mapper = PreferenceStoreMapper(
         removeOnPaste,
@@ -39,15 +39,25 @@ class ClipboardSettings @Inject constructor(
 
         /** What remove-after-paste does without Pro, whatever is stored. */
         const val REMOVE_ON_PASTE_FREE_DEFAULT = true
+
+        /** How many clips the clipboard keeps without Pro, whatever is stored. */
+        const val MAX_ITEMS_FREE_DEFAULT = 3
     }
 }
 
 /**
- * Remove-after-paste as it applies right now. Changing it needs Pro, so without Pro it is the free
- * default; the stored value is kept untouched for when Pro comes back.
+ * Remove-after-paste as it applies right now. Changing it needs Pro, so for a confirmed free user
+ * it is the free default; the stored value is kept untouched for when Pro comes back.
  */
 suspend fun ClipboardSettings.effectiveRemoveOnPaste(upgradeRepo: UpgradeRepo): Boolean {
     val stored = removeOnPaste.value()
     if (stored == ClipboardSettings.REMOVE_ON_PASTE_FREE_DEFAULT) return stored
-    return if (upgradeRepo.isProForUi()) stored else ClipboardSettings.REMOVE_ON_PASTE_FREE_DEFAULT
+    return if (upgradeRepo.hasProAccess()) stored else ClipboardSettings.REMOVE_ON_PASTE_FREE_DEFAULT
+}
+
+/** The clipboard size as it applies right now, gated like [effectiveRemoveOnPaste]. */
+suspend fun ClipboardSettings.effectiveMaxItems(upgradeRepo: UpgradeRepo): Int {
+    val stored = maxItems.value()
+    if (stored == ClipboardSettings.MAX_ITEMS_FREE_DEFAULT) return stored
+    return if (upgradeRepo.hasProAccess()) stored else ClipboardSettings.MAX_ITEMS_FREE_DEFAULT
 }

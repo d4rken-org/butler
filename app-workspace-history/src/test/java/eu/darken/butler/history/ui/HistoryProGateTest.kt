@@ -16,6 +16,7 @@ import eu.darken.butler.workspace.core.operations.history.HistoryOutcome
 import eu.darken.butler.workspace.core.operations.history.HistorySettings
 import eu.darken.butler.workspace.core.operations.history.OperationHistoryRepo
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -24,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -73,21 +75,21 @@ class HistoryProGateTest : BaseTest() {
     }
 
     /**
-     * Backed by a MutableStateFlow, like the production repos. A cold single-element flow would end
-     * `isProForUi`'s wait in a NoSuchElementException, which its catch turns into an allow - every
-     * unsettled case would then pass through the fake instead of through the gate.
+     * Hot, like the production repos' replaying share. [pending] is a repo that has not emitted yet,
+     * the one state in which `hasProAccess()` suspends; an unsettled emission already counts as Pro.
      */
     private class FakeUpgradeRepo(
-        pro: Boolean,
+        pro: Boolean = false,
         settled: Boolean = true,
         error: Throwable? = null,
+        pending: Boolean = false,
     ) : UpgradeRepo {
-        private val infoFlow = MutableStateFlow<UpgradeRepo.Info>(FakeInfo(pro, settled, error))
+        private val infoFlow = MutableStateFlow<UpgradeRepo.Info?>(FakeInfo(pro, settled, error).takeUnless { pending })
 
         override val storeSite = ""
         override val upgradeSite = ""
         override val betaSite = ""
-        override val upgradeInfo: Flow<UpgradeRepo.Info> = infoFlow
+        override val upgradeInfo: Flow<UpgradeRepo.Info> = infoFlow.filterNotNull()
 
         override suspend fun refresh() = Unit
 
@@ -176,13 +178,10 @@ class HistoryProGateTest : BaseTest() {
         vm.overlayState.value.deleteConfirmEntries shouldBe listOf(entry)
     }
 
-    /**
-     * Nothing suspends before the confirmation is raised, so an unsettled entitlement - the state a
-     * paying user sits in while billing connects - cannot park the delete either.
-     */
+    /** Nothing suspends before the confirmation is raised, so a lookup that has not answered cannot park the delete. */
     @Test
-    fun `the delete confirmation is raised while the entitlement is still unsettled`() {
-        val vm = createVM(FakeUpgradeRepo(pro = false, settled = false))
+    fun `the delete confirmation is raised while the entitlement is still unknown`() {
+        val vm = createVM(FakeUpgradeRepo(pending = true))
         vm.setSelection(setOf(entry.id))
 
         vm.onActionClick(HistoryActionBarItem.Delete(listOf(entry)))
@@ -257,22 +256,22 @@ class HistoryProGateTest : BaseTest() {
     /**
      * Both shipped repos turn a failed entitlement read into a settled Info carrying the error
      * rather than letting it escape the flow, so this - not an exception - is what a broken billing
-     * lookup looks like to the gate, and it denies.
+     * lookup looks like to the gate. It is not a confirmed "not Pro", so the share goes through.
      */
     @Test
-    fun `a settled state carrying a read error still denies`() {
+    fun `a settled state carrying a read error gets the benefit of the doubt`() {
         val vm = createVM(FakeUpgradeRepo(pro = false, error = IllegalStateException("billing is down")))
         vm.setSelection(setOf(entry.id, entry2.id))
 
         vm.onActionClick(HistoryActionBarItem.Share(listOf(entry, entry2)))
 
-        vm.overlayState.value.proPromptOpen shouldBe true
-        startedChooser() shouldBe null
+        vm.overlayState.value.proPromptOpen shouldBe false
+        startedChooser() shouldNotBe null
     }
 
     @Test
     fun `a selection cleared while the share gate waits drops the share`() = runTest {
-        val upgradeRepo = FakeUpgradeRepo(pro = false, settled = false)
+        val upgradeRepo = FakeUpgradeRepo(pending = true)
         val vm = createVM(upgradeRepo, TestDispatcherProvider(StandardTestDispatcher(testScheduler)))
         vm.setSelection(setOf(entry.id, entry2.id))
 
@@ -289,12 +288,12 @@ class HistoryProGateTest : BaseTest() {
 
     @Test
     fun `deselecting one of two entries while the share gate waits drops the share`() = runTest {
-        val upgradeRepo = FakeUpgradeRepo(pro = false, settled = false)
+        val upgradeRepo = FakeUpgradeRepo(pending = true)
         val vm = createVM(upgradeRepo, TestDispatcherProvider(StandardTestDispatcher(testScheduler)))
         vm.setSelection(setOf(entry.id, entry2.id))
 
         vm.onActionClick(HistoryActionBarItem.Share(listOf(entry, entry2)))
-        // Billing has not settled, so the gate is parked while the action bar stays live.
+        // Billing has not answered, so the gate is parked while the action bar stays live.
         runCurrent()
 
         vm.toggleSelection(entry2.id)
@@ -311,12 +310,12 @@ class HistoryProGateTest : BaseTest() {
      */
     @Test
     fun `an entry added to the selection while the share gate waits drops the share`() = runTest {
-        val upgradeRepo = FakeUpgradeRepo(pro = false, settled = false)
+        val upgradeRepo = FakeUpgradeRepo(pending = true)
         val vm = createVM(upgradeRepo, TestDispatcherProvider(StandardTestDispatcher(testScheduler)))
         vm.setSelection(setOf(entry.id, entry2.id))
 
         vm.onActionClick(HistoryActionBarItem.Share(listOf(entry, entry2)))
-        // Billing has not settled, so the gate is parked while the action bar stays live.
+        // Billing has not answered, so the gate is parked while the action bar stays live.
         runCurrent()
 
         vm.toggleSelection(entry3.id)

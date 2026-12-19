@@ -16,8 +16,7 @@ import eu.darken.butler.common.debug.logging.log
 import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.common.theming.ButlerRootSurface
 import eu.darken.butler.common.theming.ButlerTheme
-import eu.darken.butler.main.core.GeneralSettings
-import eu.darken.butler.main.core.themeStateBlocking
+import eu.darken.butler.main.core.AppTheme
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.WorkspacePauseGate
 import eu.darken.butler.workspace.core.WorkspaceRepo
@@ -48,7 +47,7 @@ import javax.inject.Singleton
 class WorkspacePreviewCaptureService @Inject constructor(
     private val composableBitmapRenderer: ComposableBitmapRenderer,
     private val dispatcherProvider: DispatcherProvider,
-    private val generalSettings: GeneralSettings,
+    private val appTheme: AppTheme,
     private val workspacePauseGate: WorkspacePauseGate,
     private val workspaceRepo: WorkspaceRepo,
     private val pageHosts: Map<Workspace.Type, @JvmSuppressWildcards WorkspacePageHostEntry>,
@@ -90,7 +89,7 @@ class WorkspacePreviewCaptureService @Inject constructor(
                 return@withLease null
             }
 
-            val themeState = generalSettings.themeStateBlocking
+            val themeState = appTheme.current
             val workspaceTitles = workspaceRepo.peekInfos()
                 .associate { it.id to it.tabLabel.get(captureContext) }
 

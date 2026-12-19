@@ -70,13 +70,14 @@ class ExplorerHiddenPathsControllerTest : BaseTest() {
     @Test
     fun `repeated taps while the gate waits for billing open the upgrade screen once`() = runTest {
         val repo = mockRepo()
-        val controller = controller(repo = repo, upgradeRepo = FakeUpgradeRepo(pro = false, settled = false))
+        val upgradeRepo = FakeUpgradeRepo(pending = true)
+        val controller = controller(repo = repo, upgradeRepo = upgradeRepo)
 
         controller.hide(listOf(path("a")))
         runCurrent()
         controller.hide(listOf(path("a")))
         runCurrent()
-        advanceTimeBy(10.seconds)
+        upgradeRepo.set(pro = false)
         runCurrent()
 
         upgradeScreens shouldBe 1

@@ -205,6 +205,7 @@ class WorkspaceRepoTest : BaseTest() {
         closedStash = ClosedWorkspaceStash(backgroundScope)
         val upgradeInfo = mockk<UpgradeRepo.Info>().apply {
             every { this@apply.isPro } returns isPro
+            every { this@apply.isConfirmedNotPro } returns !isPro
             every { isSettled } returns true
             every { error } returns null
         }

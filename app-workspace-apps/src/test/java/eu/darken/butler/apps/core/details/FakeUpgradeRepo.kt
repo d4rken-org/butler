@@ -3,16 +3,17 @@ package eu.darken.butler.apps.core.details
 import eu.darken.butler.upgrade.UpgradeRepo
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlin.time.Instant
 
 /**
- * Backed by a MutableStateFlow, like the production repos. A cold single-element flow would end
- * `isProForUi`'s wait in a NoSuchElementException, which its catch turns into an allow - an
- * unsettled state would then pass through the fake instead of through the gate.
+ * Hot, like the production repos' replaying share. [pending] is a repo that has not emitted yet,
+ * the one state in which `hasProAccess()` suspends; an unsettled emission already counts as Pro.
  */
 class FakeUpgradeRepo(
     pro: Boolean = true,
     settled: Boolean = true,
+    pending: Boolean = false,
 ) : UpgradeRepo {
 
     private class FakeInfo(
@@ -27,8 +28,8 @@ class FakeUpgradeRepo(
     override val storeSite = ""
     override val upgradeSite = ""
     override val betaSite = ""
-    private val info = MutableStateFlow<UpgradeRepo.Info>(FakeInfo(pro, settled))
-    override val upgradeInfo: Flow<UpgradeRepo.Info> = info
+    private val info = MutableStateFlow<UpgradeRepo.Info?>(FakeInfo(pro, settled).takeUnless { pending })
+    override val upgradeInfo: Flow<UpgradeRepo.Info> = info.filterNotNull()
 
     override suspend fun refresh() = Unit
 

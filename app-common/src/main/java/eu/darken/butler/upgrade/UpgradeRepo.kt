@@ -23,13 +23,20 @@ interface UpgradeRepo {
          * be observed out of step with the ownership data it describes. On GPlay the seed emitted
          * before the first billing result after process start is unsettled (and reports non-Pro
          * even for paying users); FOSS reads a local cache and is settled from the first
-         * emission. See `isProForUi` for the gate that uses this.
+         * emission. See `isConfirmedNotPro` and `hasProAccess` for how gates read it.
          */
         val isSettled: Boolean
 
         val upgradedAt: Instant?
 
         val error: Throwable?
+
+        /**
+         * True only when a real entitlement lookup found no purchase. Loading, unknown and failed
+         * lookups are false, so every gate (see `hasProAccess`) gives them the benefit of the doubt.
+         */
+        val isConfirmedNotPro: Boolean
+            get() = isSettled && !isPro && error == null
     }
 
     enum class Type {

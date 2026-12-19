@@ -15,13 +15,16 @@ import eu.darken.butler.common.files.metadata.FileType
 import eu.darken.butler.common.theming.ThemeColor
 import eu.darken.butler.common.theming.ThemeMode
 import eu.darken.butler.common.theming.ThemePalette
+import eu.darken.butler.common.theming.ThemeState
 import eu.darken.butler.common.theming.ThemeStyle
+import eu.darken.butler.main.core.AppTheme
 import eu.darken.butler.main.core.GeneralSettings
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import okio.Buffer
@@ -70,7 +73,7 @@ class TextPreviewGeneratorTest : BaseTest() {
             }
         }
 
-        textPreviewGenerator = TextPreviewGenerator(context, gatewaySwitch, generalSettings)
+        textPreviewGenerator = TextPreviewGenerator(context, gatewaySwitch, mockk<AppTheme> { every { state } returns MutableStateFlow(ThemeState()) })
     }
 
     @Test

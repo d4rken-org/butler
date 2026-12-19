@@ -11,6 +11,7 @@ import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.common.developer.DeveloperSettings
 import eu.darken.butler.common.ui.ViewModel4
 import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.butler.upgrade.hasProAccess
 import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
 
@@ -28,7 +29,7 @@ class SettingsViewModel @Inject constructor(
     ) { upgradeInfo, isDeveloperUnlocked ->
         State(
             versionText = BuildConfigWrap.VERSION_DESCRIPTION,
-            isUpgraded = upgradeInfo.isPro,
+            isUpgraded = upgradeInfo.hasProAccess,
             upgradeType = upgradeInfo.type,
             isDeveloperModeUnlocked = isDeveloperUnlocked,
             canUnlockDeveloperMode = !isDeveloperUnlocked,

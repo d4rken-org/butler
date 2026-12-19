@@ -7,8 +7,10 @@ import androidx.compose.material.icons.twotone.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewWrapper as ComposePreviewWrapper
 import androidx.compose.ui.unit.dp
+import eu.darken.butler.common.R
 import eu.darken.butler.common.compose.ButlerPreviewWrapper
 import eu.darken.butler.common.compose.Preview2
 import eu.darken.butler.common.compose.PreviewWrapper
@@ -42,9 +44,14 @@ fun SettingsSwitchItem(
         subtitle = subtitle,
         enabled = enabled,
         requiresUpgrade = locked,
-        // A locked row opens the upgrade, so it must not announce itself as a switch.
-        // Pinned by the isToggleable() assertions in SettingsUpgradeBadgeTest.
+        // A locked row opens the upgrade, so it must not announce itself as a switch, but it still
+        // tells what the feature does right now. Pinned in SettingsUpgradeBadgeTest.
         checked = checked.takeUnless { locked },
+        stateDescription = if (locked) {
+            stringResource(if (checked) R.string.common_state_on else R.string.common_state_off)
+        } else {
+            null
+        },
         trailingContent = {
             CompactSwitch(
                 checked = checked,

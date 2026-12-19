@@ -5,10 +5,8 @@ import coil3.key.Keyer
 import coil3.request.Options
 import coil3.size.Dimension
 import eu.darken.butler.common.files.APathLookup
-import eu.darken.butler.main.core.GeneralSettings
+import eu.darken.butler.main.core.AppTheme
 import eu.darken.butler.main.core.themeState
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import java.util.Locale
 import javax.inject.Inject
 
@@ -18,13 +16,11 @@ import javax.inject.Inject
  * stale bitmaps with wrong theme colors after theme changes.
  */
 class PathPreviewKeyer @Inject constructor(
-    private val generalSettings: GeneralSettings,
+    private val appTheme: AppTheme,
 ) : Keyer<APathLookup<*>> {
 
     override fun key(data: APathLookup<*>, options: Options): String {
-        // Read the whole theme in a single blocking dispatch (DataStore is warm once the UI is
-        // themed) rather than one runBlocking per theme field.
-        val themeState = runBlocking { generalSettings.themeState.first() }
+        val themeState = appTheme.current
 
         val sizeWidth = (options.size.width as? Dimension.Pixels)?.px ?: 0
         val sizeHeight = (options.size.height as? Dimension.Pixels)?.px ?: 0

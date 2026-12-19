@@ -134,6 +134,56 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
     }
 
     @Test
+    fun `a locked switch row announces the state it shows`() {
+        composeTestRule.setContent {
+            PreviewWrapper {
+                Column {
+                    SettingsSwitchItem(
+                        icon = Icons.TwoTone.Settings,
+                        title = TITLE,
+                        subtitle = SUBTITLE,
+                        checked = true,
+                        onCheckedChange = {},
+                        onUpgrade = {},
+                    )
+                    SettingsSwitchItem(
+                        icon = Icons.TwoTone.Settings,
+                        title = TITLE2,
+                        subtitle = SUBTITLE,
+                        checked = false,
+                        onCheckedChange = {},
+                        onUpgrade = {},
+                    )
+                }
+            }
+        }
+
+        fun stateOf(title: String) = composeTestRule.onNode(hasText(title) and hasText(badgeDescription))
+            .fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+
+        stateOf(TITLE) shouldBe context.getString(R.string.common_state_on)
+        stateOf(TITLE2) shouldBe context.getString(R.string.common_state_off)
+    }
+
+    @Test
+    fun `an unlocked switch row leaves its state to the toggle`() {
+        composeTestRule.setContent {
+            PreviewWrapper {
+                SettingsSwitchItem(
+                    icon = Icons.TwoTone.Settings,
+                    title = TITLE,
+                    subtitle = SUBTITLE,
+                    checked = true,
+                    onCheckedChange = {},
+                )
+            }
+        }
+
+        composeTestRule.onNode(isToggleable()).fetchSemanticsNode().config
+            .contains(SemanticsProperties.StateDescription) shouldBe false
+    }
+
+    @Test
     fun `a locked row reads title, badge, description in order`() {
         composeTestRule.setContent {
             PreviewWrapper {

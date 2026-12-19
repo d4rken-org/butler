@@ -96,6 +96,7 @@ class EditorClipboardControllerTest : BaseTest() {
         mockk<ClipboardRepo>().apply {
             every { state } returns MutableStateFlow(ClipboardRepo.State(entries = entries))
             coEvery { add(any()) } just Runs
+            coEvery { consumeAfterPaste(any()) } just Runs
         }
 
     private fun CoroutineScope.controller(
@@ -370,6 +371,29 @@ class EditorClipboardControllerTest : BaseTest() {
     }
 
     @Test
+    fun `a pasted text clip follows remove-after-paste`() = runTest {
+        val repo = mockRepo()
+        val controller = controller(repo = repo)
+        val clip = ClipboardClip.Text(origin = workspaceId, content = "clip text")
+
+        controller.pasteFromClipboard(clip)
+        runCurrent()
+
+        coVerify(exactly = 1) { repo.consumeAfterPaste(clip) }
+    }
+
+    @Test
+    fun `a refused or deferred paste keeps the clip`() = runTest {
+        val repo = mockRepo()
+        val controller = controller(repo = repo, guardedInsert = { false })
+
+        controller.pasteFromClipboard(ClipboardClip.Text(origin = workspaceId, content = "clip text"))
+        runCurrent()
+
+        coVerify(exactly = 0) { repo.consumeAfterPaste(any()) }
+    }
+
+    @Test
     fun `a paste the engine refused is never reported as pasted`() = runTest {
         // Read-only / backing-lost document: the guarded insert completes FALSE, so the controller
         // must not log a success for text that never reached the document
@@ -426,6 +450,25 @@ class EditorClipboardControllerTest : BaseTest() {
 
         coVerify { workspace.readFileContent(match { it.name == "notes.txt" }) }
         coVerify { workspace.performEdit(EditorEngine.EditIntent.InsertAtCursor("file content"), epoch) }
+    }
+
+    @Test
+    fun `a pasted paths clip follows remove-after-paste only when text went in`() = runTest {
+        val repo = mockRepo()
+        val pasted = ClipboardClip.Paths(
+            origin = workspaceId,
+            mode = ClipboardClip.Paths.Mode.COPY,
+            paths = listOf(fileLookup("notes.txt")),
+        )
+        val nothingToPaste = pasted.copy(paths = listOf(fileLookup("archive.zip")))
+        val controller = controller(repo = repo)
+
+        controller.pasteFromClipboard(pasted)
+        controller.pasteFromClipboard(nothingToPaste)
+        runCurrent()
+
+        coVerify(exactly = 1) { repo.consumeAfterPaste(pasted) }
+        coVerify(exactly = 0) { repo.consumeAfterPaste(nothingToPaste) }
     }
 
     @Test

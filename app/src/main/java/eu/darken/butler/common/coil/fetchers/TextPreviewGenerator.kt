@@ -28,7 +28,7 @@ import eu.darken.butler.common.theming.ThemeColorProvider
 import eu.darken.butler.common.theming.ThemeMode
 import eu.darken.butler.common.theming.ThemeState
 import eu.darken.butler.common.theming.ThemeStyle
-import eu.darken.butler.main.core.GeneralSettings
+import eu.darken.butler.main.core.AppTheme
 import eu.darken.butler.main.core.themeState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,10 +47,10 @@ import javax.inject.Inject
 class TextPreviewGenerator @Inject constructor(
     @ApplicationContext private val context: Context,
     private val gatewaySwitch: GatewaySwitch,
-    private val generalSettings: GeneralSettings,
+    private val appTheme: AppTheme,
 ) {
 
-    private val themeColors: StateFlow<Pair<Int, Int>> = generalSettings.themeState
+    private val themeColors: StateFlow<Pair<Int, Int>> = appTheme.state
         .map { themeState ->
             val isDark = when (themeState.mode) {
                 ThemeMode.SYSTEM -> (context.resources.configuration.uiMode and

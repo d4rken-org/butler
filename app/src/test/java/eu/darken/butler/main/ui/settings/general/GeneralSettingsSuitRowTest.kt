@@ -163,7 +163,7 @@ class GeneralSettingsSuitRowTest : ComposeTest() {
     }
 
     private fun createViewModel(suitColorValue: DataStoreValue<Int?>): GeneralSettingsViewModel {
-        val info: UpgradeRepo.Info = mockk { every { isPro } returns true }
+        val info: UpgradeRepo.Info = mockk { every { isPro } returns true; every { isConfirmedNotPro } returns false }
         val generalSettings: GeneralSettings = mockk {
             every { themeMode } returns mockk { every { flow } returns MutableStateFlow(ThemeMode.SYSTEM) }
             every { themeStyle } returns mockk { every { flow } returns MutableStateFlow(ThemeStyle.DEFAULT) }

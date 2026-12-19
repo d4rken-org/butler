@@ -167,12 +167,13 @@ class EditorClipboardController(
             is ClipboardClip.Text -> {
                 if (guardedInsert(clip.content)) {
                     log(tag, INFO) { "Pasted ${clip.content.length} characters from Butler clipboard" }
+                    clipboardRepo.consumeAfterPaste(clip)
                 }
             }
             is ClipboardClip.Paths -> {
                 val textFile = clip.paths.firstOrNull { isLikelyTextFile(it) }
                 if (textFile != null) {
-                    pasteFileContent(textFile.lookedUp)
+                    if (pasteFileContent(textFile.lookedUp)) clipboardRepo.consumeAfterPaste(clip)
                 } else {
                     log(tag, WARN) { "No text files found in clipboard paths" }
                 }
@@ -190,10 +191,12 @@ class EditorClipboardController(
      * reach the launching coroutine's error handler and become visible - they were silently
      * logged before.
      */
-    private suspend fun pasteFileContent(path: APath<*>) {
+    private suspend fun pasteFileContent(path: APath<*>): Boolean {
         log(tag) { "pasteFileContent($path)" }
         val content = workspace().readFileContent(path).getOrThrow()
-        if (guardedInsert(content)) log(tag, INFO) { "Pasted ${content.length} characters from file: ${path.name}" }
+        val inserted = guardedInsert(content)
+        if (inserted) log(tag, INFO) { "Pasted ${content.length} characters from file: ${path.name}" }
+        return inserted
     }
 
     fun showClipboardInfo(clip: ClipboardClip) {

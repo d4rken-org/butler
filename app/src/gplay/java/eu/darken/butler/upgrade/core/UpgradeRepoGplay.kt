@@ -368,7 +368,7 @@ class UpgradeRepoGplay @Inject constructor(
         log(TAG) { "refresh()" }
         try {
             // Bounded: with unbounded connection retry, an unavailable Play would otherwise keep
-            // background callers (MainViewModel, isProSettled gates) suspended indefinitely.
+            // background callers such as MainViewModel suspended indefinitely.
             // Grace stamping happens via the freshBillingData collector, not here.
             val fresh = withTimeoutOrNull(REFRESH_TIMEOUT_MS) { billingManager.refresh() }
             if (fresh == null) {
@@ -618,6 +618,11 @@ class UpgradeRepoGplay @Inject constructor(
             get() = billingData?.purchases?.any { it.isAutoRenewing } == true
 
         override val isPro: Boolean = upgrades.isNotEmpty() || gracePeriod
+
+        // Settled also covers "Play unreachable" (isFailureSettled), which must not count as free:
+        // only a committed Play round-trip (billingData) confirms there is no purchase.
+        override val isConfirmedNotPro: Boolean
+            get() = billingData != null && !isPro && error == null
 
         override val upgradedAt: Instant? = upgrades
             .maxByOrNull { it.purchase.purchaseTime }

@@ -5,11 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.time.Instant
 
-/**
- * Backed by a MutableStateFlow, like the production repos. A cold single-element flow would end
- * `isProForUi`'s wait in a NoSuchElementException, which its catch turns into an allow - an
- * unsettled state would then pass through the fake instead of through the gate.
- */
+/** Hot, like the production repos' replaying share: `hasProAccess()` reads its current value. */
 class FakeUpgradeRepo(
     pro: Boolean = true,
     settled: Boolean = true,

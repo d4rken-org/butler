@@ -14,6 +14,7 @@ import eu.darken.butler.common.pkgs.toPkgId
 import eu.darken.butler.common.storage.DocumentUriResolver
 import eu.darken.butler.common.ui.ViewModel4
 import eu.darken.butler.editor.core.PasteFileReader
+import eu.darken.butler.main.core.AppTheme
 import eu.darken.butler.main.core.GeneralSettings
 import eu.darken.butler.main.core.external.ExternalOpenFailedException
 import eu.darken.butler.main.core.external.ExternalOpenOption
@@ -23,7 +24,6 @@ import eu.darken.butler.main.core.external.ViewTarget
 import eu.darken.butler.main.core.external.SourceRef
 import eu.darken.butler.main.core.external.computeExternalOpenOptions
 import eu.darken.butler.main.core.themeState
-import eu.darken.butler.main.core.themeStateBlocking
 import eu.darken.butler.saver.core.ContentUriHelper
 import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.contracts.editor.EditorArguments
@@ -41,12 +41,10 @@ import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.PolymorphicSerializer
@@ -60,6 +58,7 @@ class MainViewModel @Inject constructor(
     private val dispatcherProvider: DispatcherProvider,
     private val upgradeRepo: UpgradeRepo,
     private val generalSettings: GeneralSettings,
+    appTheme: AppTheme,
     private val workspaceRemote: WorkspaceRemote,
     private val json: Json,
     private val documentUriResolver: DocumentUriResolver,
@@ -69,11 +68,7 @@ class MainViewModel @Inject constructor(
     private val pasteFileReader: PasteFileReader,
 ) : ViewModel4(dispatcherProvider, logTag("Main", "Screen", "VM")) {
 
-    val themeState = generalSettings.themeState.stateIn(
-        vmScope,
-        SharingStarted.Eagerly,
-        generalSettings.themeStateBlocking,
-    )
+    val themeState = appTheme.state
 
     val state = combine(
         generalSettings.isOnboardingCompleted.flow,

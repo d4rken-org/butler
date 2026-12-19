@@ -157,6 +157,7 @@ class WorkspacesViewModelReviewCardTest : BaseTest() {
         }
         val proInfo = mockk<UpgradeRepo.Info>(relaxed = true).apply {
             every { isPro } returns true
+            every { isConfirmedNotPro } returns false
         }
         val upgradeRepo = mockk<UpgradeRepo>(relaxed = true).apply {
             every { upgradeInfo } returns flowOf(proInfo)

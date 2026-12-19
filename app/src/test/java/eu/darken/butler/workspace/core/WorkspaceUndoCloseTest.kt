@@ -151,6 +151,7 @@ class WorkspaceUndoCloseTest : BaseTest() {
 
         val upgradeInfo = mockk<UpgradeRepo.Info>().apply {
             every { isPro } returns false
+            every { isConfirmedNotPro } returns true
             every { isSettled } returns true
             every { error } returns null
         }

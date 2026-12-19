@@ -129,6 +129,21 @@ class UpgradeRepoGplayTest : BaseTest() {
         every { purchaseTime } returns 1_000L
     }
 
+    @Test fun `only a completed Play lookup without a purchase confirms not Pro`() {
+        // Play unreachable: settled through isFailureSettled, but nothing was looked up.
+        UpgradeRepoGplay.Info(billingData = null, isSettled = true).isConfirmedNotPro shouldBe false
+        // Before the first billing result.
+        UpgradeRepoGplay.Info(billingData = null, isSettled = false).isConfirmedNotPro shouldBe false
+        // Local storage failure.
+        UpgradeRepoGplay.Info(billingData = null, error = IllegalStateException(), isSettled = true)
+            .isConfirmedNotPro shouldBe false
+        // A grace period counts as Pro.
+        UpgradeRepoGplay.Info(gracePeriod = true, billingData = BillingData(emptySet()), isSettled = true)
+            .isConfirmedNotPro shouldBe false
+
+        UpgradeRepoGplay.Info(billingData = BillingData(emptySet()), isSettled = true).isConfirmedNotPro shouldBe true
+    }
+
     @Test fun `test upgrade info pro status mapping`() {
         UpgradeRepoGplay.Info(
             gracePeriod = false,

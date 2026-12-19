@@ -263,7 +263,7 @@ class ExplorerSmbLocationController(
         // Only a clean "no purchase" says so: a paying user whose billing is still connecting, or whose
         // lookup failed, must not be told to upgrade.
         val upgrade = upgradeRepo.upgradeInfo.first()
-        if (upgrade.isSettled && !upgrade.isPro && upgrade.error == null) {
+        if (upgrade.isConfirmedNotPro) {
             showUpgradeHint(SmbUpgradeHint.Reason.SAVED)
         }
     }

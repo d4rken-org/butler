@@ -13,7 +13,7 @@ import eu.darken.butler.common.datastore.value
 import eu.darken.butler.common.flow.replayingShare
 import eu.darken.butler.common.flow.setupCommonEventHandlers
 import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.isProForUi
+import eu.darken.butler.upgrade.hasProAccess
 import eu.darken.butler.workspace.core.operations.OperationsManager
 import eu.darken.butler.workspace.core.undo.ClosedWorkspaceHolder
 import eu.darken.butler.workspace.core.undo.ClosedWorkspaceMember
@@ -527,10 +527,10 @@ class WorkspaceRepo @Inject constructor(
     }
 
     override suspend fun execute(action: WorkspaceAction): WorkspaceAction.Result {
-        // Read outside the lock: isProForUi() suspends on the upgrade info flow and must not stall the repo.
+        // Read outside the lock: hasProAccess() suspends on the upgrade info flow and must not stall the repo.
         val isPro = when (action) {
-            is WorkspaceAction.Create -> action.needsLimitCheck && upgradeRepo.isProForUi()
-            is WorkspaceAction.CreateBatch -> upgradeRepo.isProForUi()
+            is WorkspaceAction.Create -> action.needsLimitCheck && upgradeRepo.hasProAccess()
+            is WorkspaceAction.CreateBatch -> upgradeRepo.hasProAccess()
             else -> false
         }
         // Same reason: reading the setting suspends on DataStore. A close that never asks to be

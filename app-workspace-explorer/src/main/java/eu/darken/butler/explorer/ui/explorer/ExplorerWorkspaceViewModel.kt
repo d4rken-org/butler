@@ -148,8 +148,6 @@ import eu.darken.butler.workspace.core.handleResult
 import eu.darken.butler.workspace.core.launchPicker
 import eu.darken.butler.workspace.core.clipboard.ClipboardClip
 import eu.darken.butler.workspace.core.clipboard.ClipboardRepo
-import eu.darken.butler.workspace.core.clipboard.ClipboardSettings
-import eu.darken.butler.workspace.core.clipboard.effectiveRemoveOnPaste
 import eu.darken.butler.workspace.core.operations.AppInstallLauncher
 import eu.darken.butler.workspace.core.operations.Operation
 import eu.darken.butler.workspace.core.operations.OperationPathPlan
@@ -200,7 +198,6 @@ class ExplorerWorkspaceViewModel @AssistedInject constructor(
     private val workspaceRemote: WorkspaceRemote,
     private val actionProvider: DefaultActionProvider,
     private val clipboardRepo: ClipboardRepo,
-    private val clipboardSettings: ClipboardSettings,
     private val openInNewTabsUseCase: OpenInNewTabsUseCase,
     private val shareIntentUseCase: ShareIntentUseCase,
     private val fileIntentHelper: FileIntentHelper,
@@ -2429,11 +2426,7 @@ class ExplorerWorkspaceViewModel @AssistedInject constructor(
                         // Only clear a CUT clip once the move actually succeeded, otherwise the
                         // sources are lost from the clipboard while still on disk.
                         ClipboardClip.Paths.Mode.CUT -> if (completed.error == null) clipboardRepo.remove(clip.id)
-                        ClipboardClip.Paths.Mode.COPY -> {
-                            if (completed.error == null && clipboardSettings.effectiveRemoveOnPaste(upgradeRepo)) {
-                                clipboardRepo.remove(clip.id)
-                            }
-                        }
+                        ClipboardClip.Paths.Mode.COPY -> if (completed.error == null) clipboardRepo.consumeAfterPaste(clip)
                     }
                 }
             }
@@ -2589,7 +2582,7 @@ class ExplorerWorkspaceViewModel @AssistedInject constructor(
                         ?.firstOrNull { it.change == Operation.Report.Paths.PathChange.Change.ADDED }
                         ?.path
                     revealItems(listOfNotNull(createdPath))
-                    clipboardRepo.remove(clip.id)
+                    clipboardRepo.consumeAfterPaste(clip)
                 }
             } catch (e: Exception) {
                 log(tag, ERROR) { "Failed to create text file: ${e.asLog()}" }

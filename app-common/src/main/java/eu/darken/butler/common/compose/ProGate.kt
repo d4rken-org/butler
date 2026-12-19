@@ -43,6 +43,7 @@ import eu.darken.butler.common.navigation.LocalNavigationController
 import eu.darken.butler.common.navigation.Nav
 import eu.darken.butler.common.navigation.upgrade
 import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.butler.upgrade.hasProAccess
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -173,22 +174,10 @@ private const val SCRIM_ALPHA = 0.6f
 private val BLUR_RADIUS: Dp = 16.dp
 
 /**
- * Whether an upgrade state should render as Pro.
- *
- * Fails open on everything that is not a clean "settled, no purchase": no emission yet, an
- * unsettled one (the GPlay cold-start window, where a paying user still reads as non-Pro) and a
- * settled one carrying a read error all count as Pro. This is the same generosity
- * `UpgradeRepo.isProSettled` applies, and for the same reason - a billing hiccup must never bill a
- * paying user twice in attention. It is NOT `isProForUi`, which gives an unsettled state a bounded
- * wait and then denies; nothing here is an entitlement boundary, so there is nothing to deny.
+ * Whether an upgrade state should render as Pro. No emission yet counts as Pro, like every other
+ * state that is not a confirmed "not Pro" (see [hasProAccess]).
  */
-fun UpgradeRepo.Info?.rendersAsPro(): Boolean = when {
-    this == null -> true
-    isPro -> true
-    !isSettled -> true
-    error != null -> true
-    else -> false
-}
+fun UpgradeRepo.Info?.rendersAsPro(): Boolean = this?.hasProAccess ?: true
 
 /** The app's current Pro state, for UI that routes between a gated and an ungated presentation. */
 @Composable
