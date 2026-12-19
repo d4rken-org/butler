@@ -42,9 +42,9 @@ import eu.darken.butler.common.R
 import eu.darken.butler.common.navigation.LocalNavigationController
 import eu.darken.butler.common.navigation.Nav
 import eu.darken.butler.common.navigation.upgrade
+import eu.darken.butler.upgrade.CurrentUpgradeInfo
 import eu.darken.butler.upgrade.UpgradeRepo
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Wraps a Pro-only feature: renders [content] for Pro users, and for everyone else renders the same
@@ -176,33 +176,32 @@ private val BLUR_RADIUS: Dp = 16.dp
 /** Whether an upgrade state should render as Pro. Nothing read yet (null) is not Pro. */
 fun UpgradeRepo.Info?.rendersAsPro(): Boolean = this?.isPro ?: false
 
-// The last state any screen saw, so the next screen starts from it instead of from nothing: an
-// owner opening a screen must not see the free presentation for a frame first.
-@Volatile private var lastSeenUpgradeInfo: UpgradeRepo.Info? = null
 
 /** The app's current Pro state, for UI that routes between a gated and an ungated presentation. */
 @Composable
 fun rememberIsPro(): Boolean {
     val context = LocalContext.current
-    val upgradeInfo: Flow<UpgradeRepo.Info>? = remember(context) {
+    // Starts from the process-wide current answer, so an owner doesn't get a frame of the free
+    // presentation on every screen open.
+    val current: StateFlow<UpgradeRepo.Info?>? = remember(context) {
         runCatching {
             EntryPointAccessors
                 .fromApplication(context.applicationContext, ProGateEntryPoint::class.java)
-                .upgradeRepo()
-                .upgradeInfo
+                .currentUpgradeInfo()
+                .state
         }.getOrNull()
     }
-    if (upgradeInfo == null) return true
+    // Without a Hilt graph (previews, Robolectric) there is no entitlement to read: show the content.
+    if (current == null) return true
 
-    val info by remember(upgradeInfo) { upgradeInfo.onEach { lastSeenUpgradeInfo = it } }
-        .collectAsState(initial = lastSeenUpgradeInfo)
+    val info by current.collectAsState()
     return info.rendersAsPro()
 }
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 internal interface ProGateEntryPoint {
-    fun upgradeRepo(): UpgradeRepo
+    fun currentUpgradeInfo(): CurrentUpgradeInfo
 }
 
 @Preview2
