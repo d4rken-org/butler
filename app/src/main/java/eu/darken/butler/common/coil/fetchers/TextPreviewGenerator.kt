@@ -27,15 +27,7 @@ import eu.darken.butler.common.files.text.TextDecoder
 import eu.darken.butler.common.theming.ThemeColorProvider
 import eu.darken.butler.common.theming.ThemeMode
 import eu.darken.butler.common.theming.ThemeState
-import eu.darken.butler.common.theming.ThemeStyle
 import eu.darken.butler.main.core.AppTheme
-import eu.darken.butler.main.core.themeState
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import okio.buffer
 import okio.use
 import javax.inject.Inject
@@ -50,35 +42,27 @@ class TextPreviewGenerator @Inject constructor(
     private val appTheme: AppTheme,
 ) {
 
-    private val themeColors: StateFlow<Pair<Int, Int>> = appTheme.state
-        .map { themeState ->
-            val isDark = when (themeState.mode) {
-                ThemeMode.SYSTEM -> (context.resources.configuration.uiMode and
-                    Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-                ThemeMode.DARK -> true
-                ThemeMode.LIGHT -> false
-            }
+    private class ThemeColors(val themeState: ThemeState, val isDark: Boolean, val background: Int, val text: Int)
 
-            val colorScheme = ThemeColorProvider.getColorScheme(
-                seed = themeState.themeSeed,
-                style = themeState.style,
-                dark = isDark,
-            )
+    @Volatile private var lastColors: ThemeColors? = null
 
-            colorScheme.background.toArgb() to colorScheme.onBackground.toArgb()
+    private fun colorsFor(themeState: ThemeState): ThemeColors {
+        val isDark = when (themeState.mode) {
+            ThemeMode.SYSTEM -> (context.resources.configuration.uiMode and
+                Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+            ThemeMode.DARK -> true
+            ThemeMode.LIGHT -> false
         }
-        .stateIn(
-            scope = CoroutineScope(Dispatchers.Default),
-            started = SharingStarted.Eagerly,
-            initialValue = run {
-                val colorScheme = ThemeColorProvider.getColorScheme(
-                    seed = ThemeState().themeSeed,
-                    style = ThemeStyle.DEFAULT,
-                    dark = true,
-                )
-                colorScheme.background.toArgb() to colorScheme.onBackground.toArgb()
-            }
+        lastColors?.takeIf { it.themeState == themeState && it.isDark == isDark }?.let { return it }
+
+        val colorScheme = ThemeColorProvider.getColorScheme(
+            seed = themeState.themeSeed,
+            style = themeState.style,
+            dark = isDark,
         )
+        return ThemeColors(themeState, isDark, colorScheme.background.toArgb(), colorScheme.onBackground.toArgb())
+            .also { lastColors = it }
+    }
 
     /** [MimeInfo] owns the table, so a thumbnail never disagrees with the rest of the app. */
     fun isTextPreviewable(mimeType: String): Boolean = MimeInfo(mimeType).isText
@@ -92,11 +76,13 @@ class TextPreviewGenerator @Inject constructor(
      *
      * @param lookup The file to preview
      * @param options Coil request options containing target size (optional)
+     * @param themeState the theme the preview is cached under, so key and colors can't disagree
      * @return Bitmap containing rendered text preview
      */
     suspend fun generate(
         lookup: APathLookup<*>,
-        options: Options? = null
+        options: Options? = null,
+        themeState: ThemeState = appTheme.current,
     ): Bitmap? {
         log(TAG) { "Generating text preview for: ${lookup.path}" }
 
@@ -106,9 +92,8 @@ class TextPreviewGenerator @Inject constructor(
 
         val textContent = readTextContent(lookup) ?: return null
 
-        // Get current theme colors from cache
-        val (backgroundColor, textColor) = themeColors.value
-        return renderTextToBitmap(textContent, width, height, backgroundColor, textColor)
+        val colors = colorsFor(themeState)
+        return renderTextToBitmap(textContent, width, height, colors.background, colors.text)
     }
 
     private fun extractDimensions(options: Options?): Pair<Int, Int> {

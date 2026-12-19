@@ -184,7 +184,7 @@ class HistoryWorkspaceViewModel @AssistedInject constructor(
     }
 
     // Mirrors detailShareLock: while the export gate is in flight the button stays live, so without
-    // it a second tap queues a second share that fires when billing settles. Acquired synchronously,
+    // it a second tap queues a second share that fires once the upgrade state answers. Acquired synchronously,
     // before the coroutine is launched, so two taps in the same frame cannot both dispatch.
     private val actionGateLock = Mutex()
 

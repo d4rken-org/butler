@@ -6,10 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlin.time.Instant
 
-/**
- * Hot, like the production repos' replaying share. [pending] is a repo that has not emitted yet,
- * the one state in which `hasProAccess()` suspends; an unsettled emission already counts as Pro.
- */
+/** [pending]: the repo has not answered yet, so a gate waits on it. */
 class FakeUpgradeRepo(
     pro: Boolean = true,
     settled: Boolean = true,

@@ -346,6 +346,24 @@ class ExplorerNavigationControllerTest : BaseTest() {
     }
 
     @Test
+    fun `an unconfirmed or failed upgrade lookup still opens a network location`() = runTest {
+        for (upgradeRepo in listOf(
+            FakeUpgradeRepo(pro = false, settled = false),
+            FakeUpgradeRepo(pro = false, error = IllegalStateException("billing is down")),
+        )) {
+            val workspace = mockWorkspace()
+            val controller = controller(workspace = workspace, upgradeRepo = upgradeRepo)
+            val item = networkItem()
+
+            controller.navigate(item as ExplorerItem)
+            runCurrent()
+
+            lockedHints shouldBe 0
+            coVerify { workspace.navigate(item.target) }
+        }
+    }
+
+    @Test
     fun `a pro user tapping a network location navigates into it`() = runTest {
         val workspace = mockWorkspace()
         val controller = controller(workspace = workspace)

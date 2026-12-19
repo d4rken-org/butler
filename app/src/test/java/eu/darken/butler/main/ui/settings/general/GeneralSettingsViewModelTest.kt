@@ -62,9 +62,22 @@ class GeneralSettingsViewModelTest : BaseTest() {
     private val guidedTourController: GuidedTourController = mockk(relaxed = true)
     private lateinit var upgradeRepo: UpgradeRepo
 
-    private fun setPro(pro: Boolean) {
-        val info: UpgradeRepo.Info = mockk { every { isPro } returns pro; every { isConfirmedNotPro } returns !pro }
+    private lateinit var themeModeValue: DataStoreValue<ThemeMode>
+    private lateinit var themeStyleValue: DataStoreValue<ThemeStyle>
+    private lateinit var themeColorValue: DataStoreValue<ThemeColor>
+
+    /** [pro] null is a lookup that has not confirmed anything, which counts as Pro. */
+    private fun setPro(pro: Boolean?) {
+        val info: UpgradeRepo.Info = mockk {
+            every { isPro } returns (pro == true)
+            every { isConfirmedNotPro } returns (pro == false)
+        }
         upgradeRepo = mockk { every { upgradeInfo } returns flowOf(info) }
+    }
+
+    private fun <T> writable(stored: T): DataStoreValue<T> = mockk {
+        every { flow } returns MutableStateFlow(stored)
+        coEvery { update(any()) } returns DataStoreValue.Updated(old = stored, new = stored)
     }
 
     @BeforeEach
@@ -101,10 +114,14 @@ class GeneralSettingsViewModelTest : BaseTest() {
         documentsProviderValue = booleanValue(documentsProviderEnabled)
         mediaIndexValue = booleanValue(mediaIndexEnabled)
 
+        themeModeValue = writable(ThemeMode.DARK)
+        themeStyleValue = writable(ThemeStyle.DEFAULT)
+        themeColorValue = writable(ThemeColor.GREEN)
+
         generalSettings = mockk {
-            every { themeMode } returns mockk { every { flow } returns MutableStateFlow(ThemeMode.SYSTEM) }
-            every { themeStyle } returns mockk { every { flow } returns MutableStateFlow(ThemeStyle.DEFAULT) }
-            every { themeColor } returns mockk { every { flow } returns MutableStateFlow(ThemeColor.GREEN) }
+            every { themeMode } returns themeModeValue
+            every { themeStyle } returns themeStyleValue
+            every { themeColor } returns themeColorValue
             every { mascotSuitColor } returns suitColorValue
             every { themeCustomSeed } returns customSeedValue
             every { themeCustomPalette } returns customPaletteValue
@@ -168,12 +185,45 @@ class GeneralSettingsViewModelTest : BaseTest() {
         coVerify(exactly = 0) { suitColorValue.update(any()) }
     }
 
-    @Test
-    fun `a confirmed free user's theme change leaves the stored theme alone`() = runTest {
-        createViewModel().updateThemeCustom(0x1565C0, ThemePalette.MONOCHROME)
+    private fun GeneralSettingsViewModel.changeEveryThemeSetting() {
+        updateThemeMode(ThemeMode.LIGHT)
+        updateThemeStyle(ThemeStyle.MATERIAL_YOU)
+        updateThemeColor(ThemeColor.CUSTOM)
+        updateThemeCustom(0x1565C0, ThemePalette.MONOCHROME)
+        onSuitColorSelected(0x123456)
+    }
 
+    @Test
+    fun `a confirmed free user's theme changes leave every stored theme value alone`() = runTest {
+        createViewModel().changeEveryThemeSetting()
+
+        coVerify(exactly = 0) { themeModeValue.update(any()) }
+        coVerify(exactly = 0) { themeStyleValue.update(any()) }
+        coVerify(exactly = 0) { themeColorValue.update(any()) }
         coVerify(exactly = 0) { customSeedValue.update(any()) }
         coVerify(exactly = 0) { customPaletteValue.update(any()) }
+        coVerify(exactly = 0) { suitColorValue.update(any()) }
+    }
+
+    @Test
+    fun `theme changes are saved while the upgrade state is unconfirmed`() = runTest {
+        setPro(null)
+        createViewModel().changeEveryThemeSetting()
+
+        coVerify(exactly = 1) { themeModeValue.update(any()) }
+        coVerify(exactly = 1) { themeStyleValue.update(any()) }
+        coVerify(exactly = 1) { themeColorValue.update(any()) }
+        coVerify(exactly = 1) { customSeedValue.update(any()) }
+        coVerify(exactly = 1) { customPaletteValue.update(any()) }
+        coVerify(exactly = 1) { suitColorValue.update(any()) }
+    }
+
+    @Test
+    fun `a confirmed free user sees the theme the app uses, not the stored one`() = runTest {
+        createViewModel().state.filterNotNull().first().themeState.mode shouldBe ThemeMode.SYSTEM
+
+        setPro(true)
+        createViewModel().state.filterNotNull().first().themeState.mode shouldBe ThemeMode.DARK
     }
 
     @Test

@@ -4,6 +4,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.currentTime
@@ -68,6 +69,12 @@ class UpgradeRepoExtensionsTest : BaseTest() {
     @Test
     fun `a failed lookup gets the benefit of the doubt`() = runTest {
         repo(pro = false, settled = true, error = IllegalStateException("billing")).hasProAccess() shouldBe true
+    }
+
+    @Test
+    fun `a repo that never answers gets the benefit of the doubt after a short wait`() = runTest {
+        FakeRepo(MutableSharedFlow()).hasProAccess() shouldBe true
+        currentTime shouldBe FIRST_ANSWER_TIMEOUT.inWholeMilliseconds
     }
 
     @Test

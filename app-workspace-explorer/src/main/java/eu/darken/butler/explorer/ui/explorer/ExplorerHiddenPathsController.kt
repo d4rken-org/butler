@@ -44,7 +44,7 @@ class ExplorerHiddenPathsController(
     private var timeoutFeedbackId: Long? = null
     private val feedbackIdGen = AtomicLong(0L)
 
-    // Taps while billing connects would otherwise each queue their own upgrade screen.
+    // Taps while the gate waits for the upgrade state would otherwise each queue their own upgrade screen.
     private val hideInFlight = AtomicBoolean(false)
 
     /**

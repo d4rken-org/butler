@@ -38,6 +38,7 @@ import eu.darken.butler.common.files.preview.PdfPreviewGenerator
 import eu.darken.butler.common.hashing.Hasher
 import eu.darken.butler.common.pkgs.ApkIconExtractor
 import eu.darken.butler.common.hashing.hash
+import eu.darken.butler.main.core.AppTheme
 import okio.Buffer
 import okio.FileSystem
 import java.io.ByteArrayOutputStream
@@ -53,6 +54,7 @@ class PathPreviewFetcher @Inject constructor(
     private val apkIconExtractor: ApkIconExtractor,
     private val pdfPreviewGenerator: PdfPreviewGenerator,
     private val keyer: PathPreviewKeyer,
+    private val appTheme: AppTheme,
     private val diskCache: Lazy<DiskCache?>,
     private val data: APathLookup<*>,
     private val options: Options,
@@ -162,8 +164,9 @@ class PathPreviewFetcher @Inject constructor(
             }
 
             textPreviewGenerator.isTextPreviewable(mimeType) -> {
-                // Generate cache key
-                val cacheKey = keyer.key(data, options)
+                // One theme read for both: the key must name the colors the bitmap is drawn in.
+                val themeState = appTheme.current
+                val cacheKey = keyer.key(data, options, themeState)
 
                 // Check disk cache first
                 diskCache.value?.openSnapshot(cacheKey)?.use { snapshot ->
@@ -184,7 +187,7 @@ class PathPreviewFetcher @Inject constructor(
 
                 // Cache miss - generate preview
                 log(TAG) { "Text preview disk cache MISS: ${data.path}" }
-                val bitmap = textPreviewGenerator.generate(data, options) ?: return fallbackIcon
+                val bitmap = textPreviewGenerator.generate(data, options, themeState) ?: return fallbackIcon
 
                 // Write to disk cache if enabled
                 if (options.diskCachePolicy.writeEnabled) {
@@ -220,6 +223,7 @@ class PathPreviewFetcher @Inject constructor(
         private val apkIconExtractor: ApkIconExtractor,
         private val pdfPreviewGenerator: PdfPreviewGenerator,
         private val keyer: PathPreviewKeyer,
+        private val appTheme: AppTheme,
     ) : Fetcher.Factory<APathLookup<*>> {
 
         override fun create(
@@ -235,6 +239,7 @@ class PathPreviewFetcher @Inject constructor(
             apkIconExtractor,
             pdfPreviewGenerator,
             keyer,
+            appTheme,
             lazy { imageLoader.diskCache },
             data,
             options,

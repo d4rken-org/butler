@@ -231,7 +231,7 @@ class AppDetailsWorkspaceComponentConfirmTest : BaseTest() {
     }
 
     @Test
-    fun `repeated disable taps while billing connects open the upgrade screen once`() {
+    fun `repeated disable taps while the upgrade state has not answered open the upgrade screen once`() {
         val upgradeRepo = FakeUpgradeRepo(pending = true)
         val vm = createVM(upgradeRepo)
         val events = collectNavEvents(vm)
@@ -278,7 +278,7 @@ class AppDetailsWorkspaceComponentConfirmTest : BaseTest() {
     }
 
     @Test
-    fun `billing that settles as pro sends a disable without elevated access to setup`() {
+    fun `an upgrade state that answers Pro sends a disable without elevated access to setup`() {
         val upgradeRepo = FakeUpgradeRepo(pending = true)
         val vm = createVM(upgradeRepo, ComponentToggleState.NEEDS_SETUP)
         val events = collectNavEvents(vm)

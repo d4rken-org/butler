@@ -141,6 +141,10 @@ class UpgradeRepoGplayTest : BaseTest() {
         UpgradeRepoGplay.Info(gracePeriod = true, billingData = BillingData(emptySet()), isSettled = true)
             .isConfirmedNotPro shouldBe false
 
+        // A lookup result next to a failure.
+        UpgradeRepoGplay.Info(billingData = BillingData(emptySet()), error = IllegalStateException(), isSettled = true)
+            .isConfirmedNotPro shouldBe false
+
         UpgradeRepoGplay.Info(billingData = BillingData(emptySet()), isSettled = true).isConfirmedNotPro shouldBe true
     }
 

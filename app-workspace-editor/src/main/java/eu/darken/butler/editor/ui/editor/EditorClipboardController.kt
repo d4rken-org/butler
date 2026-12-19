@@ -35,8 +35,9 @@ class EditorClipboardController(
     private val workspace: suspend () -> EditorWorkspace,
     // Inserts text guarded by the oversized-selection confirm gate; returns false when the edit was
     // deferred behind the confirm dialog (so paste success isn't logged prematurely). Enqueues on the
-    // ViewModel's ordered edit queue and awaits the outcome.
-    private val guardedInsert: suspend (String) -> Boolean,
+    // ViewModel's ordered edit queue and awaits the outcome. The callback runs once the text is in,
+    // right away or after the user confirmed.
+    private val guardedInsert: suspend (text: String, onApplied: (suspend () -> Unit)?) -> Boolean,
     // Deletes a captured cut through the same ordered queue, awaiting the engine's result: the
     // deletion can't be overtaken by a keystroke typed after it, and it removes exactly the range
     // that was copied even if the selection moved while it waited.
@@ -155,7 +156,7 @@ class EditorClipboardController(
     fun pasteFromClipboard() = doLaunch {
         val text = clipboardHelper.getClipboardText()
         if (text != null) {
-            if (guardedInsert(text)) log(tag) { "Pasted ${text.length} characters from clipboard" }
+            if (guardedInsert(text, null)) log(tag) { "Pasted ${text.length} characters from clipboard" }
         } else {
             log(tag) { "No text content in clipboard to paste" }
         }
@@ -165,15 +166,15 @@ class EditorClipboardController(
         log(tag) { "pasteFromClipboard($clip)" }
         when (clip) {
             is ClipboardClip.Text -> {
-                if (guardedInsert(clip.content)) {
-                    log(tag, INFO) { "Pasted ${clip.content.length} characters from Butler clipboard" }
-                    clipboardRepo.consumeAfterPaste(clip)
-                }
+                val pasted = guardedInsert(clip.content) { clipboardRepo.consumeAfterPaste(clip) }
+                if (pasted) log(tag, INFO) { "Pasted ${clip.content.length} characters from Butler clipboard" }
             }
             is ClipboardClip.Paths -> {
                 val textFile = clip.paths.firstOrNull { isLikelyTextFile(it) }
                 if (textFile != null) {
-                    if (pasteFileContent(textFile.lookedUp)) clipboardRepo.consumeAfterPaste(clip)
+                    // Only a clip that was pasted whole is used up: one file of several is not.
+                    val wholeClip = clip.paths.size == 1
+                    pasteFileContent(textFile.lookedUp) { if (wholeClip) clipboardRepo.consumeAfterPaste(clip) }
                 } else {
                     log(tag, WARN) { "No text files found in clipboard paths" }
                 }
@@ -191,12 +192,10 @@ class EditorClipboardController(
      * reach the launching coroutine's error handler and become visible - they were silently
      * logged before.
      */
-    private suspend fun pasteFileContent(path: APath<*>): Boolean {
+    private suspend fun pasteFileContent(path: APath<*>, onApplied: (suspend () -> Unit)? = null) {
         log(tag) { "pasteFileContent($path)" }
         val content = workspace().readFileContent(path).getOrThrow()
-        val inserted = guardedInsert(content)
-        if (inserted) log(tag, INFO) { "Pasted ${content.length} characters from file: ${path.name}" }
-        return inserted
+        if (guardedInsert(content, onApplied)) log(tag, INFO) { "Pasted ${content.length} characters from file: ${path.name}" }
     }
 
     fun showClipboardInfo(clip: ClipboardClip) {

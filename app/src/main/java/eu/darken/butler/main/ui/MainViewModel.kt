@@ -23,7 +23,6 @@ import eu.darken.butler.main.core.external.ExternalOpenState
 import eu.darken.butler.main.core.external.ViewTarget
 import eu.darken.butler.main.core.external.SourceRef
 import eu.darken.butler.main.core.external.computeExternalOpenOptions
-import eu.darken.butler.main.core.themeState
 import eu.darken.butler.saver.core.ContentUriHelper
 import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.contracts.editor.EditorArguments

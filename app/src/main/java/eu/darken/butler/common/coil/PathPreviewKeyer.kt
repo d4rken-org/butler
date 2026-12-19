@@ -5,8 +5,8 @@ import coil3.key.Keyer
 import coil3.request.Options
 import coil3.size.Dimension
 import eu.darken.butler.common.files.APathLookup
+import eu.darken.butler.common.theming.ThemeState
 import eu.darken.butler.main.core.AppTheme
-import eu.darken.butler.main.core.themeState
 import java.util.Locale
 import javax.inject.Inject
 
@@ -19,9 +19,9 @@ class PathPreviewKeyer @Inject constructor(
     private val appTheme: AppTheme,
 ) : Keyer<APathLookup<*>> {
 
-    override fun key(data: APathLookup<*>, options: Options): String {
-        val themeState = appTheme.current
+    override fun key(data: APathLookup<*>, options: Options): String = key(data, options, appTheme.current)
 
+    fun key(data: APathLookup<*>, options: Options, themeState: ThemeState): String {
         val sizeWidth = (options.size.width as? Dimension.Pixels)?.px ?: 0
         val sizeHeight = (options.size.height as? Dimension.Pixels)?.px ?: 0
 

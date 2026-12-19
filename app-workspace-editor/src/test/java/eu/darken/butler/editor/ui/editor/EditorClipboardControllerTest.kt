@@ -105,9 +105,11 @@ class EditorClipboardControllerTest : BaseTest() {
         repo: ClipboardRepo = mockRepo(),
         // Default mirrors the ViewModel's guarded insert: the intent goes to the engine and only
         // an APPLIED outcome counts as pasted.
-        guardedInsert: suspend (String) -> Boolean = { text ->
-            workspace.performEdit(EditorEngine.EditIntent.InsertAtCursor(text), epoch) is
+        guardedInsert: suspend (String, (suspend () -> Unit)?) -> Boolean = { text, onApplied ->
+            val applied = workspace.performEdit(EditorEngine.EditIntent.InsertAtCursor(text), epoch) is
                 EditorEngine.EditOutcome.Applied
+            if (applied) onApplied?.invoke()
+            applied
         },
     ) = EditorClipboardController(
         id = workspaceId,
@@ -385,12 +387,27 @@ class EditorClipboardControllerTest : BaseTest() {
     @Test
     fun `a refused or deferred paste keeps the clip`() = runTest {
         val repo = mockRepo()
-        val controller = controller(repo = repo, guardedInsert = { false })
+        val controller = controller(repo = repo, guardedInsert = { _, _ -> false })
 
         controller.pasteFromClipboard(ClipboardClip.Text(origin = workspaceId, content = "clip text"))
         runCurrent()
 
         coVerify(exactly = 0) { repo.consumeAfterPaste(any()) }
+    }
+
+    @Test
+    fun `a deferred paste the user confirms follows remove-after-paste`() = runTest {
+        val repo = mockRepo()
+        var onConfirmed: (suspend () -> Unit)? = null
+        val controller = controller(repo = repo, guardedInsert = { _, onApplied -> onConfirmed = onApplied; false })
+        val clip = ClipboardClip.Text(origin = workspaceId, content = "clip text")
+
+        controller.pasteFromClipboard(clip)
+        runCurrent()
+        coVerify(exactly = 0) { repo.consumeAfterPaste(any()) }
+
+        onConfirmed!!.invoke()
+        coVerify(exactly = 1) { repo.consumeAfterPaste(clip) }
     }
 
     @Test
@@ -425,7 +442,7 @@ class EditorClipboardControllerTest : BaseTest() {
         val inserted = mutableListOf<String>()
         val workspace = mockWorkspace()
         // Simulate the gate deferring the insert behind the confirm dialog (returns false).
-        val controller = controller(workspace, guardedInsert = { text -> inserted += text; false })
+        val controller = controller(workspace, guardedInsert = { text, _ -> inserted += text; false })
         val clip = ClipboardClip.Text(origin = workspaceId, content = "huge clip")
 
         controller.pasteFromClipboard(clip)
@@ -453,7 +470,7 @@ class EditorClipboardControllerTest : BaseTest() {
     }
 
     @Test
-    fun `a pasted paths clip follows remove-after-paste only when text went in`() = runTest {
+    fun `a paths clip follows remove-after-paste only when all of it went in`() = runTest {
         val repo = mockRepo()
         val pasted = ClipboardClip.Paths(
             origin = workspaceId,
@@ -461,14 +478,17 @@ class EditorClipboardControllerTest : BaseTest() {
             paths = listOf(fileLookup("notes.txt")),
         )
         val nothingToPaste = pasted.copy(paths = listOf(fileLookup("archive.zip")))
+        val partlyPasted = pasted.copy(paths = listOf(fileLookup("notes.txt"), fileLookup("todo.txt")))
         val controller = controller(repo = repo)
 
         controller.pasteFromClipboard(pasted)
         controller.pasteFromClipboard(nothingToPaste)
+        controller.pasteFromClipboard(partlyPasted)
         runCurrent()
 
         coVerify(exactly = 1) { repo.consumeAfterPaste(pasted) }
         coVerify(exactly = 0) { repo.consumeAfterPaste(nothingToPaste) }
+        coVerify(exactly = 0) { repo.consumeAfterPaste(partlyPasted) }
     }
 
     @Test

@@ -619,8 +619,8 @@ class UpgradeRepoGplay @Inject constructor(
 
         override val isPro: Boolean = upgrades.isNotEmpty() || gracePeriod
 
-        // Settled also covers "Play unreachable" (isFailureSettled), which must not count as free:
-        // only a committed Play round-trip (billingData) confirms there is no purchase.
+        // Settled alone also covers an unreachable Play; only a committed lookup (billingData)
+        // confirms there is no purchase. Pinned in UpgradeRepoGplayTest.
         override val isConfirmedNotPro: Boolean
             get() = billingData != null && !isPro && error == null
 

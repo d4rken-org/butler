@@ -9,9 +9,12 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
@@ -91,6 +94,38 @@ class ClipboardSettingsEntitlementTest : BaseTest() {
     }
 
     @Test
+    fun `Pro and unconfirmed users keep the stored number of clips`() = runTest {
+        for (info in listOf(pro, unsettled, failed)) {
+            val repo = ClipboardRepo(settings(maxItems = 10), upgradeRepo(info))
+
+            repeat(5) { repo.add(ClipboardClip.Text(origin = Workspace.Id(), content = "clip $it")) }
+
+            repo.state.first().entries.size shouldBe 5
+        }
+    }
+
+    @Test
+    fun `clips beyond the free size are hidden once a free user is confirmed, and come back with Pro`() = runTest {
+        val upgradeInfo = MutableStateFlow<UpgradeRepo.Info>(unsettled)
+        val repo = ClipboardRepo(
+            settings(maxItems = 10),
+            mockk<UpgradeRepo> { every { this@mockk.upgradeInfo } returns upgradeInfo },
+        )
+        repeat(5) { repo.add(ClipboardClip.Text(origin = Workspace.Id(), content = "clip $it")) }
+        val shown = repo.state.stateIn(backgroundScope, SharingStarted.Eagerly, null)
+
+        upgradeInfo.value = confirmedFree
+        runCurrent()
+        shown.value!!.entries.map { (it as ClipboardClip.Text).content } shouldBe listOf("clip 4", "clip 3", "clip 2")
+        // Still held, so their files stay protected while hidden.
+        repo.held.first().entries.size shouldBe 5
+
+        upgradeInfo.value = pro
+        runCurrent()
+        shown.value!!.entries.size shouldBe 5
+    }
+
+    @Test
     fun `a pasted copy is removed while remove-after-paste applies`() = runTest {
         val repo = ClipboardRepo(settings(removeOnPaste = false), upgradeRepo(confirmedFree))
         val clip = ClipboardClip.Text(origin = Workspace.Id(), content = "snippet")
@@ -110,6 +145,30 @@ class ClipboardSettingsEntitlementTest : BaseTest() {
         repo.consumeAfterPaste(clip)
 
         repo.state.first().entries shouldBe listOf(clip)
+    }
+
+    @Test
+    fun `a pasted file copy is removed while remove-after-paste applies`() = runTest {
+        val repo = ClipboardRepo(settings(removeOnPaste = true), upgradeRepo(pro))
+        val clip = ClipboardClip.Paths(origin = Workspace.Id(), paths = emptyList(), mode = ClipboardClip.Paths.Mode.COPY)
+        repo.add(clip)
+
+        repo.consumeAfterPaste(clip)
+
+        repo.state.first().entries shouldBe emptyList()
+    }
+
+    @Test
+    fun `an opt-out is kept while the upgrade state is unconfirmed`() = runTest {
+        for (info in listOf(unsettled, failed)) {
+            val repo = ClipboardRepo(settings(removeOnPaste = false), upgradeRepo(info))
+            val clip = ClipboardClip.Text(origin = Workspace.Id(), content = "snippet")
+            repo.add(clip)
+
+            repo.consumeAfterPaste(clip)
+
+            repo.state.first().entries shouldBe listOf(clip)
+        }
     }
 
     @Test

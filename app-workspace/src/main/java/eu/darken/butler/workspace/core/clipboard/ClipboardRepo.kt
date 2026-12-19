@@ -4,8 +4,13 @@ import eu.darken.butler.common.debug.logging.Logging.Priority.*
 import eu.darken.butler.common.debug.logging.log
 import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.butler.upgrade.hasProAccess
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -20,14 +25,29 @@ class ClipboardRepo @Inject constructor(
 
     private val lock = Mutex()
     private val _state = MutableStateFlow(State())
-    val state: Flow<State> = _state
 
-    suspend fun add(clip: ClipboardClip) = lock.withLock {
-        log(TAG, INFO) { "Adding entry $clip" }
+    /** Every clip held, including the ones [state] hides. For tracking what is in use, not for display. */
+    val held: Flow<State> = _state
+
+    private val effectiveMaxItems: Flow<Int> = combine(
+        clipboardSettings.maxItems.flow,
+        // Unknown counts as Pro, like effectiveMaxItems().
+        upgradeRepo.upgradeInfo.map { it.hasProAccess }.onStart { emit(true) }.distinctUntilChanged(),
+    ) { stored, hasProAccess -> if (hasProAccess) stored else ClipboardSettings.MAX_ITEMS_FREE_DEFAULT }
+
+    /** Clips beyond the size that applies right now are hidden, not dropped. */
+    val state: Flow<State> = combine(_state, effectiveMaxItems) { state, maxItems ->
+        state.copy(entries = state.entries.take(maxItems))
+    }
+
+    suspend fun add(clip: ClipboardClip) {
         val maxItems = clipboardSettings.effectiveMaxItems(upgradeRepo)
-        _state.value = _state.value.copy(
-            entries = (listOf(clip) + _state.value.entries.toMutableList()).take(maxItems)
-        )
+        lock.withLock {
+            log(TAG, INFO) { "Adding entry $clip" }
+            _state.value = _state.value.copy(
+                entries = (listOf(clip) + _state.value.entries.toMutableList()).take(maxItems)
+            )
+        }
     }
 
     suspend fun remove(id: Uuid) = lock.withLock {

@@ -74,10 +74,7 @@ class HistoryProGateTest : BaseTest() {
         override val upgradedAt: Instant? = null
     }
 
-    /**
-     * Hot, like the production repos' replaying share. [pending] is a repo that has not emitted yet,
-     * the one state in which `hasProAccess()` suspends; an unsettled emission already counts as Pro.
-     */
+    /** [pending]: the repo has not answered yet, so a gate waits on it. */
     private class FakeUpgradeRepo(
         pro: Boolean = false,
         settled: Boolean = true,
@@ -261,6 +258,17 @@ class HistoryProGateTest : BaseTest() {
     @Test
     fun `a settled state carrying a read error gets the benefit of the doubt`() {
         val vm = createVM(FakeUpgradeRepo(pro = false, error = IllegalStateException("billing is down")))
+        vm.setSelection(setOf(entry.id, entry2.id))
+
+        vm.onActionClick(HistoryActionBarItem.Share(listOf(entry, entry2)))
+
+        vm.overlayState.value.proPromptOpen shouldBe false
+        startedChooser() shouldNotBe null
+    }
+
+    @Test
+    fun `an unconfirmed entitlement shares several entries`() {
+        val vm = createVM(FakeUpgradeRepo(pro = false, settled = false))
         vm.setSelection(setOf(entry.id, entry2.id))
 
         vm.onActionClick(HistoryActionBarItem.Share(listOf(entry, entry2)))

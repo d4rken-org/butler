@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.time.Instant
 
-/** Hot, like the production repos' replaying share: `hasProAccess()` reads its current value. */
 class FakeUpgradeRepo(
     pro: Boolean = true,
     settled: Boolean = true,
