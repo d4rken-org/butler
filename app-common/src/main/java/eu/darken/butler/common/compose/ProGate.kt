@@ -43,8 +43,8 @@ import eu.darken.butler.common.navigation.LocalNavigationController
 import eu.darken.butler.common.navigation.Nav
 import eu.darken.butler.common.navigation.upgrade
 import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.hasProAccess
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.onEach
 
 /**
  * Wraps a Pro-only feature: renders [content] for Pro users, and for everyone else renders the same
@@ -173,11 +173,12 @@ private const val SCRIM_ALPHA = 0.6f
 
 private val BLUR_RADIUS: Dp = 16.dp
 
-/**
- * Whether an upgrade state should render as Pro. No emission yet counts as Pro, like every other
- * state that is not a confirmed "not Pro" (see [hasProAccess]).
- */
-fun UpgradeRepo.Info?.rendersAsPro(): Boolean = this?.hasProAccess ?: true
+/** Whether an upgrade state should render as Pro. Nothing read yet (null) is not Pro. */
+fun UpgradeRepo.Info?.rendersAsPro(): Boolean = this?.isPro ?: false
+
+// The last state any screen saw, so the next screen starts from it instead of from nothing: an
+// owner opening a screen must not see the free presentation for a frame first.
+@Volatile private var lastSeenUpgradeInfo: UpgradeRepo.Info? = null
 
 /** The app's current Pro state, for UI that routes between a gated and an ungated presentation. */
 @Composable
@@ -193,7 +194,8 @@ fun rememberIsPro(): Boolean {
     }
     if (upgradeInfo == null) return true
 
-    val info by upgradeInfo.collectAsState(initial = null)
+    val info by remember(upgradeInfo) { upgradeInfo.onEach { lastSeenUpgradeInfo = it } }
+        .collectAsState(initial = lastSeenUpgradeInfo)
     return info.rendersAsPro()
 }
 

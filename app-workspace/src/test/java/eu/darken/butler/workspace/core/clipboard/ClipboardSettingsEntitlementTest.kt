@@ -78,10 +78,10 @@ class ClipboardSettingsEntitlementTest : BaseTest() {
     }
 
     @Test
-    fun `an unknown or failed lookup keeps the stored values`() = runTest {
+    fun `an unknown or failed lookup the repo reports as not Pro gets the free defaults`() = runTest {
         for (info in listOf(unsettled, failed)) {
-            settings(removeOnPaste = false).effectiveRemoveOnPaste(upgradeRepo(info)) shouldBe false
-            settings(maxItems = 10).effectiveMaxItems(upgradeRepo(info)) shouldBe 10
+            settings(removeOnPaste = false).effectiveRemoveOnPaste(upgradeRepo(info)) shouldBe true
+            settings(maxItems = 10).effectiveMaxItems(upgradeRepo(info)) shouldBe 3
         }
     }
 
@@ -95,19 +95,20 @@ class ClipboardSettingsEntitlementTest : BaseTest() {
     }
 
     @Test
-    fun `Pro and unconfirmed users keep the stored number of clips`() = runTest {
-        for (info in listOf(pro, unsettled, failed)) {
+    fun `only Pro keeps the stored number of clips`() = runTest {
+        for ((info, expected) in listOf(pro to 5, unsettled to 3, failed to 3)) {
             val repo = ClipboardRepo(settings(maxItems = 10), upgradeRepo(info), backgroundScope)
 
             repeat(5) { repo.add(ClipboardClip.Text(origin = Workspace.Id(), content = "clip $it")) }
+            runCurrent()
 
-            repo.state.first().entries.size shouldBe 5
+            repo.state.first().entries.size shouldBe expected
         }
     }
 
     @Test
-    fun `clips beyond the free size are hidden once a free user is confirmed, and come back with Pro`() = runTest {
-        val upgradeInfo = MutableStateFlow<UpgradeRepo.Info>(unsettled)
+    fun `clips beyond the free size are hidden once Pro ends, and come back with Pro`() = runTest {
+        val upgradeInfo = MutableStateFlow<UpgradeRepo.Info>(pro)
         val repo = ClipboardRepo(
             settings(maxItems = 10),
             mockk<UpgradeRepo> { every { this@mockk.upgradeInfo } returns upgradeInfo },
@@ -121,7 +122,7 @@ class ClipboardSettingsEntitlementTest : BaseTest() {
         shown.value!!.entries.map { (it as ClipboardClip.Text).content } shouldBe listOf("clip 4", "clip 3", "clip 2")
         // Still held, so their files stay protected while hidden.
         repo.held.first().entries.size shouldBe 5
-        // A new subscriber starts from the confirmed answer, never from an optimistic full list.
+        // A new subscriber starts from the current answer, never from a stale full list.
         val lateSizes = mutableListOf<Int>()
         backgroundScope.launch { repo.state.collect { lateSizes += it.entries.size } }
         runCurrent()
@@ -166,7 +167,7 @@ class ClipboardSettingsEntitlementTest : BaseTest() {
     }
 
     @Test
-    fun `an opt-out is kept while the upgrade state is unconfirmed`() = runTest {
+    fun `without Pro a pasted copy is removed despite a stored opt-out`() = runTest {
         for (info in listOf(unsettled, failed)) {
             val repo = ClipboardRepo(settings(removeOnPaste = false), upgradeRepo(info), backgroundScope)
             val clip = ClipboardClip.Text(origin = Workspace.Id(), content = "snippet")
@@ -174,7 +175,7 @@ class ClipboardSettingsEntitlementTest : BaseTest() {
 
             repo.consumeAfterPaste(clip)
 
-            repo.state.first().entries shouldBe listOf(clip)
+            repo.held.first().entries shouldBe emptyList()
         }
     }
 

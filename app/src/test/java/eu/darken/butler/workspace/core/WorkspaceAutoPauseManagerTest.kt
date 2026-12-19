@@ -148,7 +148,6 @@ class WorkspaceAutoPauseManagerTest : BaseTest() {
 
         val upgradeInfo = mockk<UpgradeRepo.Info>().apply {
             every { isPro } returns true
-            every { isConfirmedNotPro } returns false
             every { isSettled } returns true
             every { error } returns null
         }

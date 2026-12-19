@@ -38,20 +38,12 @@ class UpgradeRepoExtensionsTest : BaseTest() {
         FakeRepo(MutableStateFlow(FakeInfo(pro, settled, error)))
 
     @Test
-    fun `only a settled, error-free lookup without a purchase is confirmed free`() {
-        FakeInfo(isPro = false, isSettled = true).isConfirmedNotPro shouldBe true
-        FakeInfo(isPro = true, isSettled = true).isConfirmedNotPro shouldBe false
-        FakeInfo(isPro = false, isSettled = false).isConfirmedNotPro shouldBe false
-        FakeInfo(isPro = false, isSettled = true, error = IllegalStateException()).isConfirmedNotPro shouldBe false
-    }
-
-    @Test
     fun `a Pro user has access`() = runTest {
         repo(pro = true, settled = true).hasProAccess() shouldBe true
     }
 
     @Test
-    fun `a confirmed free user is denied right away without a refresh`() = runTest {
+    fun `a free user is denied right away without a refresh`() = runTest {
         val repo = repo(pro = false, settled = true)
 
         repo.hasProAccess() shouldBe false
@@ -61,25 +53,21 @@ class UpgradeRepoExtensionsTest : BaseTest() {
     }
 
     @Test
-    fun `an unconfirmed state gets the benefit of the doubt without waiting`() = runTest {
-        repo(pro = false, settled = false).hasProAccess() shouldBe true
+    fun `an unsettled or failed state that the repo reports as not Pro is denied`() = runTest {
+        repo(pro = false, settled = false).hasProAccess() shouldBe false
+        repo(pro = false, settled = true, error = IllegalStateException("billing")).hasProAccess() shouldBe false
         currentTime shouldBe 0
     }
 
     @Test
-    fun `a failed lookup gets the benefit of the doubt`() = runTest {
-        repo(pro = false, settled = true, error = IllegalStateException("billing")).hasProAccess() shouldBe true
-    }
-
-    @Test
-    fun `a repo that never answers gets the benefit of the doubt after a short wait`() = runTest {
-        FakeRepo(MutableSharedFlow()).hasProAccess() shouldBe true
+    fun `a repo that never answers is denied after a short wait`() = runTest {
+        FakeRepo(MutableSharedFlow()).hasProAccess() shouldBe false
         currentTime shouldBe FIRST_ANSWER_TIMEOUT.inWholeMilliseconds
     }
 
     @Test
-    fun `a throwing upgrade flow gets the benefit of the doubt`() = runTest {
-        FakeRepo(flow { throw IllegalStateException("boom") }).hasProAccess() shouldBe true
+    fun `a throwing upgrade flow is denied`() = runTest {
+        FakeRepo(flow { throw IllegalStateException("boom") }).hasProAccess() shouldBe false
     }
 
     @Test

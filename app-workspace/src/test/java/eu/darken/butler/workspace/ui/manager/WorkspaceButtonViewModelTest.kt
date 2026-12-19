@@ -393,7 +393,7 @@ class WorkspaceButtonViewModelTest : BaseTest() {
         }
 
     @Test
-    fun `setPanelMode pins extra panes when the upgrade state never answers`() =
+    fun `setPanelMode routes to the upgrade when the upgrade state never answers`() =
         runTest(UnconfinedTestDispatcher()) {
             val settings = PanelModeSettings()
             val vm = createVM(
@@ -401,11 +401,14 @@ class WorkspaceButtonViewModelTest : BaseTest() {
                 workspaceSettings = settings.settings,
                 upgradeRepo = mockk<UpgradeRepo>().apply { every { upgradeInfo } returns MutableSharedFlow() },
             )
+            val events = mutableListOf<NavEvent>()
+            vm.navEvents.onEach { events += it }.launchIn(backgroundScope)
 
             vm.setPanelMode(landscape = false, mode = WorkspacePanelMode.DUAL_VERTICAL, recommendedPaneCount = 1)
             advanceUntilIdle()
 
-            coVerify(exactly = 1) { settings.portrait.update(any()) }
+            coVerify(exactly = 0) { settings.portrait.update(any()) }
+            events shouldBe listOf(NavEvent.GoTo(DestinationUpgrade))
         }
 
     @Test
@@ -423,12 +426,9 @@ class WorkspaceButtonViewModelTest : BaseTest() {
             coVerify { settings.portrait.update(any()) }
         }
 
-    /**
-     * A layout is presentation, not an entitlement boundary: an unsettled state is what a paying
-     * user sits in while billing connects, and collapsing their panes there would be the worse bug.
-     */
+    /** A paying user waiting on billing is covered by the repo's grace, which reports isPro. */
     @Test
-    fun `setPanelMode persists a gated geometry while the entitlement is unsettled`() =
+    fun `setPanelMode routes an unsettled state the repo reports as not Pro to the upgrade`() =
         runTest(UnconfinedTestDispatcher()) {
             val settings = PanelModeSettings()
             val vm = createVM(
@@ -439,7 +439,7 @@ class WorkspaceButtonViewModelTest : BaseTest() {
 
             vm.setPanelMode(landscape = false, mode = WorkspacePanelMode.QUAD_GRID, recommendedPaneCount = 1)
 
-            coVerify { settings.portrait.update(any()) }
+            coVerify(exactly = 0) { settings.portrait.update(any()) }
         }
 
     @Test

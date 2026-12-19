@@ -346,20 +346,20 @@ class ExplorerNavigationControllerTest : BaseTest() {
     }
 
     @Test
-    fun `an unconfirmed or failed upgrade lookup still opens a network location`() = runTest {
+    fun `an unsettled or failed lookup the repo reports as not Pro gets the upgrade hint`() = runTest {
         for (upgradeRepo in listOf(
             FakeUpgradeRepo(pro = false, settled = false),
             FakeUpgradeRepo(pro = false, error = IllegalStateException("billing is down")),
         )) {
+            lockedHints = 0
             val workspace = mockWorkspace()
             val controller = controller(workspace = workspace, upgradeRepo = upgradeRepo)
-            val item = networkItem()
 
-            controller.navigate(item as ExplorerItem)
+            controller.navigate(networkItem() as ExplorerItem)
             runCurrent()
 
-            lockedHints shouldBe 0
-            coVerify { workspace.navigate(item.target) }
+            lockedHints shouldBe 1
+            coVerify(exactly = 0) { workspace.navigate(any()) }
         }
     }
 

@@ -30,12 +30,12 @@ class AppThemeTest : BaseTest() {
 
     @Test
     fun `with Pro access the stored theme applies`() {
-        effectiveTheme(stored, hasProAccess = true) shouldBe stored
+        effectiveTheme(stored, isPro = true) shouldBe stored
     }
 
     @Test
     fun `a confirmed free user gets the default theme and suit`() {
-        effectiveTheme(stored, hasProAccess = false) shouldBe ThemeState()
+        effectiveTheme(stored, isPro = false) shouldBe ThemeState()
     }
 
     private fun <T> value(stored: T): DataStoreValue<T> = mockk { every { flow } returns MutableStateFlow(stored) }
@@ -49,30 +49,31 @@ class AppThemeTest : BaseTest() {
         every { themeCustomPalette } returns value(stored.customPalette)
     }
 
-    private fun info(pro: Boolean, confirmedNotPro: Boolean): UpgradeRepo.Info = mockk {
-        every { isPro } returns pro
-        every { isConfirmedNotPro } returns confirmedNotPro
+    private fun info(pro: Boolean): UpgradeRepo.Info = mockk { every { isPro } returns pro }
+
+    private fun repoOf(upgradeInfo: MutableSharedFlow<UpgradeRepo.Info>) =
+        mockk<UpgradeRepo> { every { this@mockk.upgradeInfo } returns upgradeInfo }
+
+    @Test
+    fun `an owner's first activity already gets the stored theme`() = runTest {
+        val upgradeInfo = MutableSharedFlow<UpgradeRepo.Info>(replay = 1).apply { tryEmit(info(pro = true)) }
+
+        AppTheme(backgroundScope, generalSettings, repoOf(upgradeInfo)).current shouldBe stored
     }
 
     @Test
-    fun `the stored theme shows until a lookup confirms a free user, and returns with Pro`() = runTest {
+    fun `without an answer the app starts free, then follows Pro`() = runTest {
         val upgradeInfo = MutableSharedFlow<UpgradeRepo.Info>(replay = 1)
-        val upgradeRepo = mockk<UpgradeRepo> { every { this@mockk.upgradeInfo } returns upgradeInfo }
-        val appTheme = AppTheme(backgroundScope, generalSettings, upgradeRepo)
+        val appTheme = AppTheme(backgroundScope, generalSettings, repoOf(upgradeInfo))
 
-        runCurrent()
-        appTheme.current shouldBe stored
-
-        upgradeInfo.emit(info(pro = false, confirmedNotPro = false))
-        runCurrent()
-        appTheme.current shouldBe stored
-
-        upgradeInfo.emit(info(pro = false, confirmedNotPro = true))
-        runCurrent()
         appTheme.current shouldBe ThemeState()
 
-        upgradeInfo.emit(info(pro = true, confirmedNotPro = false))
+        upgradeInfo.emit(info(pro = true))
         runCurrent()
         appTheme.current shouldBe stored
+
+        upgradeInfo.emit(info(pro = false))
+        runCurrent()
+        appTheme.current shouldBe ThemeState()
     }
 }

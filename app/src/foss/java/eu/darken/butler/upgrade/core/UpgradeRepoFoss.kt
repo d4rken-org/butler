@@ -76,7 +76,11 @@ class UpgradeRepoFoss @Inject constructor(
                     // one-shot, and refresh-driven resubscription IS the retry.
                     if (e is CancellationException) throw e
                     log(TAG, WARN) { "upgradeInfo read failed: ${e.asLog()}" }
-                    emit((lastKnownInfo ?: Info()).copy(error = e))
+                    // Without a previous read in this process, a stored record that no longer reads is
+                    // still the unlock: keep Pro. Only no record at all is free.
+                    val fallback = lastKnownInfo
+                        ?: if (runCatching { fossCache.hasUpgradeRecord() }.getOrDefault(false)) Info(isPro = true) else Info()
+                    emit(fallback.copy(error = e))
                 }
         }
         .setupCommonEventHandlers(TAG) { "upgradeInfo" }

@@ -4,7 +4,6 @@ import eu.darken.butler.common.debug.logging.Logging.Priority.*
 import eu.darken.butler.common.debug.logging.log
 import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.hasProAccess
 import eu.darken.butler.common.coroutine.AppScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -33,13 +32,13 @@ class ClipboardRepo @Inject constructor(
     /** Every clip held, including the ones [state] hides. For tracking what is in use, not for display. */
     val held: Flow<State> = _state
 
-    // Shared, so a new subscriber starts from the current answer; only the very first one is unknown,
-    // which counts as Pro like effectiveMaxItems().
-    private val hasProAccess: StateFlow<Boolean> = upgradeRepo.upgradeInfo
-        .map { it.hasProAccess }
-        .stateIn(appScope, SharingStarted.Eagerly, true)
+    // Shared, so a new subscriber starts from the current answer. Before the first one the free
+    // size applies; the clipboard starts empty, so nothing visible is lost.
+    private val isPro: StateFlow<Boolean> = upgradeRepo.upgradeInfo
+        .map { it.isPro }
+        .stateIn(appScope, SharingStarted.Eagerly, false)
 
-    private val effectiveMaxItems: Flow<Int> = combine(clipboardSettings.maxItems.flow, hasProAccess) { stored, pro ->
+    private val effectiveMaxItems: Flow<Int> = combine(clipboardSettings.maxItems.flow, isPro) { stored, pro ->
         if (pro) stored else ClipboardSettings.MAX_ITEMS_FREE_DEFAULT
     }
 

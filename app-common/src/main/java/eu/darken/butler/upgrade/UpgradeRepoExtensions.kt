@@ -14,23 +14,15 @@ private val TAG = logTag("Upgrade", "Repo", "Extensions")
 internal val FIRST_ANSWER_TIMEOUT = 2.seconds
 
 /**
- * Whether a Pro gate lets this state through. Unknown, loading and failed lookups get the benefit
- * of the doubt; only [UpgradeRepo.Info.isConfirmedNotPro] applies the free behaviour. A paying user
- * losing a feature is worse than a free user rarely getting one.
- */
-val UpgradeRepo.Info.hasProAccess: Boolean
-    get() = !isConfirmedNotPro
-
-/**
- * The Pro check for every gate, UI and runtime alike. Answers from the current state without
- * waiting for billing: an unsettled state already counts as Pro. A repo that has not answered at
- * all is unknown too, so it only gets [FIRST_ANSWER_TIMEOUT] for its first local read.
+ * The Pro check for every runtime gate. [UpgradeRepo.Info.isPro] already carries the whole rule,
+ * grace for an install with recent Pro history included, so this only bounds the wait for a repo
+ * that hasn't answered at all: no answer, like a failed read, is free.
  */
 suspend fun UpgradeRepo.hasProAccess(): Boolean = try {
-    withTimeoutOrNull(FIRST_ANSWER_TIMEOUT) { upgradeInfo.first() }?.hasProAccess ?: true
+    withTimeoutOrNull(FIRST_ANSWER_TIMEOUT) { upgradeInfo.first() }?.isPro ?: false
 } catch (e: CancellationException) {
     throw e
 } catch (e: Exception) {
-    log(TAG, WARN) { "hasProAccess() failed, allowing: ${e.asLog()}" }
-    true
+    log(TAG, WARN) { "hasProAccess() failed, denying: ${e.asLog()}" }
+    false
 }

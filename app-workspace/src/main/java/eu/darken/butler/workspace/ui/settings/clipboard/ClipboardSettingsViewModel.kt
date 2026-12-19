@@ -25,7 +25,7 @@ class ClipboardSettingsViewModel @Inject constructor(
         clipboardSettings.maxItems.flow,
         upgradeRepo.upgradeInfo,
     ) { removeOnPaste, maxItems, upgradeInfo ->
-        val pro = upgradeInfo.hasProAccess
+        val pro = upgradeInfo.isPro
         // Locked rows show what the clipboard actually does: without Pro that is the free default.
         State(
             removeOnPaste = if (pro) removeOnPaste else ClipboardSettings.REMOVE_ON_PASTE_FREE_DEFAULT,

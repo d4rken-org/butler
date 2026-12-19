@@ -16,7 +16,6 @@ import eu.darken.butler.workspace.core.operations.history.HistoryOutcome
 import eu.darken.butler.workspace.core.operations.history.HistorySettings
 import eu.darken.butler.workspace.core.operations.history.OperationHistoryRepo
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.shouldNotBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -253,28 +252,29 @@ class HistoryProGateTest : BaseTest() {
     /**
      * Both shipped repos turn a failed entitlement read into a settled Info carrying the error
      * rather than letting it escape the flow, so this - not an exception - is what a broken billing
-     * lookup looks like to the gate. It is not a confirmed "not Pro", so the share goes through.
+     * lookup looks like to the gate. Grace for an install with Pro history is the repo's call (it
+     * reports isPro); a state it reports as not Pro is denied.
      */
     @Test
-    fun `a settled state carrying a read error gets the benefit of the doubt`() {
+    fun `a settled state carrying a read error still denies`() {
         val vm = createVM(FakeUpgradeRepo(pro = false, error = IllegalStateException("billing is down")))
         vm.setSelection(setOf(entry.id, entry2.id))
 
         vm.onActionClick(HistoryActionBarItem.Share(listOf(entry, entry2)))
 
-        vm.overlayState.value.proPromptOpen shouldBe false
-        startedChooser() shouldNotBe null
+        vm.overlayState.value.proPromptOpen shouldBe true
+        startedChooser() shouldBe null
     }
 
     @Test
-    fun `an unconfirmed entitlement shares several entries`() {
+    fun `an unsettled state the repo reports as not Pro denies too`() {
         val vm = createVM(FakeUpgradeRepo(pro = false, settled = false))
         vm.setSelection(setOf(entry.id, entry2.id))
 
         vm.onActionClick(HistoryActionBarItem.Share(listOf(entry, entry2)))
 
-        vm.overlayState.value.proPromptOpen shouldBe false
-        startedChooser() shouldNotBe null
+        vm.overlayState.value.proPromptOpen shouldBe true
+        startedChooser() shouldBe null
     }
 
     @Test

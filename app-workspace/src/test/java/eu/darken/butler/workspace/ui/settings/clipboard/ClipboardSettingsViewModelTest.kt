@@ -29,7 +29,7 @@ class ClipboardSettingsViewModelTest : BaseTest() {
         }
     }
 
-    /** [pro] null is an unconfirmed lookup, which gets the benefit of the doubt. */
+    /** [pro] null is a lookup without an answer, which the repo reports as not Pro. */
     private fun createVM(pro: Boolean?, removeOnPaste: Boolean = true, maxItems: Int = 3) = ClipboardSettingsViewModel(
         dispatcherProvider = TestDispatcherProvider(),
         clipboardSettings = mockk<ClipboardSettings>().apply {
@@ -39,30 +39,29 @@ class ClipboardSettingsViewModelTest : BaseTest() {
         upgradeRepo = mockk<UpgradeRepo>().apply {
             val info = mockk<UpgradeRepo.Info>().apply {
                 every { isPro } returns (pro == true)
-                every { isConfirmedNotPro } returns (pro == false)
             }
             every { upgradeInfo } returns MutableStateFlow(info)
         },
     )
 
     @Test
-    fun `a confirmed free user sees the free defaults, not the stored values`() = runTest {
-        val state = createVM(pro = false, removeOnPaste = false, maxItems = 10).state.filterNotNull().first()
+    fun `without Pro the free defaults show, not the stored values`() = runTest {
+        for (pro in listOf(false, null)) {
+            val state = createVM(pro = pro, removeOnPaste = false, maxItems = 10).state.filterNotNull().first()
 
-        state.removeOnPaste shouldBe true
-        state.maxItems shouldBe 3
-        state.isUpgraded shouldBe false
+            state.removeOnPaste shouldBe true
+            state.maxItems shouldBe 3
+            state.isUpgraded shouldBe false
+        }
     }
 
     @Test
-    fun `Pro and unconfirmed users see the stored values`() = runTest {
-        for (pro in listOf(true, null)) {
-            val state = createVM(pro = pro, removeOnPaste = false, maxItems = 10).state.filterNotNull().first()
+    fun `a Pro user sees the stored values`() = runTest {
+        val state = createVM(pro = true, removeOnPaste = false, maxItems = 10).state.filterNotNull().first()
 
-            state.removeOnPaste shouldBe false
-            state.maxItems shouldBe 10
-            state.isUpgraded shouldBe true
-        }
+        state.removeOnPaste shouldBe false
+        state.maxItems shouldBe 10
+        state.isUpgraded shouldBe true
     }
 
     @Test
@@ -75,7 +74,7 @@ class ClipboardSettingsViewModelTest : BaseTest() {
     }
 
     @Test
-    fun `a confirmed free user's late taps leave the stored values alone`() = runTest {
+    fun `taps without Pro leave the stored values alone`() = runTest {
         val vm = createVM(pro = false)
         vm.setRemoveOnPaste(false)
         vm.setMaxItems(10)

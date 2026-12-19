@@ -66,11 +66,10 @@ class GeneralSettingsViewModelTest : BaseTest() {
     private lateinit var themeStyleValue: DataStoreValue<ThemeStyle>
     private lateinit var themeColorValue: DataStoreValue<ThemeColor>
 
-    /** [pro] null is a lookup that has not confirmed anything, which counts as Pro. */
+    /** [pro] null is a lookup without an answer, which the repo reports as not Pro. */
     private fun setPro(pro: Boolean?) {
         val info: UpgradeRepo.Info = mockk {
             every { isPro } returns (pro == true)
-            every { isConfirmedNotPro } returns (pro == false)
         }
         upgradeRepo = mockk { every { upgradeInfo } returns flowOf(info) }
     }
@@ -194,7 +193,7 @@ class GeneralSettingsViewModelTest : BaseTest() {
     }
 
     @Test
-    fun `a confirmed free user's theme changes leave every stored theme value alone`() = runTest {
+    fun `without Pro theme changes leave every stored theme value alone`() = runTest {
         createViewModel().changeEveryThemeSetting()
 
         coVerify(exactly = 0) { themeModeValue.update(any()) }
@@ -206,8 +205,8 @@ class GeneralSettingsViewModelTest : BaseTest() {
     }
 
     @Test
-    fun `theme changes are saved while the upgrade state is unconfirmed`() = runTest {
-        setPro(null)
+    fun `a Pro user's theme changes are all saved`() = runTest {
+        setPro(true)
         createViewModel().changeEveryThemeSetting()
 
         coVerify(exactly = 1) { themeModeValue.update(any()) }
@@ -219,7 +218,7 @@ class GeneralSettingsViewModelTest : BaseTest() {
     }
 
     @Test
-    fun `a confirmed free user sees the theme the app uses, not the stored one`() = runTest {
+    fun `without Pro the screen shows the theme the app uses, not the stored one`() = runTest {
         createViewModel().state.filterNotNull().first().themeState.mode shouldBe ThemeMode.SYSTEM
 
         setPro(true)

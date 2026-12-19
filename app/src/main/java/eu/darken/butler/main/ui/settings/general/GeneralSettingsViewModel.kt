@@ -58,7 +58,7 @@ constructor(
     ) { themeState, languageSwitcher, updateCheckEnabled, motdEnabled, confirmExitEnabled, avoidDisplayCutout, isDocumentsProviderEnabled, isMediaIndexEnabled, upgradeInfo ->
         State(
             // Locked rows show the theme the app actually uses.
-            themeState = effectiveTheme(themeState, upgradeInfo.hasProAccess),
+            themeState = effectiveTheme(themeState, upgradeInfo.isPro),
             showLanguageSwitcher = languageSwitcher,
             updateCheckEnabled = updateCheckEnabled,
             motdEnabled = motdEnabled,
@@ -66,7 +66,7 @@ constructor(
             avoidDisplayCutout = avoidDisplayCutout,
             isDocumentsProviderEnabled = isDocumentsProviderEnabled,
             isMediaIndexEnabled = isMediaIndexEnabled,
-            isUpgraded = upgradeInfo.hasProAccess,
+            isUpgraded = upgradeInfo.isPro,
         )
     }
         .asStateFlow()

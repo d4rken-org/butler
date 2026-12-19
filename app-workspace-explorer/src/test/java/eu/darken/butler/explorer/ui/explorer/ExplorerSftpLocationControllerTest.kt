@@ -416,8 +416,8 @@ class ExplorerSftpLocationControllerTest : BaseTest() {
     }
 
     @Test
-    fun `saving after a failed billing lookup shows no hint`() = runTest {
-        saveEdit(FakeUpgradeRepo(pro = false, error = IllegalStateException("billing is down")))
+    fun `saving after a failed lookup within Pro grace shows no hint`() = runTest {
+        saveEdit(FakeUpgradeRepo(pro = true, error = IllegalStateException("billing is down")))
 
         hints shouldBe emptyList()
     }

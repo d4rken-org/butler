@@ -182,8 +182,8 @@ class ExplorerSmbLocationControllerTest : BaseTest() {
     }
 
     @Test
-    fun `saving after a failed billing lookup shows no hint`() = runTest {
-        val upgradeRepo = FakeUpgradeRepo(pro = false, error = IllegalStateException("billing is down"))
+    fun `saving after a failed lookup within Pro grace shows no hint`() = runTest {
+        val upgradeRepo = FakeUpgradeRepo(pro = true, error = IllegalStateException("billing is down"))
         val controller = controller(savingLocationManager(), dialogs(), upgradeRepo = upgradeRepo)
         controller.showAddForm()
 

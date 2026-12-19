@@ -46,8 +46,8 @@ class ClipboardSettings @Inject constructor(
 }
 
 /**
- * Remove-after-paste as it applies right now. Changing it needs Pro, so for a confirmed free user
- * it is the free default; the stored value is kept untouched for when Pro comes back.
+ * Remove-after-paste as it applies right now. Changing it needs Pro, so without Pro it is the free
+ * default; the stored value is kept untouched for when Pro comes back.
  */
 suspend fun ClipboardSettings.effectiveRemoveOnPaste(upgradeRepo: UpgradeRepo): Boolean {
     val stored = removeOnPaste.value()

@@ -26,7 +26,6 @@ import eu.darken.butler.common.ui.ViewModel4
 import eu.darken.butler.main.core.motd.MotdRepo
 import eu.darken.butler.main.core.motd.MotdState
 import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.hasProAccess
 import eu.darken.butler.workspace.contracts.bugreport.BugReportArguments
 import eu.darken.butler.workspace.contracts.explorer.ExplorerArguments
 import eu.darken.butler.workspace.contracts.viewer.ViewerArguments
@@ -416,7 +415,7 @@ class WorkspacesViewModel @Inject constructor(
             focusedWorkspace = uiState.focusedWorkspaceId,
             selectedWorkspaces = uiState.selectedWorkspaces,
             visiblePaneSelections = uiState.visiblePaneAssignments,
-            isUpgraded = upgradeInfo.hasProAccess,
+            isUpgraded = upgradeInfo.isPro,
             swipeGesturesEnabled = swipeGesturesEnabled,
             onDemandWorkspaceCreation = swipeGesturesEnabled && onDemandWorkspaceCreation,
             paneClickToFocus = paneClickToFocus,
