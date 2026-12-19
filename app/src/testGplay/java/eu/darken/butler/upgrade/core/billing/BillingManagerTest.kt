@@ -200,7 +200,7 @@ class BillingManagerTest : BaseTest() {
     }
 
     @Test fun `billing-unavailable maps to the service error without a bug report`() = runTest2 {
-        shouldThrow<GplayServiceUnavailableException> {
+        shouldThrow<GplayBillingUnavailableException> {
             launchFailingManager(BillingResponseCode.BILLING_UNAVAILABLE)
                 .startIapFlow(mockk<Activity>(), OurSku.Iap.PRO_UPGRADE, null)
         }
@@ -322,6 +322,51 @@ class BillingManagerTest : BaseTest() {
         manager.isFailureSettled.first() shouldBe false
         runCurrent() // first attempt fails
         manager.isFailureSettled.first() shouldBe true
+    }
+
+    @Test fun `a BILLING_UNAVAILABLE setup marks billing unavailable, other failures don't`() = runTest2 {
+        fun failingWith(error: Throwable) = mockk<BillingConnectionProvider>().apply {
+            every { this@apply.connection } returns flow { throw error }
+        }
+        val unavailable = BillingClientException(
+            BillingResult.newBuilder().setResponseCode(BillingResponseCode.BILLING_UNAVAILABLE).build(),
+        )
+        val disconnected = BillingClientException(
+            BillingResult.newBuilder().setResponseCode(BillingResponseCode.SERVICE_DISCONNECTED).build(),
+        )
+
+        val first = manager(failingWith(unavailable))
+        runCurrent()
+        first.isBillingUnavailable.first() shouldBe true
+
+        val second = manager(failingWith(disconnected))
+        runCurrent()
+        second.isBillingUnavailable.first() shouldBe false
+    }
+
+    @Test fun `a partial refresh that hit BILLING_UNAVAILABLE without a Pro purchase is definitive`() = runTest2 {
+        val unavailable = GplayBillingUnavailableException(
+            BillingClientException(result(BillingResponseCode.BILLING_UNAVAILABLE)),
+        )
+        val manager = manager(connection(refreshes = listOf(partialRefresh(error = unavailable))))
+
+        manager.billingData.first()
+        manager.isBillingUnavailable.first() shouldBe true
+    }
+
+    @Test fun `a Pro purchase found next to BILLING_UNAVAILABLE keeps billing available`() = runTest2 {
+        val unavailable = GplayBillingUnavailableException(
+            BillingClientException(result(BillingResponseCode.BILLING_UNAVAILABLE)),
+        )
+        val owned = purchase()
+        val manager = manager(
+            connection(
+                refreshes = listOf(partialRefresh(listOf(owned), listOf(owned), hasConfirmedPro = true, error = unavailable)),
+            ),
+        )
+
+        manager.billingData.first()
+        manager.isBillingUnavailable.first() shouldBe false
     }
 
     @Test fun `a healthy connection does not trip the failure-settled signal`() = runTest2 {

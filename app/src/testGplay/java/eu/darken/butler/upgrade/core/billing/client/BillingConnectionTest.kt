@@ -89,6 +89,15 @@ class BillingConnectionTest : BaseTest() {
 
     // region combinePurchaseResults (pure)
 
+    @Test fun `BILLING_UNAVAILABLE wins over a sibling's temporary error`() {
+        val network = BillingClientException(result(BillingResponseCode.NETWORK_ERROR))
+        val unavailable = BillingClientException(result(BillingResponseCode.BILLING_UNAVAILABLE))
+
+        shouldThrow<BillingClientException> {
+            BillingConnection.combinePurchaseResults(Result.failure(network), Result.failure(unavailable), typeOf)
+        }.result.responseCode shouldBe BillingResponseCode.BILLING_UNAVAILABLE
+    }
+
     @Test fun `combines both product types, newest first`() {
         val older = purchase(1_000)
         val newer = purchase(2_000)
@@ -356,8 +365,8 @@ class BillingConnectionTest : BaseTest() {
         second.isComplete shouldBe false
         second.purchases.map { it.purchaseToken } shouldContainExactly listOf("sub", "iap")
         connection.purchases.first().purchases.map { it.purchaseToken } shouldContainExactly listOf("sub", "iap")
-        // Both types answered at some point, so the view stays complete: the last answer stands.
-        connection.purchases.first().isComplete shouldBe true
+        // The latest lookup was partial: a failed lookup, whatever an earlier one said.
+        connection.purchases.first().isComplete shouldBe false
     }
 
     @Test fun `a complete refresh clears event purchases it could have seen`() = runTest2 {
