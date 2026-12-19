@@ -1,7 +1,6 @@
 package eu.darken.butler.common.coil.fetchers
 
 import android.content.Context
-import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -24,8 +23,8 @@ import eu.darken.butler.common.files.GatewaySwitch
 import eu.darken.butler.common.files.MimeInfo
 import eu.darken.butler.common.files.preview.PreviewBudget
 import eu.darken.butler.common.files.text.TextDecoder
+import eu.darken.butler.common.coil.rendersDark
 import eu.darken.butler.common.theming.ThemeColorProvider
-import eu.darken.butler.common.theming.ThemeMode
 import eu.darken.butler.common.theming.ThemeState
 import eu.darken.butler.main.core.AppTheme
 import okio.buffer
@@ -46,13 +45,7 @@ class TextPreviewGenerator @Inject constructor(
 
     @Volatile private var lastColors: ThemeColors? = null
 
-    private fun colorsFor(themeState: ThemeState): ThemeColors {
-        val isDark = when (themeState.mode) {
-            ThemeMode.SYSTEM -> (context.resources.configuration.uiMode and
-                Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-            ThemeMode.DARK -> true
-            ThemeMode.LIGHT -> false
-        }
+    private fun colorsFor(themeState: ThemeState, isDark: Boolean): ThemeColors {
         lastColors?.takeIf { it.themeState == themeState && it.isDark == isDark }?.let { return it }
 
         val colorScheme = ThemeColorProvider.getColorScheme(
@@ -77,12 +70,14 @@ class TextPreviewGenerator @Inject constructor(
      * @param lookup The file to preview
      * @param options Coil request options containing target size (optional)
      * @param themeState the theme the preview is cached under, so key and colors can't disagree
+     * @param dark whether [themeState] is drawn dark, resolved together with the cache key
      * @return Bitmap containing rendered text preview
      */
     suspend fun generate(
         lookup: APathLookup<*>,
         options: Options? = null,
         themeState: ThemeState = appTheme.current,
+        dark: Boolean = themeState.mode.rendersDark(context),
     ): Bitmap? {
         log(TAG) { "Generating text preview for: ${lookup.path}" }
 
@@ -92,7 +87,7 @@ class TextPreviewGenerator @Inject constructor(
 
         val textContent = readTextContent(lookup) ?: return null
 
-        val colors = colorsFor(themeState)
+        val colors = colorsFor(themeState, dark)
         return renderTextToBitmap(textContent, width, height, colors.background, colors.text)
     }
 

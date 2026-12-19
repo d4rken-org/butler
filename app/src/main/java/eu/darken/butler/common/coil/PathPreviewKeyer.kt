@@ -24,9 +24,12 @@ class PathPreviewKeyer @Inject constructor(
     private val appTheme: AppTheme,
 ) : Keyer<APathLookup<*>> {
 
-    override fun key(data: APathLookup<*>, options: Options): String = key(data, options, appTheme.current)
+    override fun key(data: APathLookup<*>, options: Options): String = appTheme.current.let {
+        key(data, options, it, dark = it.mode.rendersDark(context))
+    }
 
-    fun key(data: APathLookup<*>, options: Options, themeState: ThemeState): String {
+    /** [dark] is resolved by the caller, so the bitmap stored under this key can use the same answer. */
+    fun key(data: APathLookup<*>, options: Options, themeState: ThemeState, dark: Boolean): String {
         val sizeWidth = (options.size.width as? Dimension.Pixels)?.px ?: 0
         val sizeHeight = (options.size.height as? Dimension.Pixels)?.px ?: 0
 
@@ -39,11 +42,7 @@ class PathPreviewKeyer @Inject constructor(
             append("-")
             append(themeState.mode.name.lowercase())
             // SYSTEM renders light or dark depending on the device, so the key has to say which.
-            if (themeState.mode == ThemeMode.SYSTEM) {
-                val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                    Configuration.UI_MODE_NIGHT_YES
-                append(if (night) "-night" else "-day")
-            }
+            if (themeState.mode == ThemeMode.SYSTEM) append(if (dark) "-night" else "-day")
             append("-")
             append(themeState.style.name.lowercase())
             append("-")
@@ -63,4 +62,12 @@ class PathPreviewKeyer @Inject constructor(
             append(data.modifiedAt?.toEpochMilliseconds() ?: -1L)
         }
     }
+}
+
+/** Whether a preview in this mode is drawn dark right now. */
+internal fun ThemeMode.rendersDark(context: Context): Boolean = when (this) {
+    ThemeMode.SYSTEM -> (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+        Configuration.UI_MODE_NIGHT_YES
+    ThemeMode.DARK -> true
+    ThemeMode.LIGHT -> false
 }

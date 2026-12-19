@@ -19,6 +19,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import eu.darken.butler.R
 import eu.darken.butler.common.MimeTypeTool
 import eu.darken.butler.common.coil.PathPreviewKeyer
+import eu.darken.butler.common.coil.rendersDark
 import eu.darken.butler.common.coil.targetEdgePx
 import eu.darken.butler.common.coil.toImageSource
 import eu.darken.butler.common.coil.use
@@ -166,7 +167,8 @@ class PathPreviewFetcher @Inject constructor(
             textPreviewGenerator.isTextPreviewable(mimeType) -> {
                 // One theme read for both: the key must name the colors the bitmap is drawn in.
                 val themeState = appTheme.current
-                val cacheKey = keyer.key(data, options, themeState)
+                val dark = themeState.mode.rendersDark(context)
+                val cacheKey = keyer.key(data, options, themeState, dark)
 
                 // Check disk cache first
                 diskCache.value?.openSnapshot(cacheKey)?.use { snapshot ->
@@ -187,7 +189,7 @@ class PathPreviewFetcher @Inject constructor(
 
                 // Cache miss - generate preview
                 log(TAG) { "Text preview disk cache MISS: ${data.path}" }
-                val bitmap = textPreviewGenerator.generate(data, options, themeState) ?: return fallbackIcon
+                val bitmap = textPreviewGenerator.generate(data, options, themeState, dark) ?: return fallbackIcon
 
                 // Write to disk cache if enabled
                 if (options.diskCachePolicy.writeEnabled) {
