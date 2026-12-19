@@ -69,10 +69,6 @@ class BillingManager @Inject constructor(
     // dead connection is unreachable by construction — no replay cache to serve stale clients.
     private val connectionHolder = MutableStateFlow<BillingConnection?>(null)
 
-    // Whether billingData currently describes a live connection. Its replay outlives the
-    // connection, so after a drop the purchases it lists are history, not a current answer.
-    val isConnected: Flow<Boolean> = connectionHolder.map { it != null }.distinctUntilChanged()
-
     // At least one connect-loop iteration FAILED since process start. Success needs no explicit
     // signal: it is implied by billingData emitting (the connection is only published after its
     // initial refreshPurchases committed), so settledness travels with the data itself and can't
@@ -217,7 +213,11 @@ class BillingManager @Inject constructor(
     private val purchases = connectionHolder
         // NOT filterNotNull(): the null emission is what detaches a dead connection's inner flows.
         .flatMapLatest { connection ->
-            (connection?.purchases ?: emptyFlow())
+            // No connection: null, in order with the connections' own emissions, so billingData can
+            // mark what it still lists as history rather than a current answer.
+            if (connection == null) return@flatMapLatest flowOf(null)
+            connection.purchases
+                .map<BillingConnection.Ownership, BillingConnection.Ownership?> { it }
                 // The retry sits INSIDE the flatMapLatest, and that placement is load-bearing:
                 // flatMapLatest hands values to its downstream across a channel, and a failure of
                 // the inner flow cancels the coroutine that drains it -- a value emitted just
@@ -241,8 +241,14 @@ class BillingManager @Inject constructor(
         .resubscribeOnFailure("purchases-share")
         .shareIn(scope, WhileSubscribed(3000L, 0L), replay = 1)
 
+    // A partial lookup mixes fresh answers with snapshots kept from earlier ones, so only a complete
+    // one lists current purchases; after the connection is gone, nothing it listed is current.
     val billingData: Flow<BillingData> = purchases
-        .map { BillingData.from(it.purchases, isComplete = it.isComplete) }
+        .runningFold<BillingConnection.Ownership?, BillingData?>(null) { last, ownership ->
+            ownership?.let { BillingData.from(it.purchases, isComplete = it.isComplete, isCurrent = it.isComplete) }
+                ?: last?.copy(isCurrent = false)
+        }
+        .filterNotNull()
         .shareIn(scope, WhileSubscribed(3000L, 0L), replay = 1)
 
     val purchaseFailures: Flow<BillingResult> = connectionHolder
@@ -268,7 +274,7 @@ class BillingManager @Inject constructor(
         // bookkeeping from stamping a pending payment as a confirmation.
         .map {
             FreshData(
-                data = BillingData.from(it.purchases, isComplete = it.isFullSnapshot),
+                data = BillingData.from(it.purchases, isComplete = it.isFullSnapshot, isCurrent = true),
                 isFullSnapshot = it.isFullSnapshot,
                 occurredAt = it.occurredAt,
             )
@@ -300,7 +306,9 @@ class BillingManager @Inject constructor(
         combine(
             // The canonical list is the ONLY data slot. The other side is signal-only, so a partial
             // (e.g. SUBS-only) fresh emission can never become the retried set.
-            purchases,
+            // Deduped again past the no-connection nulls: a reconnect replaying the same list is not
+            // a new reason for an ack pass.
+            purchases.filterNotNull().distinctUntilChanged(),
             merge(freshBillingData.map { }, ackRetryTrigger.map { }),
         ) { current, _ -> current.purchases }
             .onEach { runAckPass(it) }
@@ -505,8 +513,14 @@ class BillingManager @Inject constructor(
     // definitive answer, not a partial lookup to bridge with grace. A complete or Pro-confirming
     // refresh clears it.
     private fun noteBillingAvailability(refresh: BillingConnection.PurchaseRefresh) {
-        billingUnavailable.value = refresh.partialError?.isBillingUnavailable() == true && !refresh.hasConfirmedProPurchase
+        when {
+            refresh.definitiveFailure() != null -> billingUnavailable.value = true
+            refresh.isComplete || refresh.hasConfirmedProPurchase -> billingUnavailable.value = false
+        }
     }
+
+    private fun BillingConnection.PurchaseRefresh.definitiveFailure(): Throwable? =
+        partialError?.takeIf { it.isBillingUnavailable() && !hasConfirmedProPurchase }
 
     // A partial refresh no longer reaches useConnection's dead-binder detection (it returns instead
     // of throwing), so the teardown that used to ride the throw path happens here. Cause chain, not
@@ -622,7 +636,14 @@ class BillingManager @Inject constructor(
         // reducer's commit, in commit order — not here.
         val fresh = useConnection { refreshPurchases() }
         processReconciliation(fresh)
-        return BillingData.from(fresh.purchases, isComplete = fresh.isComplete)
+        fresh.definitiveFailure()?.let { throw it.tryMapUserFriendly() }
+        // A partial refresh keeps the failed type's older snapshot: only what the queries confirmed
+        // (plus pending payments, for display) is a current answer.
+        return if (fresh.isComplete) {
+            BillingData.from(fresh.purchases, isComplete = true, isCurrent = true)
+        } else {
+            BillingData.from(fresh.confirmed + fresh.purchases.filterNot { it.isPurchased }, isComplete = false, isCurrent = true)
+        }
     }
 
     // Strict variant for the pre-purchase gates: unlike refresh(), anything short of a COMPLETE
@@ -644,7 +665,7 @@ class BillingManager @Inject constructor(
             log(TAG, WARN) { "refreshStrict() incomplete: ${error.asLog()}" }
             throw error.tryMapUserFriendly()
         }
-        return BillingData.from(fresh.purchases, isComplete = true)
+        return BillingData.from(fresh.purchases, isComplete = true, isCurrent = true)
     }
 
     companion object {

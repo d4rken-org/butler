@@ -81,7 +81,6 @@ class UpgradeRepoGplayTest : BaseTest() {
         connectionFailures: Flow<Long> = emptyFlow(),
         failureSettled: Flow<Boolean> = flowOf(false),
         billingUnavailable: Flow<Boolean> = flowOf(false),
-        connected: Flow<Boolean> = flowOf(true),
         lastAbsentAt: Long = 0L,
         // The cache-backed flows are dereferenced during construction, so a test that needs a
         // FAILING one has to install it here — overriding the mock afterwards is too late.
@@ -94,7 +93,6 @@ class UpgradeRepoGplayTest : BaseTest() {
         every { billingManager.connectionFailures } returns connectionFailures
         every { billingManager.isFailureSettled } returns failureSettled
         every { billingManager.isBillingUnavailable } returns billingUnavailable
-        every { billingManager.isConnected } returns connected
         // A hot flow lets a test drive async already-owned events AFTER construction, e.g. while an
         // earlier recovery is still in flight; the cold list covers the static wiring cases.
         every { billingManager.purchaseFailures } returns when {
@@ -198,12 +196,28 @@ class UpgradeRepoGplayTest : BaseTest() {
         repo.upgradeInfo.first().isPro shouldBe false
     }
 
-    @Test fun `a purchase from a dropped connection only counts as history`() = runTest2 {
-        val owned = BillingData(setOf(proPurchase()))
-        repo(lastProAt = now - 1_000L, billingData = owned, connected = flowOf(false))
-            .upgradeInfo.first().isPro shouldBe true
-        repo(lastProAt = now - 40.days.inWholeMilliseconds, billingData = owned, connected = flowOf(false))
-            .upgradeInfo.first().isPro shouldBe false
+    @Test fun `a purchase that isn't a current answer only counts as history`() = runTest2 {
+        // Kept from a dropped connection, or from the failed type of a partial lookup.
+        val kept = BillingData(setOf(proPurchase()), isComplete = false, isCurrent = false)
+        repo(lastProAt = now - 1_000L, billingData = kept)
+            .upgradeInfo.first { it.isSettled }.isPro shouldBe true
+        repo(lastProAt = now - 40.days.inWholeMilliseconds, billingData = kept)
+            .upgradeInfo.first { it.isSettled }.isPro shouldBe false
+    }
+
+    @Test fun `a confirmation stamped after the answer re-evaluates`() = runTest2 {
+        val lastProAt = MutableStateFlow(0L)
+        val repo = repo(
+            lastProAt = 0L,
+            lastProAtFlow = lastProAt,
+            billingDataFlow = emptyFlow(),
+            failureSettled = flowOf(true),
+        )
+        repo.upgradeInfo.first().isPro shouldBe false
+
+        lastProAt.value = now - 1_000L
+
+        repo.upgradeInfo.first { it.isPro } shouldNotBe null
     }
 
     @Test fun `grace ends on its own when the window runs out`() = runTest2 {
