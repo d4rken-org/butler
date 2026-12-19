@@ -11,7 +11,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
@@ -23,6 +22,7 @@ import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
 import eu.darken.butler.common.R
 import eu.darken.butler.common.compose.PreviewWrapper
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.floats.shouldBeLessThan
 import io.kotest.matchers.shouldBe
@@ -111,7 +111,7 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
     }
 
     @Test
-    fun `a gated switch row that is on can still be turned off`() {
+    fun `a gated switch row that is on is still only an upgrade button`() {
         val changes = mutableListOf<Boolean>()
         composeTestRule.setContent {
             PreviewWrapper {
@@ -126,9 +126,11 @@ class SettingsUpgradeBadgeTest : ComposeTest() {
             }
         }
 
-        composeTestRule.onNode(isToggleable() and hasText(badgeDescription)).assertIsOn().performClick()
-        changes shouldBe listOf(false)
-        upgrades shouldBe 0
+        composeTestRule.onNode(isToggleable()).assertDoesNotExist()
+        val button = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        composeTestRule.onNode(button and hasText(TITLE)).performClick()
+        upgrades shouldBe 1
+        changes.shouldBeEmpty()
     }
 
     @Test

@@ -3,7 +3,6 @@ package eu.darken.butler.workspace.ui.settings.clipboard
 import android.content.Context
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -58,12 +57,13 @@ class ClipboardSettingsScreenTest : ComposeTest() {
     }
 
     @Test
-    fun `a free user can still turn an active remove-on-paste off`() {
+    fun `a free user's active remove-on-paste row still only opens the upgrade`() {
         setScreen(isUpgraded = false, removeOnPaste = true)
 
-        composeTestRule.onNode(isToggleable()).assertIsOn().performClick()
-        removeOnPasteChanges shouldBe listOf(false)
-        upgrades shouldBe 0
+        composeTestRule.onNode(isToggleable()).assertDoesNotExist()
+        composeTestRule.onNodeWithText(removeOnPasteTitle).performClick()
+        upgrades shouldBe 1
+        removeOnPasteChanges shouldBe emptyList()
     }
 
     @Test

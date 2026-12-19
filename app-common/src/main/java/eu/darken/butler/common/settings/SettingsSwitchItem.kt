@@ -14,11 +14,11 @@ import eu.darken.butler.common.compose.Preview2
 import eu.darken.butler.common.compose.PreviewWrapper
 
 /**
- * A non-null [onUpgrade] locks the row while it is enabled: it gets the badge and its switch shows
- * the real state with the disabled look. Locked and off, the row is a button that opens
- * [onUpgrade] and never turns the feature on. Locked and on, a tap turns it off, after which it is
- * locked off. A row with `enabled = false` shows no badge and keeps its normal inert behavior even
- * with an upgrade action, because upgrading would not make it usable.
+ * A non-null [onUpgrade] locks the row while it is enabled: it gets the badge, every tap opens
+ * [onUpgrade], and the switch is drawn disabled showing [checked]. A locked row never toggles, so
+ * pass the state the feature is in right now, which without Pro is its free default. A row with
+ * `enabled = false` shows no badge and keeps its normal inert behavior even with an upgrade action,
+ * because upgrading would not make it usable.
  */
 @Composable
 fun SettingsSwitchItem(
@@ -37,20 +37,14 @@ fun SettingsSwitchItem(
     SettingsBaseItem(
         icon = icon,
         title = title,
-        onClick = if (upgradeAction == null) {
-            { onCheckedChange(!checked) }
-        } else if (checked) {
-            { onCheckedChange(false) }
-        } else {
-            upgradeAction
-        },
+        onClick = upgradeAction ?: { onCheckedChange(!checked) },
         modifier = modifier,
         subtitle = subtitle,
         enabled = enabled,
         requiresUpgrade = locked,
-        // Locked and off opens the upgrade, so it must not announce itself as a switch.
+        // A locked row opens the upgrade, so it must not announce itself as a switch.
         // Pinned by the isToggleable() assertions in SettingsUpgradeBadgeTest.
-        checked = checked.takeIf { !locked || checked },
+        checked = checked.takeUnless { locked },
         trailingContent = {
             CompactSwitch(
                 checked = checked,
@@ -92,7 +86,7 @@ private fun SettingsSwitchItemGatedPreview() {
         SettingsSwitchItem(
             icon = Icons.TwoTone.Settings,
             title = "Locked and on",
-            subtitle = "A tap turns it off, then it stays locked off",
+            subtitle = "A tap opens the upgrade",
             checked = true,
             onCheckedChange = {},
             onUpgrade = {},
