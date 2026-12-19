@@ -77,8 +77,7 @@ class SettingsLargeTextTest : ComposeTest() {
 
     @Test
     fun `a row that loses a large badge still centers on the first title line`() {
-        // At 2x the star's half height is 18dp; at 1x the title's first line centers at 12dp. A stale
-        // badge height would push the title line 6dp below the icon and the switch.
+        // The 2x badge's half height must not outlive the badge.
         var locked by mutableStateOf(true)
         var fontScale by mutableStateOf(2f)
         composeTestRule.setContent {

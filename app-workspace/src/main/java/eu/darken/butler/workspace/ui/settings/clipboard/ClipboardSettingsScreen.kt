@@ -177,7 +177,7 @@ private fun ClipboardSettingsScreenPreview() {
 private fun ClipboardSettingsScreenLockedPreview() {
     ClipboardSettingsScreen(
         state = ClipboardSettingsViewModel.State(
-            removeOnPaste = false,
+            removeOnPaste = true,
             maxItems = 3,
             isUpgraded = false,
         ),

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import eu.darken.butler.common.compose.PreviewWrapper
+import eu.darken.butler.workspace.core.clipboard.ClipboardSettings
 import eu.darken.butler.workspace.R
 import io.kotest.matchers.shouldBe
 import org.junit.Test
@@ -31,7 +32,10 @@ class ClipboardSettingsScreenTest : ComposeTest() {
     private var maxItems: Int? = null
     private var upgrades = 0
 
-    private fun setScreen(isUpgraded: Boolean, removeOnPaste: Boolean = false) {
+    private fun setScreen(
+        isUpgraded: Boolean,
+        removeOnPaste: Boolean = ClipboardSettings.REMOVE_ON_PASTE_FREE_DEFAULT,
+    ) {
         composeTestRule.setContent {
             PreviewWrapper {
                 ClipboardSettingsScreen(
@@ -57,16 +61,6 @@ class ClipboardSettingsScreenTest : ComposeTest() {
     }
 
     @Test
-    fun `a free user's active remove-on-paste row still only opens the upgrade`() {
-        setScreen(isUpgraded = false, removeOnPaste = true)
-
-        composeTestRule.onNode(isToggleable()).assertDoesNotExist()
-        composeTestRule.onNodeWithText(removeOnPasteTitle).performClick()
-        upgrades shouldBe 1
-        removeOnPasteChanges shouldBe emptyList()
-    }
-
-    @Test
     fun `the gated remove-on-paste row goes to the upgrade instead of toggling`() {
         setScreen(isUpgraded = false)
 
@@ -89,7 +83,7 @@ class ClipboardSettingsScreenTest : ComposeTest() {
 
     @Test
     fun `pro users get no badge and working controls`() {
-        setScreen(isUpgraded = true)
+        setScreen(isUpgraded = true, removeOnPaste = false)
 
         composeTestRule.onAllNodesWithText(badgeLabel).assertCountEquals(0)
 

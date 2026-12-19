@@ -11,7 +11,7 @@ import eu.darken.butler.common.datastore.createValue
 import eu.darken.butler.common.datastore.value
 import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.isProSettled
+import eu.darken.butler.upgrade.isProForUi
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -49,5 +49,5 @@ class ClipboardSettings @Inject constructor(
 suspend fun ClipboardSettings.effectiveRemoveOnPaste(upgradeRepo: UpgradeRepo): Boolean {
     val stored = removeOnPaste.value()
     if (stored == ClipboardSettings.REMOVE_ON_PASTE_FREE_DEFAULT) return stored
-    return if (upgradeRepo.isProSettled()) stored else ClipboardSettings.REMOVE_ON_PASTE_FREE_DEFAULT
+    return if (upgradeRepo.isProForUi()) stored else ClipboardSettings.REMOVE_ON_PASTE_FREE_DEFAULT
 }
