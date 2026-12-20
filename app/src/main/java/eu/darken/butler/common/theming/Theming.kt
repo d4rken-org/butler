@@ -7,15 +7,16 @@ import androidx.appcompat.app.AppCompatDelegate
 import com.google.android.material.color.DynamicColors
 import eu.darken.butler.common.coroutine.AppScope
 import eu.darken.butler.common.coroutine.DispatcherProvider
-import eu.darken.butler.common.datastore.valueBlocking
 import eu.darken.butler.common.debug.logging.Logging.Priority.*
 import eu.darken.butler.common.debug.logging.log
 import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.common.flow.setupCommonEventHandlers
-import eu.darken.butler.main.core.GeneralSettings
+import eu.darken.butler.main.core.AppTheme
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
 import java.util.Collections
 import java.util.WeakHashMap
@@ -29,7 +30,7 @@ constructor(
     private val application: Application,
     @AppScope private val appScope: CoroutineScope,
     private val dispatcherProvider: DispatcherProvider,
-    private val generalSettings: GeneralSettings,
+    private val appTheme: AppTheme,
 ) {
 
     private val activities = Collections.newSetFromMap(WeakHashMap<Activity, Boolean>())
@@ -44,8 +45,8 @@ constructor(
             ) {
                 log(TAG, VERBOSE) { "Adding new activity: $activity" }
 
-                generalSettings.themeMode.valueBlocking.applyMode()
-                generalSettings.themeStyle.valueBlocking.applyStyle(setOf(activity))
+                appTheme.current.mode.applyMode()
+                appTheme.current.style.applyStyle(setOf(activity))
 
                 // Track so we can recreate it the settings change again
                 activities.add(activity)
@@ -71,10 +72,7 @@ constructor(
         // Monitor setting changes and affect already created activities
         var oldThemeMode: ThemeMode? = null
         var oldThemeStyle: ThemeStyle? = null
-        combine(
-            generalSettings.themeMode.flow,
-            generalSettings.themeStyle.flow,
-        ) { newThemeMode, newThemeStyle ->
+        appTheme.state.map { it.mode to it.style }.distinctUntilChanged().onEach { (newThemeMode, newThemeStyle) ->
             log(TAG) { "oldThemeMode=$oldThemeMode, newThemeMode=$newThemeMode" }
             log(TAG) { "oldThemeStyle=$oldThemeStyle, newThemeStyle=$newThemeStyle" }
 
@@ -97,11 +95,11 @@ constructor(
             .launchIn(appScope)
 
         // Before any Activity is created, to prevent unnecessary Activity recreation
-        generalSettings.themeMode.valueBlocking.let {
+        appTheme.current.mode.let {
             log(TAG) { "Applying initial themeMode setting: $it" }
             it.applyMode()
         }
-        generalSettings.themeStyle.valueBlocking.let {
+        appTheme.current.style.let {
             log(TAG) { "Applying initial themeStyle setting: $it" }
             it.applyStyle()
         }

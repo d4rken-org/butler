@@ -12,17 +12,13 @@ import eu.darken.butler.common.files.APathLookup
 import eu.darken.butler.common.files.GatewaySwitch
 import eu.darken.butler.common.files.LocalPath
 import eu.darken.butler.common.files.metadata.FileType
-import eu.darken.butler.common.theming.ThemeColor
-import eu.darken.butler.common.theming.ThemeMode
-import eu.darken.butler.common.theming.ThemePalette
-import eu.darken.butler.common.theming.ThemeStyle
-import eu.darken.butler.main.core.GeneralSettings
+import eu.darken.butler.common.theming.ThemeState
+import eu.darken.butler.main.core.AppTheme
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import okio.Buffer
 import okio.FileHandle
@@ -40,7 +36,6 @@ class TextPreviewGeneratorTest : BaseTest() {
 
     private lateinit var context: Context
     private lateinit var gatewaySwitch: GatewaySwitch
-    private lateinit var generalSettings: GeneralSettings
     private lateinit var textPreviewGenerator: TextPreviewGenerator
 
     @Before
@@ -48,29 +43,7 @@ class TextPreviewGeneratorTest : BaseTest() {
         context = ApplicationProvider.getApplicationContext()
         gatewaySwitch = mockk()
 
-        // Mock GeneralSettings with default theme
-        generalSettings = mockk {
-            every { themeMode } returns mockk {
-                every { flow } returns flowOf(ThemeMode.SYSTEM)
-            }
-            every { themeStyle } returns mockk {
-                every { flow } returns flowOf(ThemeStyle.DEFAULT)
-            }
-            every { themeColor } returns mockk {
-                every { flow } returns flowOf(ThemeColor.GREEN)
-            }
-            every { mascotSuitColor } returns mockk {
-                every { flow } returns flowOf<Int?>(null)
-            }
-            every { themeCustomSeed } returns mockk {
-                every { flow } returns flowOf<Int?>(null)
-            }
-            every { themeCustomPalette } returns mockk {
-                every { flow } returns flowOf(ThemePalette.TONAL_SPOT)
-            }
-        }
-
-        textPreviewGenerator = TextPreviewGenerator(context, gatewaySwitch, generalSettings)
+        textPreviewGenerator = TextPreviewGenerator(context, gatewaySwitch, mockk<AppTheme> { every { current } returns ThemeState() })
     }
 
     @Test

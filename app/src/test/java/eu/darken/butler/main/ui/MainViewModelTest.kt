@@ -5,7 +5,9 @@ import eu.darken.butler.common.storage.DocumentUriResolver
 import eu.darken.butler.common.theming.ThemeColor
 import eu.darken.butler.common.theming.ThemeMode
 import eu.darken.butler.common.theming.ThemePalette
+import eu.darken.butler.common.theming.ThemeState
 import eu.darken.butler.common.theming.ThemeStyle
+import eu.darken.butler.main.core.AppTheme
 import eu.darken.butler.main.core.GeneralSettings
 import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.core.WorkspaceRemote
@@ -63,6 +65,7 @@ class MainViewModelTest : BaseTest() {
         dispatcherProvider = TestDispatcherProvider(),
         upgradeRepo = upgradeRepo,
         generalSettings = generalSettings,
+        appTheme = mockk<AppTheme> { every { state } returns MutableStateFlow(ThemeState()) },
         workspaceRemote = workspaceRemote,
         json = Json,
         documentUriResolver = documentUriResolver,

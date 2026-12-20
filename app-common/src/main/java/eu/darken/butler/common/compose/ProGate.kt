@@ -42,8 +42,9 @@ import eu.darken.butler.common.R
 import eu.darken.butler.common.navigation.LocalNavigationController
 import eu.darken.butler.common.navigation.Nav
 import eu.darken.butler.common.navigation.upgrade
+import eu.darken.butler.upgrade.CurrentUpgradeInfo
 import eu.darken.butler.upgrade.UpgradeRepo
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Wraps a Pro-only feature: renders [content] for Pro users, and for everyone else renders the same
@@ -172,46 +173,35 @@ private const val SCRIM_ALPHA = 0.6f
 
 private val BLUR_RADIUS: Dp = 16.dp
 
-/**
- * Whether an upgrade state should render as Pro.
- *
- * Fails open on everything that is not a clean "settled, no purchase": no emission yet, an
- * unsettled one (the GPlay cold-start window, where a paying user still reads as non-Pro) and a
- * settled one carrying a read error all count as Pro. This is the same generosity
- * `UpgradeRepo.isProSettled` applies, and for the same reason - a billing hiccup must never bill a
- * paying user twice in attention. It is NOT `isProForUi`, which gives an unsettled state a bounded
- * wait and then denies; nothing here is an entitlement boundary, so there is nothing to deny.
- */
-fun UpgradeRepo.Info?.rendersAsPro(): Boolean = when {
-    this == null -> true
-    isPro -> true
-    !isSettled -> true
-    error != null -> true
-    else -> false
-}
+/** Whether an upgrade state should render as Pro. Nothing read yet (null) is not Pro. */
+fun UpgradeRepo.Info?.rendersAsPro(): Boolean = this?.isPro ?: false
+
 
 /** The app's current Pro state, for UI that routes between a gated and an ungated presentation. */
 @Composable
 fun rememberIsPro(): Boolean {
     val context = LocalContext.current
-    val upgradeInfo: Flow<UpgradeRepo.Info>? = remember(context) {
+    // Starts from the process-wide current answer, so an owner doesn't get a frame of the free
+    // presentation on every screen open.
+    val current: StateFlow<UpgradeRepo.Info?>? = remember(context) {
         runCatching {
             EntryPointAccessors
                 .fromApplication(context.applicationContext, ProGateEntryPoint::class.java)
-                .upgradeRepo()
-                .upgradeInfo
+                .currentUpgradeInfo()
+                .state
         }.getOrNull()
     }
-    if (upgradeInfo == null) return true
+    // Without a Hilt graph (previews, Robolectric) there is no entitlement to read: show the content.
+    if (current == null) return true
 
-    val info by upgradeInfo.collectAsState(initial = null)
+    val info by current.collectAsState()
     return info.rendersAsPro()
 }
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 internal interface ProGateEntryPoint {
-    fun upgradeRepo(): UpgradeRepo
+    fun currentUpgradeInfo(): CurrentUpgradeInfo
 }
 
 @Preview2

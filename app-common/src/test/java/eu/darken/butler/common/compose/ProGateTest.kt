@@ -161,13 +161,14 @@ class ProGateTest : ComposeTest() {
     }
 
     @Test
-    fun `only a settled purchase-free state renders as gated`() {
+    fun `the repo's isPro decides, nothing read yet renders as free`() {
         info(isPro = true).rendersAsPro() shouldBe true
-        info(isPro = false, isSettled = false).rendersAsPro() shouldBe true
-        info(isPro = false, error = IllegalStateException("billing died")).rendersAsPro() shouldBe true
-        null.rendersAsPro() shouldBe true
+        null.rendersAsPro() shouldBe false
 
+        // Grace for Pro history is the repo's call: whatever it reports as not Pro is gated.
         info(isPro = false).rendersAsPro() shouldBe false
+        info(isPro = false, isSettled = false).rendersAsPro() shouldBe false
+        info(isPro = false, error = IllegalStateException("billing died")).rendersAsPro() shouldBe false
     }
 
     companion object {

@@ -61,7 +61,7 @@ class ExternalImportSweeperTest : BaseTest() {
         every { workspaceRepo.peekAll() } returns emptyList()
         every { workspaceRepo.peekPendingCreateArguments() } returns emptyList()
         every { operationsManager.operations } returns flowOf(emptyList())
-        every { clipboardRepo.state } returns flowOf(ClipboardRepo.State())
+        every { clipboardRepo.held } returns flowOf(ClipboardRepo.State())
         every { sessionManager.state } returns MutableStateFlow(WorkspaceSessionManager.State.Restoring)
         generation = 0L
         stashedArguments = emptyList()
@@ -264,7 +264,7 @@ class ExternalImportSweeperTest : BaseTest() {
         every { lookup.path } returns "$baseDir/${clipped.name}/payload.bin"
         val clip = mockk<ClipboardClip.Paths>()
         every { clip.paths } returns listOf(lookup)
-        every { clipboardRepo.state } returns flowOf(ClipboardRepo.State(entries = listOf(clip)))
+        every { clipboardRepo.held } returns flowOf(ClipboardRepo.State(entries = listOf(clip)))
 
         create().sweep() shouldBe 0
 

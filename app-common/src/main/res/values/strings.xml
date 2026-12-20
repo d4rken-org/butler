@@ -84,6 +84,9 @@
     <string name="general_upgrade_action">Upgrade</string>
     <!-- Screen reader announcement of the Pro badge. %1$s is the badge label, "PRO" or "FOSS". Don't name a tier or "Pro" in the translation, the label follows. -->
     <string name="common_requires_upgrade_description">Requires upgrade, %1$s</string>
+    <!-- Screen reader state of a locked setting switch: what the feature does right now. -->
+    <string name="common_state_on">On</string>
+    <string name="common_state_off">Off</string>
     <string name="general_refresh_action">Refresh</string>
     <string name="general_clear_action">Clear</string>
     <string name="general_expand_action">Expand</string>

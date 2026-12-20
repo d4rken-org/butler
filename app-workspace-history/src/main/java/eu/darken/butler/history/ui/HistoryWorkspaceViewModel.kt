@@ -17,7 +17,7 @@ import eu.darken.butler.common.ui.ViewModel4
 import eu.darken.butler.history.core.HistoryWorkspace
 import eu.darken.butler.history.core.buildHistoryShareText
 import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.isProForUi
+import eu.darken.butler.upgrade.hasProAccess
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.WorkspaceProvider
 import eu.darken.butler.workspace.core.operations.Operation
@@ -184,7 +184,7 @@ class HistoryWorkspaceViewModel @AssistedInject constructor(
     }
 
     // Mirrors detailShareLock: while the export gate is in flight the button stays live, so without
-    // it a second tap queues a second share that fires when billing settles. Acquired synchronously,
+    // it a second tap queues a second share that fires once the upgrade state answers. Acquired synchronously,
     // before the coroutine is launched, so two taps in the same frame cannot both dispatch.
     private val actionGateLock = Mutex()
 
@@ -199,7 +199,7 @@ class HistoryWorkspaceViewModel @AssistedInject constructor(
                 launch {
                     try {
                         // One entry shares for free, as it does from the detail sheet.
-                        if (item.entries.size > 1 && !upgradeRepo.isProForUi()) {
+                        if (item.entries.size > 1 && !upgradeRepo.hasProAccess()) {
                             showProPrompt()
                             return@launch
                         }

@@ -22,10 +22,12 @@ import eu.darken.butler.common.theming.ThemeState
 import eu.darken.butler.common.theming.ThemeStyle
 import eu.darken.butler.common.ui.ViewModel4
 import eu.darken.butler.main.core.GeneralSettings
+import eu.darken.butler.main.core.effectiveTheme
 import eu.darken.butler.main.core.themeState
 import eu.darken.butler.main.core.motd.MotdSettings
 import eu.darken.butler.provider.documents.core.DocumentsProviderSettings
 import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.butler.upgrade.hasProAccess
 import kotlinx.coroutines.flow.flowOf
 import javax.inject.Inject
 
@@ -55,7 +57,8 @@ constructor(
         upgradeRepo.upgradeInfo,
     ) { themeState, languageSwitcher, updateCheckEnabled, motdEnabled, confirmExitEnabled, avoidDisplayCutout, isDocumentsProviderEnabled, isMediaIndexEnabled, upgradeInfo ->
         State(
-            themeState = themeState,
+            // Locked rows show the theme the app actually uses.
+            themeState = effectiveTheme(themeState, upgradeInfo.isPro),
             showLanguageSwitcher = languageSwitcher,
             updateCheckEnabled = updateCheckEnabled,
             motdEnabled = motdEnabled,
@@ -80,27 +83,32 @@ constructor(
 
     fun updateThemeMode(mode: ThemeMode) = launch {
         log(tag) { "updateThemeMode($mode)" }
+        if (!upgradeRepo.hasProAccess()) return@launch
         generalSettings.themeMode.value(mode)
     }
 
     fun updateThemeStyle(style: ThemeStyle) = launch {
         log(tag) { "updateThemeStyle($style)" }
+        if (!upgradeRepo.hasProAccess()) return@launch
         generalSettings.themeStyle.value(style)
     }
 
     fun updateThemeColor(color: ThemeColor) = launch {
         log(tag) { "updateThemeColor($color)" }
+        if (!upgradeRepo.hasProAccess()) return@launch
         generalSettings.themeColor.value(color)
     }
 
     fun updateThemeCustom(seed: Int?, palette: ThemePalette) = launch {
         log(tag) { "updateThemeCustom($seed, $palette)" }
+        if (!upgradeRepo.hasProAccess()) return@launch
         generalSettings.themeCustomSeed.value(seed)
         generalSettings.themeCustomPalette.value(palette)
     }
 
     fun onSuitColorSelected(color: Int?) = launch {
         log(tag) { "onSuitColorSelected($color)" }
+        if (!upgradeRepo.hasProAccess()) return@launch
         generalSettings.mascotSuitColor.value(color)
     }
 

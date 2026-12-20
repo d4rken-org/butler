@@ -320,7 +320,7 @@ class ExternalImportSweeper(
             managed.operation.metadata.pathPlan?.allPaths?.forEach { references.add(it.path) }
         }
 
-        clipboardRepo.state.first().entries.forEach { clip ->
+        clipboardRepo.held.first().entries.forEach { clip ->
             if (clip is ClipboardClip.Paths) clip.paths.forEach { references.add(it.path) }
         }
 

@@ -7,6 +7,7 @@ import eu.darken.butler.workspace.core.WorkspaceRemote
 import eu.darken.butler.workspace.core.layout.WorkspacePanelMode
 import eu.darken.butler.workspace.ui.manager.WorkspaceDesign
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import org.junit.Test
 import org.robolectric.annotation.Config
 import testhelpers.ComposeTest
@@ -74,20 +75,21 @@ class WorkspaceDesignProGateTest : ComposeTest() {
         design(WorkspacePanelMode.DUAL_HORIZONTAL, info(isPro = false)).hasNavigationRail shouldBe true
     }
 
+    /** A paying user waiting on billing is in the repo's grace, which reports isPro. */
     @Test
-    fun `an entitlement that has not settled yet keeps the pinned dual split`() {
+    fun `an unsettled state the repo reports as not Pro falls back like a free user`() {
         design(
             WorkspacePanelMode.DUAL_HORIZONTAL,
             info(isPro = false, isSettled = false),
-        ).layout shouldBe WorkspaceDesign.Layout.DUAL_HORIZONTAL
+        ).layout shouldNotBe WorkspaceDesign.Layout.DUAL_HORIZONTAL
     }
 
     @Test
-    fun `a settled entitlement carrying a read error keeps the pinned dual split`() {
+    fun `a failed state the repo reports as not Pro falls back like a free user`() {
         design(
             WorkspacePanelMode.DUAL_HORIZONTAL,
             info(isPro = false, error = IllegalStateException("billing is down")),
-        ).layout shouldBe WorkspaceDesign.Layout.DUAL_HORIZONTAL
+        ).layout shouldNotBe WorkspaceDesign.Layout.DUAL_HORIZONTAL
     }
 
     @Test

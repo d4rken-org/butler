@@ -8,6 +8,8 @@ import eu.darken.butler.editor.ui.editor.text.SessionDelta
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.WorkspaceProvider
 import eu.darken.butler.workspace.core.WorkspaceRemote
+import eu.darken.butler.workspace.core.clipboard.ClipboardClip
+import eu.darken.butler.workspace.core.clipboard.ClipboardRepo
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -100,7 +102,10 @@ class EditorWorkspaceViewModelDeleteGateTest : BaseTest() {
     private val exactSelection = TextPosition(0, 0, 0) to TextPosition(threshold, 0, 0)
     private val smallSelection = TextPosition(0, 0, 0) to TextPosition(500, 0, 500)
 
-    private fun makeViewModel(workspace: EditorWorkspace): EditorWorkspaceViewModel {
+    private fun makeViewModel(
+        workspace: EditorWorkspace,
+        clipboardRepo: ClipboardRepo = mockk(relaxed = true),
+    ): EditorWorkspaceViewModel {
         val remote = mockk<WorkspaceRemote> {
             every { events } returns emptyFlow()
             every { state } returns emptyFlow()
@@ -114,7 +119,7 @@ class EditorWorkspaceViewModelDeleteGateTest : BaseTest() {
             workspaceProvider = provider,
             workspaceRemote = remote,
             clipboardHelper = mockk(relaxed = true),
-            clipboardRepo = mockk(relaxed = true),
+            clipboardRepo = clipboardRepo,
             filenameValidator = mockk(relaxed = true),
         )
     }
@@ -240,6 +245,22 @@ class EditorWorkspaceViewModelDeleteGateTest : BaseTest() {
 
         vm.state.first().showLargeDeleteConfirmDialog shouldBe true
         coVerify(exactly = 0) { workspace.submitPrepared(any()) }
+    }
+
+    @Test
+    fun `a clip pasted over a huge selection is used up once the user confirms`() = runTest {
+        val workspace = makeWorkspace(hugeSelection)
+        val clipboardRepo = mockk<ClipboardRepo>(relaxed = true)
+        val vm = makeViewModel(workspace, clipboardRepo)
+        val clip = ClipboardClip.Text(origin = workspaceId, content = "x")
+
+        vm.onPageAction(EditorPageAction.Clipboard.Paste(clip))
+        coVerify(exactly = 0) { clipboardRepo.consumeAfterPaste(any()) }
+
+        vm.confirmLargeDelete()
+
+        coVerify(exactly = 1) { workspace.submitPrepared(prepared(hugeSelection, "x")) }
+        coVerify(exactly = 1) { clipboardRepo.consumeAfterPaste(clip) }
     }
 
     @Test

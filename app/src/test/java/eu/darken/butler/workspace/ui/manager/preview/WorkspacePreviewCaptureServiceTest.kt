@@ -5,11 +5,8 @@ import android.graphics.Bitmap
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import eu.darken.butler.common.ca.toCaString
-import eu.darken.butler.common.theming.ThemeColor
-import eu.darken.butler.common.theming.ThemeMode
-import eu.darken.butler.common.theming.ThemePalette
-import eu.darken.butler.common.theming.ThemeStyle
-import eu.darken.butler.main.core.GeneralSettings
+import eu.darken.butler.common.theming.ThemeState
+import eu.darken.butler.main.core.AppTheme
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.WorkspacePauseGate
 import eu.darken.butler.workspace.core.WorkspaceRemote
@@ -23,7 +20,6 @@ import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -39,14 +35,6 @@ class WorkspacePreviewCaptureServiceTest : BaseTest() {
     private val bitmap = mockk<Bitmap>()
     private val renderer = mockk<ComposableBitmapRenderer>().apply {
         coEvery { renderToBitmap(any(), any(), any(), any(), any()) } returns bitmap
-    }
-    private val generalSettings = mockk<GeneralSettings>().apply {
-        every { themeMode } returns mockk { every { flow } returns flowOf(ThemeMode.SYSTEM) }
-        every { themeStyle } returns mockk { every { flow } returns flowOf(ThemeStyle.DEFAULT) }
-        every { themeColor } returns mockk { every { flow } returns flowOf(ThemeColor.GREEN) }
-        every { mascotSuitColor } returns mockk { every { flow } returns flowOf<Int?>(null) }
-        every { themeCustomSeed } returns mockk { every { flow } returns flowOf<Int?>(null) }
-        every { themeCustomPalette } returns mockk { every { flow } returns flowOf(ThemePalette.TONAL_SPOT) }
     }
     private val pauseGate = WorkspacePauseGate()
 
@@ -97,7 +85,7 @@ class WorkspacePreviewCaptureServiceTest : BaseTest() {
     private val service = WorkspacePreviewCaptureService(
         composableBitmapRenderer = renderer,
         dispatcherProvider = TestDispatcherProvider(),
-        generalSettings = generalSettings,
+        appTheme = mockk<AppTheme> { every { current } returns ThemeState() },
         workspacePauseGate = pauseGate,
         workspaceRepo = workspaceRepo,
         pageHosts = emptyMap(),

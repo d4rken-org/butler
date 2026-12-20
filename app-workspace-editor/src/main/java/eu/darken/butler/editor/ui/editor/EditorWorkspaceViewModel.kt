@@ -518,6 +518,8 @@ class EditorWorkspaceViewModel @AssistedInject constructor(
             val epoch: Uuid?,
             /** Completed with whether the edit was APPLIED; null for fire-and-forget edits. */
             val applied: CompletableDeferred<Boolean>? = null,
+            /** Runs if the edit is gated and the user later confirms it and it applies. */
+            val onConfirmedApply: (suspend () -> Unit)? = null,
         ) : EditCommand
 
         /**
@@ -542,6 +544,7 @@ class EditorWorkspaceViewModel @AssistedInject constructor(
         data class Confirmed(
             override val revision: Long,
             val prepared: EditorEngine.PreparedMutation,
+            val onApplied: (suspend () -> Unit)? = null,
         ) : EditCommand
 
         /**
@@ -652,7 +655,7 @@ class EditorWorkspaceViewModel @AssistedInject constructor(
             is EditCommand.Edit -> {
                 try {
                     // Evaluated outside the safe call: that would skip the edit for a null deferred
-                    val applied = performEdit(command.intent, command.epoch)
+                    val applied = performEdit(command.intent, command.epoch, command.onConfirmedApply)
                     command.applied?.complete(applied)
                 } catch (e: Throwable) {
                     command.applied?.completeExceptionally(e)
@@ -675,7 +678,7 @@ class EditorWorkspaceViewModel @AssistedInject constructor(
             is EditCommand.Redo -> command.epoch
                 ?.let { getWorkspace().redo(it) }
                 ?: log(tag, INFO) { "Dropping redo, no document was loaded when it was enqueued" }
-            is EditCommand.Confirmed -> performConfirmedEdit(command.prepared)
+            is EditCommand.Confirmed -> performConfirmedEdit(command.prepared, command.onApplied)
             is EditCommand.Navigate -> executeNavigation(command)
         }
     }
@@ -751,7 +754,11 @@ class EditorWorkspaceViewModel @AssistedInject constructor(
      * it: a gated (confirmation-pending), refused (read-only) or dropped (file switched) edit must
      * not be reported as done - paste logs its success on this.
      */
-    private suspend fun performEdit(intent: EditorEngine.EditIntent, epoch: Uuid?): Boolean {
+    private suspend fun performEdit(
+        intent: EditorEngine.EditIntent,
+        epoch: Uuid?,
+        onConfirmedApply: (suspend () -> Unit)? = null,
+    ): Boolean {
         if (epoch == null) {
             // Nothing was loaded when this was enqueued; there is no document to apply it to
             log(tag, INFO) { "Dropping $intent, no document was loaded when it was enqueued" }
@@ -759,7 +766,7 @@ class EditorWorkspaceViewModel @AssistedInject constructor(
         }
         editActivity.tryEmit(Unit)
         val outcome = getWorkspace().performEdit(intent, epoch)
-        gateIfNeeded(outcome)
+        gateIfNeeded(outcome, onConfirmedApply)
         return outcome is EditorEngine.EditOutcome.Applied
     }
 
@@ -783,7 +790,12 @@ class EditorWorkspaceViewModel @AssistedInject constructor(
     // [confirmLargeDelete], dropped by [dismissLargeEditConfirm]. AtomicReference gives lock-free
     // first-writer-wins: VM coroutines run on a multi-threaded dispatcher, so a plain var could be
     // raced by two gated edits.
-    private val pendingOversizedEdit = AtomicReference<EditorEngine.PreparedMutation?>(null)
+    private val pendingOversizedEdit = AtomicReference<PendingOversizedEdit?>(null)
+
+    private class PendingOversizedEdit(
+        val prepared: EditorEngine.PreparedMutation,
+        val onApplied: (suspend () -> Unit)?,
+    )
 
     /**
      * True when [outcome] was gated: the edit consumes a selection too large to apply undoably
@@ -791,15 +803,21 @@ class EditorWorkspaceViewModel @AssistedInject constructor(
      * immutable [EditorEngine.PreparedMutation] and mutated nothing. Only the first writer shows
      * the dialog; a later gated edit is dropped, not stashed.
      */
-    private fun gateIfNeeded(outcome: EditorEngine.EditOutcome): Boolean {
+    private fun gateIfNeeded(
+        outcome: EditorEngine.EditOutcome,
+        onConfirmedApply: (suspend () -> Unit)? = null,
+    ): Boolean {
         val prepared = (outcome as? EditorEngine.EditOutcome.RequiresConfirmation)?.prepared ?: return false
-        if (pendingOversizedEdit.compareAndSet(null, prepared)) {
+        if (pendingOversizedEdit.compareAndSet(null, PendingOversizedEdit(prepared, onConfirmedApply))) {
             dialogsController.showLargeDeleteConfirmDialog()
         }
         return true
     }
 
-    private suspend fun performConfirmedEdit(prepared: EditorEngine.PreparedMutation) {
+    private suspend fun performConfirmedEdit(
+        prepared: EditorEngine.PreparedMutation,
+        onApplied: (suspend () -> Unit)?,
+    ) {
         editActivity.tryEmit(Unit)
         // A document that moved on while the dialog was up rejects the edit and mutates nothing;
         // the user's confirmation applied to a state that no longer exists, so it's log-only.
@@ -810,16 +828,20 @@ class EditorWorkspaceViewModel @AssistedInject constructor(
             is EditorEngine.MutationResult.Failed -> log(tag, WARN) {
                 "Confirmed edit failed - ${result.error.asLog()}"
             }
-            is EditorEngine.MutationResult.Applied -> log(tag, INFO) { "Confirmed oversized edit applied" }
+            is EditorEngine.MutationResult.Applied -> {
+                log(tag, INFO) { "Confirmed oversized edit applied" }
+                // Off the edit queue: the callback may suspend on settings.
+                onApplied?.let { launch { it() } }
+            }
         }
     }
 
     fun requestDeleteSelection() = enqueueEdit(EditorEngine.EditIntent.DeleteSelection)
 
     fun confirmLargeDelete() {
-        val prepared = pendingOversizedEdit.getAndSet(null) ?: return
+        val pending = pendingOversizedEdit.getAndSet(null) ?: return
         // Enqueued before the dialog closes: typing right after confirming must land behind it
-        enqueue { EditCommand.Confirmed(it, prepared) }
+        enqueue { EditCommand.Confirmed(it, pending.prepared, pending.onApplied) }
         dialogsController.dismissLargeDeleteConfirmDialog()
     }
 
@@ -835,11 +857,14 @@ class EditorWorkspaceViewModel @AssistedInject constructor(
      * Insert (e.g. paste) guarded by the oversized-selection gate. False when the engine did not
      * apply it - deferred behind the confirm dialog, refused, or aimed at a document that is gone.
      * Goes through the same queue as every other mutation, awaiting its command's outcome.
+     * [onApplied] runs once the text is in: right away, or after a deferred edit was confirmed.
      */
-    private suspend fun guardedInsertText(text: String): Boolean {
+    private suspend fun guardedInsertText(text: String, onApplied: (suspend () -> Unit)?): Boolean {
         val applied = CompletableDeferred<Boolean>()
-        enqueue { EditCommand.Edit(it, EditorEngine.EditIntent.InsertAtCursor(text), cachedEpoch, applied) }
-        return applied.await()
+        enqueue {
+            EditCommand.Edit(it, EditorEngine.EditIntent.InsertAtCursor(text), cachedEpoch, applied, onApplied)
+        }
+        return applied.await().also { if (it) onApplied?.invoke() }
     }
 
     fun moveCursor(direction: CursorDirection, extendSelection: Boolean) =

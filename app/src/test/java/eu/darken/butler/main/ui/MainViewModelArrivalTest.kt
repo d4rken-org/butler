@@ -8,7 +8,9 @@ import eu.darken.butler.common.pkgs.toPkgId
 import eu.darken.butler.common.theming.ThemeColor
 import eu.darken.butler.common.theming.ThemeMode
 import eu.darken.butler.common.theming.ThemePalette
+import eu.darken.butler.common.theming.ThemeState
 import eu.darken.butler.common.theming.ThemeStyle
+import eu.darken.butler.main.core.AppTheme
 import eu.darken.butler.main.core.GeneralSettings
 import eu.darken.butler.main.core.external.ExternalOpenOption
 import eu.darken.butler.main.core.external.ExternalOpenRouter
@@ -93,6 +95,7 @@ class MainViewModelArrivalTest : BaseTest() {
         dispatcherProvider = TestDispatcherProvider(),
         upgradeRepo = mockk(relaxed = true),
         generalSettings = generalSettings,
+        appTheme = mockk<AppTheme> { every { state } returns MutableStateFlow(ThemeState()) },
         workspaceRemote = workspaceRemote,
         json = Json,
         documentUriResolver = mockk(relaxed = true),

@@ -7,7 +7,7 @@ import eu.darken.butler.common.files.APath
 import eu.darken.butler.explorer.core.hidden.ExplorerHiddenPathsRepo
 import eu.darken.butler.explorer.core.hidden.HideFeedback
 import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.isProForUi
+import eu.darken.butler.upgrade.hasProAccess
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration.Companion.seconds
@@ -44,7 +44,7 @@ class ExplorerHiddenPathsController(
     private var timeoutFeedbackId: Long? = null
     private val feedbackIdGen = AtomicLong(0L)
 
-    // Taps while billing connects would otherwise each queue their own upgrade screen.
+    // Taps while the gate waits for the upgrade state would otherwise each queue their own upgrade screen.
     private val hideInFlight = AtomicBoolean(false)
 
     /**
@@ -61,7 +61,7 @@ class ExplorerHiddenPathsController(
         }
         doLaunch {
             try {
-                if (!upgradeRepo.isProForUi()) {
+                if (!upgradeRepo.hasProAccess()) {
                     log(tag, INFO) { "Hiding is Pro-only, routing to the upgrade screen" }
                     navToUpgrade()
                     return@doLaunch
