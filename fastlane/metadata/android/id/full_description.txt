@@ -19,10 +19,11 @@ Butler mendukung penyimpanan internal, kartu SD, drive USB OTG, dan penyimpanan 
 - Riwayat operasi menampilkan apa yang dijalankan, berhasil, dan gagal.
 
 <b>Penyimpanan jaringan (Butler Pro)</b>
-- Hubungkan ke share Windows dan folder NAS lewat SMB, lalu jelajahi seperti penyimpanan lainnya.
-- Salin dan pindahkan berkas antara perangkat dan server, dua arah.
-- Masuk sebagai tamu atau dengan nama pengguna dan kata sandi yang disimpan terenkripsi hanya di perangkat ini.
-- Menambahkan share dan menguji koneksi gratis. Menjelajahinya perlu upgrade Butler Pro.
+- Hubungkan ke share Windows dan folder NAS lewat SMB, server SSH lewat SFTP, serta Nextcloud, ownCloud, dan server WebDAV lainnya.
+- Jelajahi seperti penyimpanan lainnya, lalu salin atau pindahkan berkas dari dan ke server.
+- Masuk dengan nama pengguna dan kata sandi, sebagai tamu SMB, secara anonim di WebDAV, atau dengan kunci privat SFTP. Kredensial yang disimpan terenkripsi hanya di perangkat ini.
+- Butler menampilkan sidik jari sebelum memercayai kunci host SFTP baru atau sertifikat WebDAV yang tidak tepercaya, dan memperingatkan saat salah satunya berubah.
+- Menambahkan dan menguji lokasi gratis. Menjelajahinya memerlukan Butler Pro.
 
 <b>Pencarian dan teks</b>
 - Cari berdasarkan nama dan isi berkas, dengan dukungan ekspresi reguler (regex).

@@ -18,11 +18,12 @@ Butler funcționează cu stocarea internă, carduri SD și unități USB OTG, da
 - Operațiile continuă când ieși din aplicație, cu progres și buton de anulare în notificare.
 - Istoricul arată ce operații au rulat, au reușit sau au eșuat.
 
-<b>Partajări de rețea (Butler Pro)</b>
-- Conectează-te la partajări Windows și dosare NAS prin SMB și explorează-le ca pe orice stocare.
-- Copiază și mută fișiere între dispozitiv și server, în ambele sensuri.
-- Autentifică-te ca invitat sau cu nume de utilizator și parolă, stocate criptat doar pe dispozitiv.
-- Adăugarea unei partajări și testarea conexiunii sunt gratuite. Explorarea necesită Butler Pro.
+<b>Stocare în rețea (Butler Pro)</b>
+- Conectează-te la partajări Windows și dosare NAS prin SMB, la servere SSH prin SFTP, precum și la Nextcloud, ownCloud și alte servere WebDAV.
+- Explorează-le ca pe orice stocare și copiază sau mută fișiere între dispozitiv și server.
+- Autentifică-te cu nume de utilizator și parolă, ca invitat SMB, anonim pe WebDAV sau cu o cheie privată SFTP. Datele salvate sunt stocate criptat doar pe dispozitiv.
+- Butler afișează amprenta înainte să ai încredere într-o cheie nouă de server SFTP sau într-un certificat WebDAV în care dispozitivul nu are încredere și te avertizează când se schimbă.
+- Adăugarea și testarea unei locații sunt gratuite. Explorarea ei necesită Butler Pro.
 
 <b>Căutare și text</b>
 - Caută după nume și în conținutul fișierelor, cu expresii regulate (regex).

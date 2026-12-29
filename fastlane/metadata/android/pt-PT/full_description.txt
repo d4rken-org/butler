@@ -18,11 +18,12 @@ O Butler funciona no armazenamento interno, em cartões SD e unidades USB OTG, e
 - As operações continuam quando sais da app, com progresso e botão de cancelamento na notificação.
 - Histórico de operações: o que foi executado, o que teve êxito e o que falhou.
 
-<b>Partilhas de rede (Butler Pro)</b>
-- Liga-te a partilhas Windows e pastas NAS por SMB e explora-as como qualquer armazenamento.
-- Copia e move ficheiros entre o teu dispositivo e o servidor, em ambos os sentidos.
-- Acede como convidado ou com nome de utilizador e palavra-passe, guardados encriptados apenas no teu dispositivo.
-- Adicionar uma partilha e testar a ligação é grátis. Explorá-la requer o Butler Pro.
+<b>Armazenamento de rede (Butler Pro)</b>
+- Liga-te a partilhas Windows e pastas NAS por SMB, a servidores SSH por SFTP e a servidores Nextcloud, ownCloud e outros WebDAV.
+- Explora-os como qualquer armazenamento e copia ou move ficheiros entre o teu dispositivo e o servidor.
+- Acede com nome de utilizador e palavra-passe, como convidado SMB, de forma anónima em WebDAV ou com uma chave privada SFTP. As credenciais guardadas ficam encriptadas apenas no teu dispositivo.
+- O Butler mostra a impressão digital antes de confiar numa nova chave de anfitrião SFTP ou num certificado WebDAV em que o dispositivo não confia, e avisa quando mudam.
+- Adicionar e testar uma localização é gratuito. Para a explorar, é necessário o Butler Pro.
 
 <b>Pesquisa e texto</b>
 - Pesquisa por nome de ficheiro e no seu conteúdo, com suporte para expressões regulares (regex).

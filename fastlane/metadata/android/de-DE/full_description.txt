@@ -18,11 +18,12 @@ Butler arbeitet mit internem Speicher, SD-Karten und USB-OTG-Laufwerken sowie mi
 - Vorgänge laufen weiter, wenn du die App verlässt. Fortschritt und Abbrechen-Schaltfläche stehen in der Benachrichtigung.
 - Der Verlauf zeigt ausgeführte Vorgänge, Erfolge und Fehler.
 
-<b>Netzwerkfreigaben (Butler Pro)</b>
-- Windows-Freigaben und NAS-Ordner per SMB verbinden und wie jeden anderen Speicher durchsuchen.
-- Dateien zwischen Gerät und Server in beide Richtungen kopieren und verschieben.
-- Als Gast oder mit Benutzername und Passwort anmelden. Zugangsdaten werden nur auf deinem Gerät verschlüsselt gespeichert.
-- Freigaben hinzufügen und Verbindungen testen ist kostenlos. Zum Durchsuchen brauchst du das Butler Pro-Upgrade.
+<b>Netzwerkspeicher (Butler Pro)</b>
+- Windows-Freigaben und NAS-Ordner per SMB, SSH-Server per SFTP sowie Nextcloud, ownCloud und andere WebDAV-Server verbinden.
+- Wie jeden anderen Speicher durchsuchen und Dateien zwischen Gerät und Server kopieren oder verschieben.
+- Mit Benutzername und Passwort anmelden, bei SMB als Gast, bei WebDAV anonym oder bei SFTP mit privatem Schlüssel. Gespeicherte Zugangsdaten bleiben verschlüsselt nur auf deinem Gerät.
+- Butler zeigt den Fingerabdruck an, bevor es einem neuen SFTP-Hostschlüssel oder einem nicht vertrauenswürdigen WebDAV-Zertifikat vertraut, und warnt bei Änderungen.
+- Speicherorte hinzufügen und testen ist kostenlos. Zum Durchsuchen brauchst du Butler Pro.
 
 <b>Suche und Text</b>
 - Nach Dateinamen und in Dateiinhalten suchen, auch mit regulären Ausdrücken (Regex).

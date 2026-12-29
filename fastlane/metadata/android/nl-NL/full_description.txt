@@ -18,11 +18,12 @@ Butler werkt met interne opslag, SD-kaarten en USB-OTG-drives, en met netwerksha
 - Bewerkingen gaan door als je de app verlaat, met voortgang en een annuleerknop in de melding.
 - Een bewerkingsgeschiedenis toont wat er is uitgevoerd, gelukt en mislukt.
 
-<b>Netwerkshares (Butler Pro)</b>
-- Verbind met Windows-shares en NAS-mappen via SMB en blader erdoor als door andere opslag.
-- Kopieer en verplaats bestanden tussen je apparaat en de server, in beide richtingen.
-- Meld je aan als gast of met een gebruikersnaam en wachtwoord, alleen versleuteld opgeslagen op je apparaat.
-- Een share toevoegen en de verbinding testen is gratis. Doorbladeren vereist de upgrade naar Butler Pro.
+<b>Netwerkopslag (Butler Pro)</b>
+- Verbind met Windows-shares en NAS-mappen via SMB, SSH-servers via SFTP, en Nextcloud, ownCloud en andere WebDAV-servers.
+- Blader erdoor als door andere opslag en kopieer of verplaats bestanden van en naar de server.
+- Meld je aan met een gebruikersnaam en wachtwoord, als SMB-gast, anoniem bij WebDAV of met een SFTP-privésleutel. Opgeslagen inloggegevens blijven versleuteld, alleen op je apparaat.
+- Butler toont de vingerafdruk voordat een nieuwe SFTP-hostsleutel of een niet-vertrouwd WebDAV-certificaat wordt vertrouwd, en waarschuwt als die verandert.
+- Een locatie toevoegen en testen is gratis. Doorbladeren vereist Butler Pro.
 
 <b>Zoeken en tekst</b>
 - Zoek op bestandsnaam en in de inhoud van bestanden, met ondersteuning voor reguliere expressies (regex).

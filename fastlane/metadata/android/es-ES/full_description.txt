@@ -18,11 +18,12 @@ Funciona con almacenamiento interno, tarjetas SD, unidades USB OTG y recursos de
 - Las operaciones siguen al salir de la app, con progreso y botón para cancelar en la notificación.
 - Historial de operaciones realizadas, completadas y fallidas.
 
-<b>Recursos compartidos en red (Butler Pro)</b>
-- Conecta a recursos de Windows y carpetas NAS por SMB y explóralos como cualquier almacenamiento.
-- Copia y mueve archivos entre tu dispositivo y el servidor en ambas direcciones.
-- Accede como invitado o con usuario y contraseña, guardada cifrada solo en tu dispositivo.
-- Añadir un recurso y probar la conexión es gratis. Explorarlo requiere Butler Pro.
+<b>Almacenamiento de red (Butler Pro)</b>
+- Conecta a recursos de Windows y carpetas NAS por SMB, a servidores SSH por SFTP y a Nextcloud, ownCloud y otros servidores WebDAV.
+- Explóralos como cualquier almacenamiento y copia o mueve archivos desde y hacia el servidor.
+- Accede con usuario y contraseña, como invitado en SMB, de forma anónima en WebDAV o con clave privada en SFTP. Las credenciales guardadas se cifran y se quedan solo en tu dispositivo.
+- Butler muestra la huella antes de confiar en una clave de host SFTP nueva o en un certificado WebDAV no fiable, y avisa si cambia.
+- Añadir y probar una ubicación es gratis. Explorarla requiere Butler Pro.
 
 <b>Búsqueda y texto</b>
 - Busca por nombre y dentro del contenido de los archivos, con expresiones regulares (regex).

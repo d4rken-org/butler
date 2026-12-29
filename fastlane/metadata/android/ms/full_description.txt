@@ -18,11 +18,12 @@ Butler menyokong storan dalaman, kad SD dan pemacu USB OTG, serta perkongsian ra
 - Operasi terus berjalan apabila kamu meninggalkan aplikasi, dengan kemajuan dan butang batal dalam pemberitahuan.
 - Sejarah operasi menunjukkan apa yang dijalankan, berjaya dan gagal.
 
-<b>Perkongsian rangkaian (Butler Pro)</b>
-- Sambung ke perkongsian Windows dan folder NAS melalui SMB, lalu layarinya seperti storan lain.
-- Salin dan alih fail antara peranti dan pelayan, dalam kedua-dua arah.
-- Log masuk sebagai tetamu atau dengan nama pengguna dan kata laluan, disimpan secara disulitkan pada peranti kamu sahaja.
-- Menambah perkongsian dan menguji sambungan adalah percuma. Melayarinya memerlukan naik taraf Butler Pro.
+<b>Storan rangkaian (Butler Pro)</b>
+- Sambung ke perkongsian Windows dan folder NAS melalui SMB, pelayan SSH melalui SFTP, serta Nextcloud, ownCloud dan pelayan WebDAV lain.
+- Layari semuanya seperti storan lain, dan salin atau alih fail antara peranti dan pelayan.
+- Log masuk dengan nama pengguna dan kata laluan, sebagai tetamu SMB, tanpa nama pada WebDAV, atau dengan kunci peribadi SFTP. Bukti kelayakan yang disimpan kekal disulitkan pada peranti kamu sahaja.
+- Butler menunjukkan cap jari sebelum mempercayai kunci hos SFTP baharu atau sijil WebDAV yang tidak dipercayai, dan memberi amaran apabila ia berubah.
+- Menambah dan menguji lokasi adalah percuma. Melayarinya memerlukan Butler Pro.
 
 <b>Carian dan teks</b>
 - Cari mengikut nama fail dan dalam kandungan fail, dengan sokongan ungkapan biasa (regex).

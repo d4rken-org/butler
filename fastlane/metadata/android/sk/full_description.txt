@@ -18,11 +18,12 @@ Butler pracuje s interným úložiskom, SD kartami a USB OTG diskami a s Butler 
 - Operácie pokračujú aj po opustení aplikácie. Oznámenie ukazuje priebeh a tlačidlo zrušenia.
 - História operácií ukazuje, čo prebehlo, čo sa podarilo a čo zlyhalo.
 
-<b>Sieťové zdieľania (Butler Pro)</b>
-- Pripoj sa k zdieľaniam Windows a priečinkom NAS cez SMB a prehliadaj ich ako iné úložiská.
-- Kopíruj a presúvaj súbory medzi zariadením a serverom v oboch smeroch.
-- Prihlás sa ako hosť alebo menom a heslom, ktoré sa ukladajú šifrovane iba v tvojom zariadení.
-- Pridanie zdieľania a test pripojenia sú zadarmo. Prehliadanie vyžaduje rozšírenie Butler Pro.
+<b>Sieťové úložiská (Butler Pro)</b>
+- Pripoj sa k zdieľaniam Windows a priečinkom NAS cez SMB, k serverom SSH cez SFTP a k serverom Nextcloud, ownCloud a ďalším serverom WebDAV.
+- Prehliadaj ich ako iné úložiská a kopíruj či presúvaj súbory medzi zariadením a serverom.
+- Prihlás sa menom a heslom, ako hosť SMB, anonymne cez WebDAV alebo súkromným kľúčom SFTP. Uložené prihlasovacie údaje zostávajú šifrované iba v tvojom zariadení.
+- Butler zobrazí odtlačok skôr, než dôveruješ novému kľúču hostiteľa SFTP alebo nedôveryhodnému certifikátu WebDAV, a upozorní ťa na ich zmenu.
+- Pridanie a otestovanie umiestnenia je bezplatné. Na jeho prehliadanie potrebuješ Butler Pro.
 
 <b>Hľadanie a text</b>
 - Hľadaj podľa názvu aj v obsahu súborov s podporou regulárnych výrazov (regex).

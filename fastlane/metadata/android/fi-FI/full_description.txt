@@ -18,11 +18,12 @@ Butler toimii sisäisessä tallennustilassa, SD-korteilla, USB OTG -asemilla ja 
 - Toiminnot jatkuvat, kun poistut sovelluksesta. Ilmoitus näyttää edistymisen ja peruutuspainikkeen.
 - Toimintohistoria näyttää tehdyt, onnistuneet ja epäonnistuneet toiminnot.
 
-<b>Verkkojaot (Butler Pro)</b>
-- Yhdistä Windows-jakoihin ja NAS-kansioihin SMB:llä ja selaa niitä kuin muutakin tallennustilaa.
-- Kopioi ja siirrä tiedostoja laitteen ja palvelimen välillä molempiin suuntiin.
-- Kirjaudu vieraana tai tunnuksella ja salasanalla, jotka tallennetaan salattuina vain laitteellesi.
-- Jaon lisääminen ja yhteyden testaus on ilmaista. Selaaminen vaatii Butler Pro -version.
+<b>Verkkotallennustila (Butler Pro)</b>
+- Yhdistä Windows-jakoihin ja NAS-kansioihin SMB:llä, SSH-palvelimiin SFTP:llä sekä Nextcloudiin, ownCloudiin ja muihin WebDAV-palvelimiin.
+- Selaa niitä kuin muutakin tallennustilaa sekä kopioi ja siirrä tiedostoja palvelimelle ja palvelimelta.
+- Kirjaudu käyttäjänimellä ja salasanalla, SMB:ssä vieraana, WebDAVissa anonyymisti tai SFTP:ssä yksityisellä avaimella. Tallennetut tunnistetiedot pysyvät salattuina vain laitteellasi.
+- Butler näyttää sormenjäljen ennen uuden SFTP-isäntäavaimen tai epäluotettavan WebDAV-varmenteen hyväksymistä ja varoittaa, jos ne muuttuvat.
+- Sijainnin lisääminen ja testaaminen on ilmaista. Sen selaamiseen tarvitset Butler Pron.
 
 <b>Haku ja teksti</b>
 - Etsi tiedostonimistä ja tiedostojen sisällöstä. Tukee säännöllisiä lausekkeita (regex).
