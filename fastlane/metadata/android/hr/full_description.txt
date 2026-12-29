@@ -18,11 +18,12 @@ Butler radi s internom pohranom, SD karticama i USB OTG pogonima, a uz Butler Pr
 - Radnje se nastavljaju i kad napustiš aplikaciju, uz napredak i gumb za otkazivanje u obavijesti.
 - Povijest radnji pokazuje što je pokrenuto, što je uspjelo, a što nije.
 
-<b>Mrežne mape (Butler Pro)</b>
-- Poveži se s dijeljenim mapama u sustavu Windows i mapama na NAS-u putem SMB-a te ih pregledavaj kao bilo koju drugu pohranu.
-- Kopiraj i premještaj datoteke između uređaja i poslužitelja u oba smjera.
-- Prijavi se kao gost ili korisničkim imenom i lozinkom, koji se čuvaju šifrirani samo na tvom uređaju.
-- Mrežnu mapu možeš dodati i testirati vezu besplatno. Za pregledavanje je potrebna nadogradnja na Butler Pro.
+<b>Mrežna pohrana (Butler Pro)</b>
+- Poveži se s dijeljenim mapama u sustavu Windows i mapama na NAS-u putem SMB-a, sa SSH poslužiteljima putem SFTP-a te s Nextcloudom, ownCloudom i drugim WebDAV poslužiteljima.
+- Pregledavaj ih kao bilo koju drugu pohranu te kopiraj ili premještaj datoteke prema poslužitelju i s njega.
+- Prijavi se korisničkim imenom i lozinkom, kao SMB gost, anonimno na WebDAV-u ili privatnim ključem za SFTP. Spremljeni podaci za prijavu čuvaju se šifrirani samo na tvom uređaju.
+- Butler prikazuje otisak prije nego što povjeriš novom SFTP ključu poslužitelja ili nepouzdanom WebDAV certifikatu te upozorava kad se neki od njih promijeni.
+- Dodavanje i testiranje lokacije besplatni su. Za pregledavanje je potreban Butler Pro.
 
 <b>Pretraživanje i tekst</b>
 - Pretražuj po nazivu datoteke i njezinu sadržaju, uz podršku za regularne izraze (regex).

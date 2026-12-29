@@ -18,11 +18,12 @@ Butler fungerer med internlagring, SD-kort og USB OTG-enheter, og med nettverksd
 - Operasjoner fortsetter når du forlater appen, med fremdrift og en avbryt-knapp i varselet.
 - En operasjonshistorikk viser hva som ble kjørt, hva som lyktes og hva som feilet.
 
-<b>Nettverksdelinger (Butler Pro)</b>
-- Koble til Windows-delinger og NAS-mapper via SMB og bla i dem som på annen lagring.
-- Kopier og flytt filer mellom enheten og serveren, i begge retninger.
-- Logg inn som gjest eller med brukernavn og passord, lagret kryptert kun på enheten din.
-- Det er gratis å legge til en deling og teste tilkoblingen. For å bla i den trenger du oppgraderingen til Butler Pro.
+<b>Nettverkslagring (Butler Pro)</b>
+- Koble til Windows-delinger og NAS-mapper via SMB, SSH-servere via SFTP, og Nextcloud, ownCloud og andre WebDAV-servere.
+- Bla i dem som på annen lagring, og kopier eller flytt filer til og fra serveren.
+- Logg inn med brukernavn og passord, som SMB-gjest, anonymt på WebDAV eller med en privat SFTP-nøkkel. Lagret påloggingsinformasjon forblir kryptert kun på enheten din.
+- Butler viser fingeravtrykket før den stoler på en ny SFTP-vertsnøkkel eller et ikke-klarert WebDAV-sertifikat, og advarer når en av dem endres.
+- Det er gratis å legge til og teste en plassering. Du trenger Butler Pro for å bla gjennom den.
 
 <b>Søk og tekst</b>
 - Søk etter filnavn og i filinnhold, med støtte for regulære uttrykk (regex).

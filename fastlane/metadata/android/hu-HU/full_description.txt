@@ -18,11 +18,12 @@ A Butler belső tárhelyen, SD-kártyán, USB OTG-meghajtón, a Butler Pro pedig
 - A műveletek az alkalmazás elhagyása után is futnak; az értesítésben láthatod az állapotukat és megszakíthatod őket.
 - Műveleti előzmények: mi futott, mi sikerült, és mi nem.
 
-<b>Hálózati megosztások (Butler Pro)</b>
-- Csatlakozz Windows-megosztásokhoz és NAS-mappákhoz SMB-n, és böngészd őket más tárhelyekhez hasonlóan.
-- Másolj és helyezz át fájlokat az eszközöd és a kiszolgáló között mindkét irányban.
-- Jelentkezz be vendégként vagy felhasználónévvel és jelszóval. A jelszó titkosítva, csak az eszközödön tárolódik.
-- A megosztás hozzáadása és a kapcsolat tesztelése ingyenes. A böngészéshez Butler Pro szükséges.
+<b>Hálózati tárhely (Butler Pro)</b>
+- Csatlakozz Windows-megosztásokhoz és NAS-mappákhoz SMB-n, SSH-kiszolgálókhoz SFTP-n, valamint Nextcloud-, ownCloud- és más WebDAV-kiszolgálókhoz.
+- Böngészd őket más tárhelyekhez hasonlóan, és másolj vagy helyezz át fájlokat a kiszolgálóra és a kiszolgálóról.
+- Jelentkezz be felhasználónévvel és jelszóval, SMB-vendégként, WebDAV-on névtelenül vagy SFTP privát kulccsal. A mentett hitelesítő adatok titkosítva, csak az eszközödön tárolódnak.
+- A Butler megmutatja az ujjlenyomatot, mielőtt megbíznál egy új SFTP-gazdakulcsban vagy egy nem megbízható WebDAV-tanúsítványban, és figyelmeztet, ha valamelyik megváltozik.
+- A hely hozzáadása és tesztelése ingyenes. A böngészéséhez Butler Pro szükséges.
 
 <b>Keresés és szöveg</b>
 - Keresés fájlnév és fájltartalom alapján, reguláris kifejezések (regex) támogatásával.

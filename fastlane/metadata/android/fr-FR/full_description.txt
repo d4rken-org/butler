@@ -18,11 +18,12 @@ Butler gère le stockage interne, les cartes SD, les clés USB OTG et, avec Butl
 - Les opérations continuent hors de l’appli, avec progression et bouton d’annulation dans la notification.
 - Un historique indique les opérations effectuées, réussies ou échouées.
 
-<b>Partages réseau (Butler Pro)</b>
-- Connecte-toi aux partages Windows et dossiers NAS via SMB, comme à tout autre stockage.
-- Copie et déplace les fichiers entre ton appareil et le serveur dans les deux sens.
-- Connecte-toi en invité ou avec identifiant et mot de passe, chiffrés sur ton appareil uniquement.
-- Ajouter un partage et tester la connexion est gratuit. Le parcourir nécessite Butler Pro.
+<b>Stockage réseau (Butler Pro)</b>
+- Connecte-toi aux partages Windows et dossiers NAS via SMB, aux serveurs SSH via SFTP, ainsi qu’à Nextcloud, ownCloud et d’autres serveurs WebDAV.
+- Parcours-les comme n’importe quel autre stockage, et copie ou déplace des fichiers depuis et vers le serveur.
+- Connecte-toi avec nom d’utilisateur et mot de passe, en invité SMB, en anonyme sur WebDAV ou avec une clé privée SFTP. Les identifiants enregistrés restent chiffrés sur ton appareil uniquement.
+- Butler affiche l’empreinte avant d’approuver une nouvelle clé d’hôte SFTP ou un certificat WebDAV non approuvé, et t’avertit quand l’un d’eux change.
+- Ajouter et tester un emplacement est gratuit. Le parcourir nécessite Butler Pro.
 
 <b>Recherche et texte</b>
 - Recherche par nom ou contenu de fichier, avec expressions régulières (regex).

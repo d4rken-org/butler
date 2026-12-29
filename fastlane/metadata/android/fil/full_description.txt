@@ -18,11 +18,12 @@ Gumagana ang Butler sa internal storage, SD card at USB OTG drive, at sa network
 - Tuloy ang mga operasyon kahit umalis sa app, na may progreso at pindutang pangkansela sa notification.
 - History ng mga operasyon: alin ang tumakbo, nagtagumpay at nabigo.
 
-<b>Mga network share (Butler Pro)</b>
-- Kumonekta sa Windows share at NAS folder gamit ang SMB at i-browse na parang ibang storage.
-- Kumopya at maglipat ng file sa pagitan ng device at server, sa parehong direksyon.
-- Mag-sign in bilang guest o gamit ang username at password, na naka-encrypt at nakaimbak lang sa device.
-- Libre ang pagdagdag ng share at pagsubok ng koneksyon. Kailangan ng Butler Pro upgrade para mag-browse dito.
+<b>Storage sa network (Butler Pro)</b>
+- Kumonekta sa Windows share at NAS folder gamit ang SMB, sa SSH server gamit ang SFTP, at sa Nextcloud, ownCloud at iba pang WebDAV server.
+- I-browse ang mga ito na parang ibang storage, at kumopya o maglipat ng file papunta at mula sa server.
+- Mag-sign in gamit ang username at password, bilang SMB guest, nang hindi nagpapakilala sa WebDAV, o gamit ang SFTP private key. Naka-encrypt at nakaimbak lang sa device ang mga naka-save na credential.
+- Ipinapakita ng Butler ang fingerprint bago pagkatiwalaan ang bagong SFTP host key o hindi pinagkakatiwalaang WebDAV certificate, at nagbababala kapag may nagbago.
+- Libre ang pagdagdag at pagsubok ng lokasyon. Kailangan ng Butler Pro para ma-browse ito.
 
 <b>Paghahanap at text</b>
 - Maghanap ayon sa pangalan ng file at sa nilalaman nito, na may suporta sa regular expression (regex).
