@@ -36,6 +36,7 @@ Features include:
 | [Google Play (Open Testing)](https://play.google.com/apps/testing/eu.darken.butler)     | ![](https://img.shields.io/badge/Open%20Test%20Track%20-%20Google%20Play?logo=googleplay&logoColor=googleplay&label=Google%20Play)                                                                                                 |
 | [Github (Release)](https://github.com/d4rken-org/butler/releases)                           | ![](https://img.shields.io/github/v/release/d4rken-org/butler?display_name=release&logo=github&label=GitHub%20(Release)) ![](https://img.shields.io/github/downloads/d4rken-org/butler/latest/total?label=%20)                             |
 | [Github (Pre-Release)](https://github.com/d4rken-org/butler/releases)                       | ![](https://img.shields.io/github/v/release/d4rken-org/butler?include_prereleases&display_name=release&logo=github&label=GitHub%20(Pre-Release)) ![](https://img.shields.io/github/downloads-pre/d4rken-org/butler/latest/total?label=%20) |
+| [F-Droid](https://f-droid.org/packages/eu.darken.butler/) | ![](https://img.shields.io/f-droid/v/eu.darken.butler?logo=f-droid&label=F-Droid) |
 
 ## Support the project
 
