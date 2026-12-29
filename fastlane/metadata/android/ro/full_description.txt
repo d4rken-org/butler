@@ -2,7 +2,7 @@ Butler este un manager de fișiere pentru Android, bazat pe file. Explorează, c
 
 Este exploratorul de fișiere pentru Android pe care mi l-am dorit mereu, așa că l-am creat. Rapid, confidențial, cu sursă deschisă.
 
-Butler funcționează cu stocarea internă, carduri SD și unități USB OTG, dar și cu partajări de rețea prin Butler Pro. Și cu orice tip de fișier, nu doar cu cele din galerie.
+Butler funcționează cu stocarea internă, carduri SD, unități USB OTG și stocarea în rețea. Și cu orice tip de fișier, nu doar cu cele din galerie.
 
 <b>File și spații de lucru</b>
 - Explorează fișiere în file și folosește instrumentele Butler în paralel.
@@ -18,12 +18,10 @@ Butler funcționează cu stocarea internă, carduri SD și unități USB OTG, da
 - Operațiile continuă când ieși din aplicație, cu progres și buton de anulare în notificare.
 - Istoricul arată ce operații au rulat, au reușit sau au eșuat.
 
-<b>Stocare în rețea (Butler Pro)</b>
-- Conectează-te la partajări Windows și dosare NAS prin SMB, la servere SSH prin SFTP, precum și la Nextcloud, ownCloud și alte servere WebDAV.
-- Explorează-le ca pe orice stocare și copiază sau mută fișiere între dispozitiv și server.
-- Autentifică-te cu nume de utilizator și parolă, ca invitat SMB, anonim pe WebDAV sau cu o cheie privată SFTP. Datele salvate sunt stocate criptat doar pe dispozitiv.
-- Butler afișează amprenta înainte să ai încredere într-o cheie nouă de server SFTP sau într-un certificat WebDAV în care dispozitivul nu are încredere și te avertizează când se schimbă.
-- Adăugarea și testarea unei locații sunt gratuite. Explorarea ei necesită Butler Pro.
+<b>Stocare în rețea</b>
+- Explorează partajări SMB, servere SFTP și servere WebDAV ca pe orice stocare.
+- Copiază și mută fișiere între dispozitiv și server.
+- Datele salvate sunt stocate criptat pe dispozitiv.
 
 <b>Căutare și text</b>
 - Caută după nume și în conținutul fișierelor, cu expresii regulate (regex).

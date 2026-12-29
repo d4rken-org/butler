@@ -2,7 +2,7 @@ Butler ist ein Dateimanager für Android, bei dem sich alles um Tabs dreht. Durc
 
 Das ist der Datei-Explorer für Android, den ich immer wollte. Also habe ich ihn gebaut. Schnell, privat, quelloffen.
 
-Butler arbeitet mit internem Speicher, SD-Karten und USB-OTG-Laufwerken sowie mit Netzwerkfreigaben mit Butler Pro. Und mit jedem Dateityp, nicht nur den Medien in deiner Galerie.
+Butler arbeitet mit internem Speicher, SD-Karten, USB-OTG-Laufwerken und Netzwerkspeicher. Und mit jedem Dateityp, nicht nur den Medien in deiner Galerie.
 
 <b>Tabs und Arbeitsbereiche</b>
 - Dateien in Tabs durchsuchen und Butlers Werkzeuge parallel nutzen.
@@ -18,12 +18,10 @@ Butler arbeitet mit internem Speicher, SD-Karten und USB-OTG-Laufwerken sowie mi
 - Vorgänge laufen weiter, wenn du die App verlässt. Fortschritt und Abbrechen-Schaltfläche stehen in der Benachrichtigung.
 - Der Verlauf zeigt ausgeführte Vorgänge, Erfolge und Fehler.
 
-<b>Netzwerkspeicher (Butler Pro)</b>
-- Windows-Freigaben und NAS-Ordner per SMB, SSH-Server per SFTP sowie Nextcloud, ownCloud und andere WebDAV-Server verbinden.
-- Wie jeden anderen Speicher durchsuchen und Dateien zwischen Gerät und Server kopieren oder verschieben.
-- Mit Benutzername und Passwort anmelden, bei SMB als Gast, bei WebDAV anonym oder bei SFTP mit privatem Schlüssel. Gespeicherte Zugangsdaten bleiben verschlüsselt nur auf deinem Gerät.
-- Butler zeigt den Fingerabdruck an, bevor es einem neuen SFTP-Hostschlüssel oder einem nicht vertrauenswürdigen WebDAV-Zertifikat vertraut, und warnt bei Änderungen.
-- Speicherorte hinzufügen und testen ist kostenlos. Zum Durchsuchen brauchst du Butler Pro.
+<b>Netzwerkspeicher</b>
+- SMB-Freigaben, SFTP-Server und WebDAV-Server wie jeden anderen Speicher durchsuchen.
+- Dateien zwischen Gerät und Server kopieren und verschieben.
+- Gespeicherte Zugangsdaten bleiben verschlüsselt auf deinem Gerät.
 
 <b>Suche und Text</b>
 - Nach Dateinamen und in Dateiinhalten suchen, auch mit regulären Ausdrücken (Regex).

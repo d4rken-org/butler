@@ -2,7 +2,7 @@ Butler, sekmeler üzerine kurulu bir Android dosya yöneticisidir. Çok panelli 
 
 Android için hep istediğim dosya gezgini, ben de yaptım. Hızlı, gizliliğe önem veren, açık kaynaklı.
 
-Butler dahili depolamada, SD kartlarda ve USB OTG sürücülerde, Butler Pro ile de ağ paylaşımlarında çalışır. Üstelik yalnızca galerinin gösterdiği medyayla değil, her dosya türüyle.
+Butler dahili depolamada, SD kartlarda, USB OTG sürücülerde ve ağ depolamasında çalışır. Üstelik yalnızca galerinin gösterdiği medyayla değil, her dosya türüyle.
 
 <b>Sekmeler ve çalışma alanları</b>
 - Sekmelerde dosyalara göz at ve Butler araçlarını paralel çalıştır.
@@ -18,12 +18,10 @@ Butler dahili depolamada, SD kartlarda ve USB OTG sürücülerde, Butler Pro ile
 - Uygulamadan ayrıldığında işlemler sürer; bildirimde ilerleme ve iptal düğmesi bulunur.
 - İşlem geçmişinde nelerin çalıştığını, başarılı veya başarısız olduğunu gör.
 
-<b>Ağ depolaması (Butler Pro)</b>
-- SMB üzerinden Windows paylaşımlarına ve NAS klasörlerine, SFTP üzerinden SSH sunucularına, ayrıca Nextcloud, ownCloud ve diğer WebDAV sunucularına bağlan.
-- Hepsine diğer depolama alanları gibi göz at, sunucuya ve sunucudan dosya kopyala veya taşı.
-- Kullanıcı adı ve şifreyle, SMB'de misafir olarak, WebDAV'da anonim olarak veya SFTP özel anahtarıyla oturum aç. Kayıtlı kimlik bilgileri yalnızca cihazında şifreli saklanır.
-- Butler, yeni bir SFTP sunucu anahtarına veya güvenilmeyen bir WebDAV sertifikasına güvenmeden önce parmak izini gösterir, biri değişirse uyarır.
-- Konum eklemek ve test etmek ücretsizdir. Göz atmak için Butler Pro gerekir.
+<b>Ağ depolaması</b>
+- SMB paylaşımlarına, SFTP sunucularına ve WebDAV sunucularına diğer depolama alanları gibi göz at.
+- Sunucuya ve sunucudan dosya kopyala veya taşı.
+- Kayıtlı kimlik bilgileri cihazında şifreli saklanır.
 
 <b>Arama ve metin</b>
 - Düzenli ifade (regex) desteğiyle dosya adına göre ve dosya içeriklerinde ara.

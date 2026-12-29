@@ -2,7 +2,7 @@ Butler è un gestore file per Android basato sulle schede. Sfoglia, cerca, visua
 
 È l’esplora file per Android che ho sempre voluto, così l’ho creato. Veloce, attento alla privacy e open source.
 
-Butler funziona con memoria interna, schede SD e unità USB OTG, e con le condivisioni di rete con Butler Pro. E con ogni tipo di file, non solo quelli che mostra la galleria.
+Butler funziona con memoria interna, schede SD, unità USB OTG e archiviazione di rete. E con ogni tipo di file, non solo quelli che mostra la galleria.
 
 <b>Schede e aree di lavoro</b>
 - Sfoglia file in schede e usa gli strumenti di Butler in parallelo.
@@ -18,12 +18,10 @@ Butler funziona con memoria interna, schede SD e unità USB OTG, e con le condiv
 - Le operazioni continuano quando esci dall’app, con avanzamento e pulsante di annullamento nella notifica.
 - Cronologia delle operazioni eseguite, riuscite e non riuscite.
 
-<b>Archiviazione di rete (Butler Pro)</b>
-- Collegati a condivisioni Windows e cartelle NAS tramite SMB, a server SSH tramite SFTP e a Nextcloud, ownCloud e altri server WebDAV.
-- Sfogliali come qualsiasi altra memoria e copia o sposta file da e verso il server.
-- Accedi con nome utente e password, come ospite SMB, in modo anonimo su WebDAV o con una chiave privata SFTP. Le credenziali salvate restano crittografate solo sul tuo dispositivo.
-- Butler mostra l’impronta prima di considerare attendibile una nuova chiave host SFTP o un certificato WebDAV non attendibile, e ti avvisa quando cambia.
-- Aggiungere e verificare una posizione è gratuito. Sfogliarla richiede Butler Pro.
+<b>Archiviazione di rete</b>
+- Sfoglia condivisioni SMB, server SFTP e server WebDAV come qualsiasi altra memoria.
+- Copia e sposta file tra dispositivo e server.
+- Le credenziali salvate restano crittografate sul tuo dispositivo.
 
 <b>Ricerca e testo</b>
 - Cerca per nome e nel contenuto dei file, con supporto alle espressioni regolari (regex).

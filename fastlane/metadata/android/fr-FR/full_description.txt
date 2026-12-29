@@ -2,7 +2,7 @@ Butler est un gestionnaire de fichiers Android à onglets. Parcours, recherche, 
 
 C’est l’explorateur Android dont j’ai toujours rêvé, alors je l’ai créé. Rapide, respectueux de la vie privée, open source.
 
-Butler gère le stockage interne, les cartes SD, les clés USB OTG et, avec Butler Pro, les partages réseau. Et tous les types de fichiers, pas seulement les médias de ta galerie.
+Butler gère le stockage interne, les cartes SD, les clés USB OTG et le stockage réseau. Et tous les types de fichiers, pas seulement les médias de ta galerie.
 
 <b>Onglets et espaces de travail</b>
 - Parcours les fichiers en onglets et utilise les outils de Butler en parallèle.
@@ -18,12 +18,10 @@ Butler gère le stockage interne, les cartes SD, les clés USB OTG et, avec Butl
 - Les opérations continuent hors de l’appli, avec progression et bouton d’annulation dans la notification.
 - Un historique indique les opérations effectuées, réussies ou échouées.
 
-<b>Stockage réseau (Butler Pro)</b>
-- Connecte-toi aux partages Windows et dossiers NAS via SMB, aux serveurs SSH via SFTP, ainsi qu’à Nextcloud, ownCloud et d’autres serveurs WebDAV.
-- Parcours-les comme n’importe quel autre stockage, et copie ou déplace des fichiers depuis et vers le serveur.
-- Connecte-toi avec nom d’utilisateur et mot de passe, en invité SMB, en anonyme sur WebDAV ou avec une clé privée SFTP. Les identifiants enregistrés restent chiffrés sur ton appareil uniquement.
-- Butler affiche l’empreinte avant d’approuver une nouvelle clé d’hôte SFTP ou un certificat WebDAV non approuvé, et t’avertit quand l’un d’eux change.
-- Ajouter et tester un emplacement est gratuit. Le parcourir nécessite Butler Pro.
+<b>Stockage réseau</b>
+- Parcours les partages SMB, les serveurs SFTP et les serveurs WebDAV comme n’importe quel autre stockage.
+- Copie et déplace des fichiers entre ton appareil et le serveur.
+- Les identifiants enregistrés restent chiffrés sur ton appareil.
 
 <b>Recherche et texte</b>
 - Recherche par nom ou contenu de fichier, avec expressions régulières (regex).

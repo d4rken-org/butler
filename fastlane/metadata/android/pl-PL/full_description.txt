@@ -2,7 +2,7 @@ Butler to menedżer plików na Androida oparty na kartach. Przeglądaj, wyszukuj
 
 To eksplorator plików na Androida, jakiego zawsze mi brakowało. Dlatego powstał Butler. Szybki, prywatny, z otwartym kodem.
 
-Butler obsługuje pamięć wewnętrzną, karty SD i nośniki USB OTG, a z Butler Pro także zasoby sieciowe. I każdy typ pliku, nie tylko multimedia widoczne w galerii.
+Butler obsługuje pamięć wewnętrzną, karty SD, nośniki USB OTG i magazyn sieciowy. I każdy typ pliku, nie tylko multimedia widoczne w galerii.
 
 <b>Karty i obszary robocze</b>
 - Przeglądaj pliki w kartach i uruchamiaj narzędzia Butlera równolegle.
@@ -18,12 +18,10 @@ Butler obsługuje pamięć wewnętrzną, karty SD i nośniki USB OTG, a z Butler
 - Operacje trwają po opuszczeniu aplikacji. Postęp i przycisk anulowania znajdziesz w powiadomieniu.
 - Historia operacji pokazuje, co wykonano, co się udało, a co nie.
 
-<b>Magazyn sieciowy (Butler Pro)</b>
-- Łącz się z udziałami Windows i folderami NAS przez SMB, serwerami SSH przez SFTP oraz z Nextcloud, ownCloud i innymi serwerami WebDAV.
-- Przeglądaj je jak inne lokalizacje pamięci oraz kopiuj i przenoś pliki z serwera i na serwer.
-- Loguj się za pomocą nazwy użytkownika i hasła, jako gość SMB, anonimowo w WebDAV lub kluczem prywatnym SFTP. Zapisane dane logowania są szyfrowane i zostają tylko na twoim urządzeniu.
-- Butler pokazuje odcisk, zanim zaufasz nowemu kluczowi hosta SFTP lub niezaufanemu certyfikatowi WebDAV, i ostrzega, gdy któryś z nich się zmieni.
-- Dodawanie i testowanie lokalizacji jest bezpłatne. Przeglądanie jej wymaga Butler Pro.
+<b>Magazyn sieciowy</b>
+- Przeglądaj udziały SMB, serwery SFTP i serwery WebDAV jak inne lokalizacje pamięci.
+- Kopiuj i przenoś pliki między urządzeniem a serwerem.
+- Zapisane dane logowania są szyfrowane i zostają na twoim urządzeniu.
 
 <b>Wyszukiwanie i tekst</b>
 - Szukaj po nazwie pliku i w jego zawartości, z obsługą wyrażeń regularnych (regex).

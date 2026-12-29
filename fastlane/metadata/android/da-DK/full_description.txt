@@ -2,7 +2,7 @@ Butler er en filhåndteringsapp til Android bygget op omkring faner. Gennemse, s
 
 Det er den filhåndteringsapp til Android, jeg altid har ønsket mig, så jeg byggede den. Hurtig, privat og open source.
 
-Butler virker med internt lager, SD-kort og USB OTG-drev samt netværksdelinger med Butler Pro. Og med alle filtyper, ikke kun de medier, dit galleri viser dig.
+Butler virker med internt lager, SD-kort og USB OTG-drev og netværkslager. Og med alle filtyper, ikke kun de medier, dit galleri viser dig.
 
 <b>Faner og arbejdsområder</b>
 - Gennemse filer i faner, og kør Butlers værktøjer parallelt.
@@ -18,12 +18,10 @@ Butler virker med internt lager, SD-kort og USB OTG-drev samt netværksdelinger 
 - Handlinger kører videre, når du forlader appen, med status og en annulleringsknap i notifikationen.
 - En handlingshistorik viser, hvad der blev kørt, hvad der lykkedes, og hvad der mislykkedes.
 
-<b>Netværkslager (Butler Pro)</b>
-- Opret forbindelse til Windows-delinger og NAS-mapper via SMB, SSH-servere via SFTP samt Nextcloud, ownCloud og andre WebDAV-servere.
-- Gennemse dem som ethvert andet lager, og kopier eller flyt filer til og fra serveren.
-- Log ind med brugernavn og adgangskode, som SMB-gæst, anonymt på WebDAV eller med en privat SFTP-nøgle. Gemte loginoplysninger forbliver kun krypteret på din enhed.
-- Butler viser fingeraftrykket, før du godkender en ny SFTP-værtsnøgle eller et ikke-godkendt WebDAV-certifikat, og advarer, når et af dem ændres.
-- Det er gratis at tilføje og teste en placering. Det kræver Butler Pro at gennemse den.
+<b>Netværkslager</b>
+- Gennemse SMB-delinger, SFTP-servere og WebDAV-servere som ethvert andet lager.
+- Kopier og flyt filer mellem din enhed og serveren.
+- Gemte loginoplysninger forbliver krypteret på din enhed.
 
 <b>Søgning og tekst</b>
 - Søg efter filnavn og i filindhold med understøttelse af regulære udtryk (regex).
