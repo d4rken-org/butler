@@ -13,7 +13,7 @@ Butler is a file explorer for Android 8.0 and newer. It is in active development
 ## Install Butler
 {: #install-butler }
 
-Download Butler from [Google Play](https://play.google.com/store/apps/details?id=eu.darken.butler) or [GitHub releases](https://github.com/d4rken-org/butler/releases). To try the Play beta, [join open testing](https://play.google.com/apps/testing/eu.darken.butler).
+Download Butler from [Google Play](https://play.google.com/store/apps/details?id=eu.darken.butler), [GitHub releases](https://github.com/d4rken-org/butler/releases) or [F-Droid](https://f-droid.org/packages/eu.darken.butler/). To try the Play beta, [join open testing](https://play.google.com/apps/testing/eu.darken.butler).
 
 For a GitHub download, select the APK for the version you want. Android may ask you to allow installation from your browser or file manager. Only grant that permission to an app you trust. See [Verify downloads](/security) to check the APK's signing certificate.
 

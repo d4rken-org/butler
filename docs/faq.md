@@ -56,7 +56,7 @@ Adding and testing network locations is free; browsing them requires Butler Pro.
 ### Where should I download Butler?
 {: #where-should-i-download-butler }
 
-Use [Google Play](https://play.google.com/store/apps/details?id=eu.darken.butler) or [GitHub releases](https://github.com/d4rken-org/butler/releases). The [open testing program](https://play.google.com/apps/testing/eu.darken.butler) provides Play beta builds. Butler is currently in beta; GitHub versions may be marked as pre-releases.
+Use [Google Play](https://play.google.com/store/apps/details?id=eu.darken.butler), [GitHub releases](https://github.com/d4rken-org/butler/releases) or [F-Droid](https://f-droid.org/packages/eu.darken.butler/). GitHub and F-Droid ship the same `FOSS` APK with the same signature, so they can update each other. The [open testing program](https://play.google.com/apps/testing/eu.darken.butler) provides Play beta builds. Butler is currently in beta; GitHub versions may be marked as pre-releases.
 
 See [Verify downloads](/security) for signing certificates. Do not uninstall your existing app to resolve a signing mismatch without first considering the app data and settings you would lose.
 

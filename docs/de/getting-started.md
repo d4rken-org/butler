@@ -4,7 +4,7 @@ description: "Installiere Butler, öffne deinen ersten Tab und ordne Werkzeuge i
 permalink: /de/getting-started
 lang: de
 translation_key: getting-started
-source_hash: 83898efafab4633e
+source_hash: eb174c20b782d70a
 ---
 # Erste Schritte
 {: #getting-started }
@@ -14,7 +14,7 @@ Butler ist ein Dateimanager für Android 8.0 und neuer. Die App wird aktiv weite
 ## Butler installieren
 {: #install-butler }
 
-Lade Butler bei [Google Play](https://play.google.com/store/apps/details?id=eu.darken.butler) oder aus den [GitHub-Releases](https://github.com/d4rken-org/butler/releases) herunter. Für die Play-Beta kannst du am [offenen Test teilnehmen](https://play.google.com/apps/testing/eu.darken.butler).
+Lade Butler bei [Google Play](https://play.google.com/store/apps/details?id=eu.darken.butler), aus den [GitHub-Releases](https://github.com/d4rken-org/butler/releases) oder bei [F-Droid](https://f-droid.org/packages/eu.darken.butler/) herunter. Für die Play-Beta kannst du am [offenen Test teilnehmen](https://play.google.com/apps/testing/eu.darken.butler).
 
 Wähle beim Download von GitHub die APK der gewünschten Version. Android fordert dich möglicherweise auf, deinem Browser oder Dateimanager die Installation von Apps zu erlauben. Erteile diese Berechtigung nur einer App, der du vertraust. Unter [Downloads überprüfen](/security) erfährst du, wie du das Signaturzertifikat der APK prüfst.
 

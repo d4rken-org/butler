@@ -4,7 +4,7 @@ description: "Antworten zu Butlers Berechtigungen, Upgrades, nicht zugänglichen
 permalink: /de/faq
 lang: de
 translation_key: faq
-source_hash: db529cef8dfa9230
+source_hash: 6f96dae00a511a81
 ---
 # Häufige Fragen und Fehlerbehebung
 {: #faq--troubleshooting }
@@ -57,7 +57,7 @@ Das Hinzufügen und Testen von Netzwerkspeicherorten ist kostenlos; das Durchsuc
 ### Wo sollte ich Butler herunterladen?
 {: #where-should-i-download-butler }
 
-Nutze [Google Play](https://play.google.com/store/apps/details?id=eu.darken.butler) oder die [GitHub-Releases](https://github.com/d4rken-org/butler/releases). Das [offene Testprogramm](https://play.google.com/apps/testing/eu.darken.butler) bietet Play-Betaversionen. Butler ist derzeit in der Betaphase; Versionen auf GitHub können als Vorabversionen gekennzeichnet sein.
+Nutze [Google Play](https://play.google.com/store/apps/details?id=eu.darken.butler), die [GitHub-Releases](https://github.com/d4rken-org/butler/releases) oder [F-Droid](https://f-droid.org/packages/eu.darken.butler/). GitHub und F-Droid liefern dieselbe `FOSS`-APK mit derselben Signatur aus, sie können sich also gegenseitig aktualisieren. Das [offene Testprogramm](https://play.google.com/apps/testing/eu.darken.butler) bietet Play-Betaversionen. Butler ist derzeit in der Betaphase; Versionen auf GitHub können als Vorabversionen gekennzeichnet sein.
 
 Signaturzertifikate findest du unter [Downloads überprüfen](/security). Deinstalliere deine vorhandene App nicht einfach wegen einer abweichenden Signatur. Bedenke vorher, welche App-Daten und Einstellungen dabei verloren gehen würden.
 

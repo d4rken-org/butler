@@ -16,7 +16,7 @@ You can verify a downloaded or installed APK against the fingerprints below usin
 apksigner verify --print-certs eu.darken.butler-*.apk
 ```
 
-### FOSS build (GitHub Releases)
+### FOSS build (GitHub Releases, F-Droid)
 
 ```
 SHA-256: D6:CC:28:FA:61:EF:3E:6D:C3:2E:2B:62:92:8B:C4:54:26:10:B7:36:9A:EF:EF:A5:DE:1C:30:56:28:65:63:70
