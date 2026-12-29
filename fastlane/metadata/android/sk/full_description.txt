@@ -2,7 +2,7 @@ Butler je správca súborov pre Android založený na kartách. Prehliadaj, hľa
 
 Butler vznikol, pretože presne takýto prieskumník súborov pre Android mi vždy chýbal. Rýchly, s ochranou súkromia a otvoreným zdrojovým kódom.
 
-Butler pracuje s interným úložiskom, SD kartami a USB OTG diskami a s Butler Pro aj so sieťovými zdieľaniami. A so všetkými typmi súborov, nielen s médiami, ktoré ti ukáže galéria.
+Butler pracuje s interným úložiskom, SD kartami, USB OTG diskami a sieťovými úložiskami. A so všetkými typmi súborov, nielen s médiami, ktoré ti ukáže galéria.
 
 <b>Karty a pracovné priestory</b>
 - Prehliadaj súbory na kartách a používaj nástroje aplikácie Butler súbežne.
@@ -18,12 +18,10 @@ Butler pracuje s interným úložiskom, SD kartami a USB OTG diskami a s Butler 
 - Operácie pokračujú aj po opustení aplikácie. Oznámenie ukazuje priebeh a tlačidlo zrušenia.
 - História operácií ukazuje, čo prebehlo, čo sa podarilo a čo zlyhalo.
 
-<b>Sieťové úložiská (Butler Pro)</b>
-- Pripoj sa k zdieľaniam Windows a priečinkom NAS cez SMB, k serverom SSH cez SFTP a k serverom Nextcloud, ownCloud a ďalším serverom WebDAV.
-- Prehliadaj ich ako iné úložiská a kopíruj či presúvaj súbory medzi zariadením a serverom.
-- Prihlás sa menom a heslom, ako hosť SMB, anonymne cez WebDAV alebo súkromným kľúčom SFTP. Uložené prihlasovacie údaje zostávajú šifrované iba v tvojom zariadení.
-- Butler zobrazí odtlačok skôr, než dôveruješ novému kľúču hostiteľa SFTP alebo nedôveryhodnému certifikátu WebDAV, a upozorní ťa na ich zmenu.
-- Pridanie a otestovanie umiestnenia je bezplatné. Na jeho prehliadanie potrebuješ Butler Pro.
+<b>Sieťové úložiská</b>
+- Prehliadaj zdieľania SMB, servery SFTP a servery WebDAV ako iné úložiská.
+- Kopíruj a presúvaj súbory medzi zariadením a serverom.
+- Uložené prihlasovacie údaje zostávajú šifrované v tvojom zariadení.
 
 <b>Hľadanie a text</b>
 - Hľadaj podľa názvu aj v obsahu súborov s podporou regulárnych výrazov (regex).

@@ -2,7 +2,7 @@ Butler on välilehtiin perustuva Android-tiedostonhallinta. Selaa, etsi, katsele
 
 Tällaista Android-tiedostoselainta olen aina halunnut, joten tein sen itse. Nopea, yksityinen ja avointa lähdekoodia.
 
-Butler toimii sisäisessä tallennustilassa, SD-korteilla, USB OTG -asemilla ja Butler Prolla myös verkkojaoissa. Se käsittelee kaikkia tiedostotyyppejä, ei vain galleriasi näyttämää mediaa.
+Butler toimii sisäisessä tallennustilassa, SD-korteilla, USB OTG -asemilla ja verkkotallennustilassa. Se käsittelee kaikkia tiedostotyyppejä, ei vain galleriasi näyttämää mediaa.
 
 <b>Välilehdet ja työtilat</b>
 - Selaa tiedostoja välilehdillä ja käytä Butlerin työkaluja rinnakkain.
@@ -18,12 +18,10 @@ Butler toimii sisäisessä tallennustilassa, SD-korteilla, USB OTG -asemilla ja 
 - Toiminnot jatkuvat, kun poistut sovelluksesta. Ilmoitus näyttää edistymisen ja peruutuspainikkeen.
 - Toimintohistoria näyttää tehdyt, onnistuneet ja epäonnistuneet toiminnot.
 
-<b>Verkkotallennustila (Butler Pro)</b>
-- Yhdistä Windows-jakoihin ja NAS-kansioihin SMB:llä, SSH-palvelimiin SFTP:llä sekä Nextcloudiin, ownCloudiin ja muihin WebDAV-palvelimiin.
-- Selaa niitä kuin muutakin tallennustilaa sekä kopioi ja siirrä tiedostoja palvelimelle ja palvelimelta.
-- Kirjaudu käyttäjänimellä ja salasanalla, SMB:ssä vieraana, WebDAVissa anonyymisti tai SFTP:ssä yksityisellä avaimella. Tallennetut tunnistetiedot pysyvät salattuina vain laitteellasi.
-- Butler näyttää sormenjäljen ennen uuden SFTP-isäntäavaimen tai epäluotettavan WebDAV-varmenteen hyväksymistä ja varoittaa, jos ne muuttuvat.
-- Sijainnin lisääminen ja testaaminen on ilmaista. Sen selaamiseen tarvitset Butler Pron.
+<b>Verkkotallennustila</b>
+- Selaa SMB-jakoja, SFTP-palvelimia ja WebDAV-palvelimia kuin muutakin tallennustilaa.
+- Kopioi ja siirrä tiedostoja laitteen ja palvelimen välillä.
+- Tallennetut tunnistetiedot pysyvät salattuina laitteellasi.
 
 <b>Haku ja teksti</b>
 - Etsi tiedostonimistä ja tiedostojen sisällöstä. Tukee säännöllisiä lausekkeita (regex).

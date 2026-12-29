@@ -2,7 +2,7 @@ Butler es un gestor de archivos para Android basado en pestañas. Explora, busca
 
 Es el explorador para Android que siempre quise, así que lo creé. Rápido, privado y de código abierto.
 
-Funciona con almacenamiento interno, tarjetas SD, unidades USB OTG y recursos de red con Butler Pro. Y con todo tipo de archivos, no solo los que muestra tu galería.
+Funciona con almacenamiento interno, tarjetas SD, unidades USB OTG y almacenamiento de red. Y con todo tipo de archivos, no solo los que muestra tu galería.
 
 <b>Pestañas y espacios de trabajo</b>
 - Explora archivos en pestañas y usa las herramientas de Butler en paralelo.
@@ -18,12 +18,10 @@ Funciona con almacenamiento interno, tarjetas SD, unidades USB OTG y recursos de
 - Las operaciones siguen al salir de la app, con progreso y botón para cancelar en la notificación.
 - Historial de operaciones realizadas, completadas y fallidas.
 
-<b>Almacenamiento de red (Butler Pro)</b>
-- Conecta a recursos de Windows y carpetas NAS por SMB, a servidores SSH por SFTP y a Nextcloud, ownCloud y otros servidores WebDAV.
-- Explóralos como cualquier almacenamiento y copia o mueve archivos desde y hacia el servidor.
-- Accede con usuario y contraseña, como invitado en SMB, de forma anónima en WebDAV o con clave privada en SFTP. Las credenciales guardadas se cifran y se quedan solo en tu dispositivo.
-- Butler muestra la huella antes de confiar en una clave de host SFTP nueva o en un certificado WebDAV no fiable, y avisa si cambia.
-- Añadir y probar una ubicación es gratis. Explorarla requiere Butler Pro.
+<b>Almacenamiento de red</b>
+- Explora recursos compartidos SMB, servidores SFTP y servidores WebDAV como cualquier almacenamiento.
+- Copia y mueve archivos entre tu dispositivo y el servidor.
+- Las credenciales guardadas se cifran y se quedan en tu dispositivo.
 
 <b>Búsqueda y texto</b>
 - Busca por nombre y dentro del contenido de los archivos, con expresiones regulares (regex).

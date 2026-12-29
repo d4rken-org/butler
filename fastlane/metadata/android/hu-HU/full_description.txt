@@ -2,7 +2,7 @@ A Butler egy lapokra épülő androidos fájlkezelő. Böngéssz, keress, nézz 
 
 Mindig ilyen fájlkezelőt szerettem volna Androidra, hát elkészítettem. Gyors, nyílt forráskódú, és tiszteletben tartja a magánszférádat.
 
-A Butler belső tárhelyen, SD-kártyán, USB OTG-meghajtón, a Butler Pro pedig hálózati megosztásokon is működik. Minden fájltípust kezel, nem csak a galériádban látható médiát.
+A Butler belső tárhelyen, SD-kártyán, USB OTG-meghajtón és hálózati tárhelyen működik. Minden fájltípust kezel, nem csak a galériádban látható médiát.
 
 <b>Lapok és munkaterületek</b>
 - Böngéssz lapokon, és futtasd párhuzamosan a Butler eszközeit.
@@ -18,12 +18,10 @@ A Butler belső tárhelyen, SD-kártyán, USB OTG-meghajtón, a Butler Pro pedig
 - A műveletek az alkalmazás elhagyása után is futnak; az értesítésben láthatod az állapotukat és megszakíthatod őket.
 - Műveleti előzmények: mi futott, mi sikerült, és mi nem.
 
-<b>Hálózati tárhely (Butler Pro)</b>
-- Csatlakozz Windows-megosztásokhoz és NAS-mappákhoz SMB-n, SSH-kiszolgálókhoz SFTP-n, valamint Nextcloud-, ownCloud- és más WebDAV-kiszolgálókhoz.
-- Böngészd őket más tárhelyekhez hasonlóan, és másolj vagy helyezz át fájlokat a kiszolgálóra és a kiszolgálóról.
-- Jelentkezz be felhasználónévvel és jelszóval, SMB-vendégként, WebDAV-on névtelenül vagy SFTP privát kulccsal. A mentett hitelesítő adatok titkosítva, csak az eszközödön tárolódnak.
-- A Butler megmutatja az ujjlenyomatot, mielőtt megbíznál egy új SFTP-gazdakulcsban vagy egy nem megbízható WebDAV-tanúsítványban, és figyelmeztet, ha valamelyik megváltozik.
-- A hely hozzáadása és tesztelése ingyenes. A böngészéséhez Butler Pro szükséges.
+<b>Hálózati tárhely</b>
+- Böngéssz SMB-megosztásokat, SFTP-kiszolgálókat és WebDAV-kiszolgálókat más tárhelyekhez hasonlóan.
+- Másolj és helyezz át fájlokat az eszközöd és a kiszolgáló között.
+- A mentett hitelesítő adatok titkosítva maradnak az eszközödön.
 
 <b>Keresés és szöveg</b>
 - Keresés fájlnév és fájltartalom alapján, reguláris kifejezések (regex) támogatásával.

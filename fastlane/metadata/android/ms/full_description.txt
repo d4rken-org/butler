@@ -2,7 +2,7 @@ Butler ialah pengurus fail Android berasaskan tab. Layari, cari, lihat dan edit 
 
 Inilah penjelajah fail Android yang saya idamkan, jadi saya membinanya. Pantas, menjaga privasi, sumber terbuka.
 
-Butler menyokong storan dalaman, kad SD dan pemacu USB OTG, serta perkongsian rangkaian dengan Butler Pro. Semua jenis fail juga, bukan sekadar media yang ditunjukkan galeri.
+Butler menyokong storan dalaman, kad SD, pemacu USB OTG dan storan rangkaian. Semua jenis fail juga, bukan sekadar media yang ditunjukkan galeri.
 
 <b>Tab dan ruang kerja</b>
 - Layari fail dalam tab dan jalankan alat Butler serentak.
@@ -18,12 +18,10 @@ Butler menyokong storan dalaman, kad SD dan pemacu USB OTG, serta perkongsian ra
 - Operasi terus berjalan apabila kamu meninggalkan aplikasi, dengan kemajuan dan butang batal dalam pemberitahuan.
 - Sejarah operasi menunjukkan apa yang dijalankan, berjaya dan gagal.
 
-<b>Storan rangkaian (Butler Pro)</b>
-- Sambung ke perkongsian Windows dan folder NAS melalui SMB, pelayan SSH melalui SFTP, serta Nextcloud, ownCloud dan pelayan WebDAV lain.
-- Layari semuanya seperti storan lain, dan salin atau alih fail antara peranti dan pelayan.
-- Log masuk dengan nama pengguna dan kata laluan, sebagai tetamu SMB, tanpa nama pada WebDAV, atau dengan kunci peribadi SFTP. Bukti kelayakan yang disimpan kekal disulitkan pada peranti kamu sahaja.
-- Butler menunjukkan cap jari sebelum mempercayai kunci hos SFTP baharu atau sijil WebDAV yang tidak dipercayai, dan memberi amaran apabila ia berubah.
-- Menambah dan menguji lokasi adalah percuma. Melayarinya memerlukan Butler Pro.
+<b>Storan rangkaian</b>
+- Layari perkongsian SMB, pelayan SFTP dan pelayan WebDAV seperti storan lain.
+- Salin dan alih fail antara peranti dan pelayan.
+- Bukti kelayakan yang disimpan kekal disulitkan pada peranti kamu.
 
 <b>Carian dan teks</b>
 - Cari mengikut nama fail dan dalam kandungan fail, dengan sokongan ungkapan biasa (regex).

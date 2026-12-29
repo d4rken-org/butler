@@ -2,7 +2,7 @@ Butler là trình quản lý tệp cho Android dựa trên các thẻ. Duyệt, 
 
 Đây là trình duyệt tệp cho Android mà tôi luôn mong muốn, nên tôi đã tự làm. Nhanh, riêng tư, mã nguồn mở.
 
-Butler hỗ trợ bộ nhớ trong, thẻ SD, ổ USB OTG và thư mục chia sẻ qua mạng với Butler Pro. Hỗ trợ mọi loại tệp, không chỉ ảnh và video trong thư viện.
+Butler hỗ trợ bộ nhớ trong, thẻ SD, ổ USB OTG và bộ nhớ mạng. Hỗ trợ mọi loại tệp, không chỉ ảnh và video trong thư viện.
 
 <b>Thẻ và không gian làm việc</b>
 - Duyệt tệp trong các thẻ và chạy song song mọi công cụ của Butler.
@@ -18,12 +18,10 @@ Butler hỗ trợ bộ nhớ trong, thẻ SD, ổ USB OTG và thư mục chia s�
 - Thao tác vẫn chạy khi rời ứng dụng, kèm tiến trình và nút hủy trong thông báo.
 - Lịch sử cho biết thao tác đã chạy, thành công hay thất bại.
 
-<b>Bộ nhớ mạng (Butler Pro)</b>
-- Kết nối thư mục chia sẻ Windows và NAS qua SMB, máy chủ SSH qua SFTP, cùng Nextcloud, ownCloud và các máy chủ WebDAV khác.
-- Duyệt như bộ nhớ thông thường, sao chép và di chuyển tệp hai chiều giữa thiết bị và máy chủ.
-- Đăng nhập bằng tên đăng nhập và mật khẩu, với tư cách khách trên SMB, ẩn danh trên WebDAV hoặc bằng khóa riêng tư trên SFTP. Thông tin đăng nhập đã lưu được mã hóa và chỉ lưu trên thiết bị.
-- Butler hiển thị dấu vân tay trước khi tin cậy khóa máy chủ SFTP mới hoặc chứng chỉ WebDAV chưa được tin cậy, và cảnh báo khi chúng thay đổi.
-- Thêm và kiểm tra một vị trí là miễn phí. Duyệt vị trí đó cần Butler Pro.
+<b>Bộ nhớ mạng</b>
+- Duyệt thư mục chia sẻ SMB, máy chủ SFTP và máy chủ WebDAV như bộ nhớ thông thường.
+- Sao chép và di chuyển tệp giữa thiết bị và máy chủ.
+- Thông tin đăng nhập đã lưu được mã hóa và lưu trên thiết bị.
 
 <b>Tìm kiếm và văn bản</b>
 - Tìm theo tên và nội dung tệp, hỗ trợ biểu thức chính quy (regex).

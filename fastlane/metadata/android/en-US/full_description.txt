@@ -2,7 +2,7 @@ Butler is a file manager for Android built around tabs. Browse, search, view and
 
 It's the file explorer for Android I always wanted, so I built it. Fast, private, open source.
 
-Butler works on internal storage, SD cards and USB OTG drives, and on network shares with Butler Pro. And every file type, not just the media your gallery shows you.
+Butler works on internal storage, SD cards, USB OTG drives and network storage. And every file type, not just the media your gallery shows you.
 
 <b>Tabs and workspaces</b>
 - Browse files in tabs and run any of Butler's tools in parallel.
@@ -18,12 +18,10 @@ Butler works on internal storage, SD cards and USB OTG drives, and on network sh
 - Operations keep running when you leave the app, with progress and a cancel button in the notification.
 - An operation history showing what ran, what succeeded and what failed.
 
-<b>Network storage (Butler Pro)</b>
-- Connect to Windows shares and NAS folders over SMB, SSH servers over SFTP, and Nextcloud, ownCloud and other WebDAV servers.
-- Browse them like any other storage, and copy or move files to and from the server.
-- Sign in with a username and password, as an SMB guest, anonymously on WebDAV, or with an SFTP private key. Saved credentials stay encrypted on your device only.
-- Butler shows the fingerprint before trusting a new SFTP host key or an untrusted WebDAV certificate, and warns when one changes.
-- Adding and testing a location is free. Browsing it needs Butler Pro.
+<b>Network storage</b>
+- Browse SMB shares, SFTP servers and WebDAV servers like any other storage.
+- Copy and move files between your device and the server.
+- Saved credentials stay encrypted on your device.
 
 <b>Search and text</b>
 - Search by file name and within file contents, with regular expression (regex) support.

@@ -2,7 +2,7 @@ Butler adalah pengelola berkas Android berbasis tab. Jelajahi, cari, lihat, dan 
 
 Inilah penjelajah berkas Android yang selalu saya inginkan, jadi saya membuatnya. Cepat, privat, sumber terbuka.
 
-Butler mendukung penyimpanan internal, kartu SD, drive USB OTG, dan penyimpanan jaringan dengan Butler Pro. Semua jenis berkas didukung, bukan hanya media yang ditampilkan galeri.
+Butler mendukung penyimpanan internal, kartu SD, drive USB OTG, dan penyimpanan jaringan. Semua jenis berkas didukung, bukan hanya media yang ditampilkan galeri.
 
 <b>Tab dan ruang kerja</b>
 - Jelajahi berkas dalam tab dan jalankan alat Butler secara bersamaan.
@@ -18,12 +18,10 @@ Butler mendukung penyimpanan internal, kartu SD, drive USB OTG, dan penyimpanan 
 - Operasi tetap berjalan saat aplikasi ditinggalkan, dengan progres dan tombol batal di notifikasi.
 - Riwayat operasi menampilkan apa yang dijalankan, berhasil, dan gagal.
 
-<b>Penyimpanan jaringan (Butler Pro)</b>
-- Hubungkan ke share Windows dan folder NAS lewat SMB, server SSH lewat SFTP, serta Nextcloud, ownCloud, dan server WebDAV lainnya.
-- Jelajahi seperti penyimpanan lainnya, lalu salin atau pindahkan berkas dari dan ke server.
-- Masuk dengan nama pengguna dan kata sandi, sebagai tamu SMB, secara anonim di WebDAV, atau dengan kunci privat SFTP. Kredensial yang disimpan terenkripsi hanya di perangkat ini.
-- Butler menampilkan sidik jari sebelum memercayai kunci host SFTP baru atau sertifikat WebDAV yang tidak tepercaya, dan memperingatkan saat salah satunya berubah.
-- Menambahkan dan menguji lokasi gratis. Menjelajahinya memerlukan Butler Pro.
+<b>Penyimpanan jaringan</b>
+- Jelajahi share SMB, server SFTP, dan server WebDAV seperti penyimpanan lainnya.
+- Salin dan pindahkan berkas antara perangkat dan server.
+- Kredensial yang disimpan tetap terenkripsi di perangkat ini.
 
 <b>Pencarian dan teks</b>
 - Cari berdasarkan nama dan isi berkas, dengan dukungan ekspresi reguler (regex).
