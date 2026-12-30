@@ -40,11 +40,4 @@ object Occasions {
             else -> Period.NONE
         }
     }
-
-    val isHalloween: Boolean get() = current() == Period.HALLOWEEN
-    val isStPatricks: Boolean get() = current() == Period.ST_PATRICKS
-    val isAprilFools: Boolean get() = current() == Period.APRIL_FOOLS
-    val isOktoberfest: Boolean get() = current() == Period.OKTOBERFEST
-    val isXmas: Boolean get() = current() == Period.XMAS
-    val isNewYear: Boolean get() = current() == Period.NEW_YEAR
 }

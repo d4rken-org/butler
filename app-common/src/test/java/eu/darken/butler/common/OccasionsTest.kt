@@ -88,13 +88,23 @@ class OccasionsTest : BaseTest() {
     }
 
     @Test
-    fun `isXmas returns true only during XMAS period`() {
-        // Can't easily test isXmas property without mocking, but we can test current()
-        Occasions.current(LocalDate.of(2024, 12, 25)) shouldBe Period.XMAS
+    fun `OKTOBERFEST in a leap year whose Sep 1 is a Friday - 2028`() {
+        Occasions.current(LocalDate.of(2028, 9, 15)) shouldBe Period.NONE
+        Occasions.current(LocalDate.of(2028, 9, 16)) shouldBe Period.OKTOBERFEST // Saturday
+        Occasions.current(LocalDate.of(2028, 9, 18)) shouldBe Period.OKTOBERFEST // Monday
+        Occasions.current(LocalDate.of(2028, 9, 19)) shouldBe Period.NONE
     }
 
     @Test
-    fun `isNewYear returns true only during NEW_YEAR period`() {
-        Occasions.current(LocalDate.of(2024, 12, 31)) shouldBe Period.NEW_YEAR
+    fun `OKTOBERFEST counts Sep 1 itself when it is a Saturday - 2029`() {
+        Occasions.current(LocalDate.of(2029, 9, 14)) shouldBe Period.NONE
+        Occasions.current(LocalDate.of(2029, 9, 15)) shouldBe Period.OKTOBERFEST // Saturday
+        Occasions.current(LocalDate.of(2029, 9, 17)) shouldBe Period.OKTOBERFEST // Monday
+        Occasions.current(LocalDate.of(2029, 9, 18)) shouldBe Period.NONE
+    }
+
+    @Test
+    fun `leap day is no occasion`() {
+        Occasions.current(LocalDate.of(2028, 2, 29)) shouldBe Period.NONE
     }
 }
