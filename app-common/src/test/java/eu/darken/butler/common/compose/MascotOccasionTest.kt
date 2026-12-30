@@ -6,6 +6,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import com.airbnb.lottie.LottieComposition
 import com.airbnb.lottie.model.LottieCompositionCache
@@ -158,6 +159,32 @@ class MascotOccasionTest : ComposeTest() {
         composeTestRule.runOnIdle { CurrentOccasion.set(Period.OKTOBERFEST) }
         composeTestRule.waitForIdle()
         awaitCached("mascot_lottie_drink_standalone_night_stein")
+    }
+
+    private fun showPinned(variant: ButlerMascotMode, occasion: Period) {
+        composeTestRule.setContent {
+            PreviewWrapper(theme = ThemeState(mode = ThemeMode.LIGHT)) {
+                CompositionLocalProvider(LocalMascotOccasion provides occasion) {
+                    ButlerMascot(modifier = Modifier.size(96.dp), variant = variant)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the hat-off clip shows no seasonal hat but keeps the occasion's suit`() {
+        showPinned(ButlerMascotMode.Animated.HatOff(loop = false), Period.HALLOWEEN)
+        awaitCached("mascot_lottie_hatoff_day_b4530f")
+
+        composeTestRule.onNodeWithTag(MASCOT_HAT_TEST_TAG, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `other clips keep the seasonal hat`() {
+        showPinned(ButlerMascotMode.Animated.Drink(loop = false, standalone = true), Period.HALLOWEEN)
+        awaitCached("mascot_lottie_drink_standalone_day_b4530f_pumpkin")
+
+        composeTestRule.onNodeWithTag(MASCOT_HAT_TEST_TAG, useUnmergedTree = true).assertExists()
     }
 
     companion object {
