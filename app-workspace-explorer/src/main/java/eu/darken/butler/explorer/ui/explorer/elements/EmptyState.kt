@@ -37,6 +37,7 @@ import eu.darken.butler.common.compose.ButlerPreviewWrapper
 import eu.darken.butler.common.compose.Preview2
 import eu.darken.butler.common.compose.PreviewWrapper
 import eu.darken.butler.common.compose.asComposable
+import eu.darken.butler.common.compose.currentOccasion
 import kotlinx.coroutines.delay
 
 @Composable
@@ -44,7 +45,8 @@ fun EmptyState(
     modifier: Modifier = Modifier,
     initiallyVisible: Boolean = false,
 ) {
-    val slogan = remember { Slogans.random }
+    val occasion = currentOccasion()
+    val slogan = remember(occasion) { Slogans.random(occasion) }
     var visible by remember { mutableStateOf(initiallyVisible) }
 
     // Fade in animation

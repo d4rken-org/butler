@@ -56,6 +56,7 @@ import eu.darken.butler.common.compose.ButlerTip
 import eu.darken.butler.common.compose.Preview2
 import eu.darken.butler.common.compose.PreviewWrapper
 import eu.darken.butler.common.compose.asComposable
+import eu.darken.butler.common.compose.currentOccasion
 import eu.darken.butler.common.compose.tour.LocalGuidedTourController
 import eu.darken.butler.common.compose.tour.guidedTourTarget
 import eu.darken.butler.common.navigation.Nav
@@ -152,7 +153,8 @@ fun TemplatesWorkspacePage(
 ) {
     // Previews and screenshot renders must be reproducible, a random slogan is not.
     val isInspection = LocalInspectionMode.current
-    val slogan = remember(isInspection) { if (isInspection) Slogans.fixed else Slogans.random }
+    val occasion = currentOccasion()
+    val slogan = remember(isInspection, occasion) { if (isInspection) Slogans.fixed else Slogans.random(occasion) }
 
     val density = LocalDensity.current
     val paneInsets = design.paneInsets()

@@ -9,6 +9,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.airbnb.lottie.LottieComposition
 import com.airbnb.lottie.model.LottieCompositionCache
+import eu.darken.butler.common.CurrentOccasion
+import eu.darken.butler.common.Occasions
 import eu.darken.butler.common.Occasions.Period
 import eu.darken.butler.common.theming.ThemeMode
 import eu.darken.butler.common.theming.ThemeState
@@ -26,7 +28,10 @@ class MascotOccasionTest : ComposeTest() {
     fun setup() = LottieCompositionCache.getInstance().clear()
 
     @After
-    fun tearDown() = LottieCompositionCache.getInstance().clear()
+    fun tearDown() {
+        LottieCompositionCache.getInstance().clear()
+        CurrentOccasion.set(Occasions.current())
+    }
 
     private fun showDrink(occasion: Period, mode: ThemeMode = ThemeMode.LIGHT, suit: Color? = null) =
         showDrink(mutableStateOf(occasion), mode, suit)
@@ -112,6 +117,47 @@ class MascotOccasionTest : ComposeTest() {
 
         halloween shouldBe Color(0xFFB4530F)
         none shouldBe Color(0xFF262626)
+    }
+
+    @Test
+    fun `a pin wins over the app's occasion`() {
+        // Never the calendar's answer, so a calendar read can't pass for the app's occasion
+        val appOccasion = if (Occasions.current() == Period.XMAS) Period.HALLOWEEN else Period.XMAS
+        CurrentOccasion.set(appOccasion)
+        var pinned: Period? = null
+        var unpinned: Period? = null
+        composeTestRule.setContent {
+            PreviewWrapper {
+                pinned = currentOccasion()
+                CompositionLocalProvider(LocalMascotOccasion provides null) {
+                    unpinned = currentOccasion()
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        pinned shouldBe Period.NONE
+        unpinned shouldBe appOccasion
+    }
+
+    @Test
+    fun `an unpinned mascot follows the app's occasion`() {
+        CurrentOccasion.set(Period.NONE)
+        composeTestRule.setContent {
+            PreviewWrapper(theme = ThemeState(mode = ThemeMode.DARK)) {
+                CompositionLocalProvider(LocalMascotOccasion provides null) {
+                    ButlerMascot(
+                        modifier = Modifier.size(96.dp),
+                        variant = ButlerMascotMode.Animated.Drink(loop = false, standalone = true),
+                    )
+                }
+            }
+        }
+        awaitCached("mascot_lottie_drink_standalone_night")
+
+        composeTestRule.runOnIdle { CurrentOccasion.set(Period.OKTOBERFEST) }
+        composeTestRule.waitForIdle()
+        awaitCached("mascot_lottie_drink_standalone_night_stein")
     }
 
     companion object {

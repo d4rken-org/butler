@@ -3,9 +3,10 @@ package eu.darken.butler.common
 import androidx.annotation.StringRes
 import kotlin.random.Random
 
+/** Drawn anew on every read. In composition, use [eu.darken.butler.common.compose.rememberEasterEggProgressMsg]. */
 @get:StringRes
 val easterEggProgressMsg: Int
-    get() = easterEggProgressMsg(Occasions.current(), Random)
+    get() = easterEggProgressMsg(CurrentOccasion.value, Random)
 
 /** During an occasion, half the draws come from its own lines. */
 @StringRes

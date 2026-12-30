@@ -1,7 +1,9 @@
 package eu.darken.butler.common
 
+import androidx.annotation.StringRes
 import eu.darken.butler.common.ca.CaString
 import eu.darken.butler.common.ca.toCaString
+import kotlin.random.Random
 
 object Slogans {
     private val general = listOf(
@@ -46,16 +48,18 @@ object Slogans {
         R.string.slogan_oktoberfest_message_1,
     )
 
-    val random: CaString
-        get() = when (Occasions.current()) {
-            Occasions.Period.HALLOWEEN -> halloween.random()
-            Occasions.Period.ST_PATRICKS -> stPatricks.random()
-            Occasions.Period.APRIL_FOOLS -> aprilFools.random()
-            Occasions.Period.OKTOBERFEST -> oktoberfest.random()
-            Occasions.Period.XMAS -> xmas.random()
-            Occasions.Period.NEW_YEAR -> newYear.random()
-            Occasions.Period.NONE -> general.random()
-        }.toCaString()
+    fun random(occasion: Occasions.Period): CaString = randomRes(occasion, Random).toCaString()
+
+    @StringRes
+    internal fun randomRes(occasion: Occasions.Period, random: Random): Int = when (occasion) {
+        Occasions.Period.HALLOWEEN -> halloween
+        Occasions.Period.ST_PATRICKS -> stPatricks
+        Occasions.Period.APRIL_FOOLS -> aprilFools
+        Occasions.Period.OKTOBERFEST -> oktoberfest
+        Occasions.Period.XMAS -> xmas
+        Occasions.Period.NEW_YEAR -> newYear
+        Occasions.Period.NONE -> general
+    }.random(random)
 
     /**
      * Stable counterpart of [random] for compose previews and screenshot rendering, which must

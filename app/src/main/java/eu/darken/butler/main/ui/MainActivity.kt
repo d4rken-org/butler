@@ -38,6 +38,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import dagger.hilt.android.AndroidEntryPoint
 import eu.darken.butler.common.BuildConfigWrap
+import eu.darken.butler.common.CurrentOccasion
 import eu.darken.butler.common.compose.LocalAvoidDisplayCutout
 import eu.darken.butler.common.compose.LocalUserActivity
 import eu.darken.butler.common.compose.UserActivityTracker
@@ -119,6 +120,7 @@ class MainActivity : Activity2() {
         }
 
         curriculumVitae.updateAppOpened()
+        CurrentOccasion.bindTo(lifecycle, applicationContext)
 
         // Just-in-time POST_NOTIFICATIONS request when a background operation needs notifications.
         lifecycleScope.launch {
