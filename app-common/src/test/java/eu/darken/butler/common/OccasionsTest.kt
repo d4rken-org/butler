@@ -68,8 +68,7 @@ class OccasionsTest : BaseTest() {
     }
 
     @Test
-    fun `OKTOBERFEST starts on third Saturday in September for 3 days - 2024`() {
-        // 2024: Third Saturday in September = Sep 21
+    fun `OKTOBERFEST starts on the first Saturday from Sep 16 for 3 days - 2024`() {
         Occasions.current(LocalDate.of(2024, 9, 20)) shouldBe Period.NONE
         Occasions.current(LocalDate.of(2024, 9, 21)) shouldBe Period.OKTOBERFEST // Saturday
         Occasions.current(LocalDate.of(2024, 9, 22)) shouldBe Period.OKTOBERFEST // Sunday
@@ -78,8 +77,7 @@ class OccasionsTest : BaseTest() {
     }
 
     @Test
-    fun `OKTOBERFEST starts on third Saturday in September for 3 days - 2025`() {
-        // 2025: Third Saturday in September = Sep 20
+    fun `OKTOBERFEST starts on the first Saturday from Sep 16 for 3 days - 2025`() {
         Occasions.current(LocalDate.of(2025, 9, 19)) shouldBe Period.NONE
         Occasions.current(LocalDate.of(2025, 9, 20)) shouldBe Period.OKTOBERFEST // Saturday
         Occasions.current(LocalDate.of(2025, 9, 21)) shouldBe Period.OKTOBERFEST // Sunday
@@ -96,11 +94,12 @@ class OccasionsTest : BaseTest() {
     }
 
     @Test
-    fun `OKTOBERFEST counts Sep 1 itself when it is a Saturday - 2029`() {
-        Occasions.current(LocalDate.of(2029, 9, 14)) shouldBe Period.NONE
-        Occasions.current(LocalDate.of(2029, 9, 15)) shouldBe Period.OKTOBERFEST // Saturday
-        Occasions.current(LocalDate.of(2029, 9, 17)) shouldBe Period.OKTOBERFEST // Monday
-        Occasions.current(LocalDate.of(2029, 9, 18)) shouldBe Period.NONE
+    fun `OKTOBERFEST is not a week early when Sep 1 is a Saturday - 2029`() {
+        Occasions.current(LocalDate.of(2029, 9, 15)) shouldBe Period.NONE // third Saturday of September
+        Occasions.current(LocalDate.of(2029, 9, 21)) shouldBe Period.NONE
+        Occasions.current(LocalDate.of(2029, 9, 22)) shouldBe Period.OKTOBERFEST // Saturday
+        Occasions.current(LocalDate.of(2029, 9, 24)) shouldBe Period.OKTOBERFEST // Monday
+        Occasions.current(LocalDate.of(2029, 9, 25)) shouldBe Period.NONE
     }
 
     @Test
