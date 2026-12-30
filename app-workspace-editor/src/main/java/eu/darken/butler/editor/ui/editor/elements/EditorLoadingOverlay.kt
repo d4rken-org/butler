@@ -18,7 +18,7 @@ import eu.darken.butler.common.compose.ButlerMascotMode
 import eu.darken.butler.common.compose.ButlerPreviewWrapper
 import eu.darken.butler.common.compose.Preview2
 import eu.darken.butler.common.compose.PreviewWrapper
-import eu.darken.butler.common.easterEggProgressMsg
+import eu.darken.butler.common.compose.rememberEasterEggProgressMsg
 
 @Composable
 fun EditorLoadingOverlay(modifier: Modifier = Modifier) {
@@ -41,7 +41,7 @@ fun EditorLoadingOverlay(modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = stringResource(easterEggProgressMsg),
+                text = stringResource(rememberEasterEggProgressMsg()),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

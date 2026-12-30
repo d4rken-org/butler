@@ -63,6 +63,19 @@ When debugging UI issues, layout problems, or visual elements:
 ./.claude/skills/screenshot/screenshot.sh my-ui-bug
 ```
 
+### Forcing a seasonal occasion
+
+Debug builds read an `occasion-override` file from the app's external files dir when the app starts
+or returns to the foreground. It holds one `Occasions.Period` name, case-insensitive (`HALLOWEEN`,
+`ST_PATRICKS`, `APRIL_FOOLS`, `OKTOBERFEST`, `XMAS`, `NEW_YEAR`, or `NONE` for no occasion). A
+missing file, an empty one or an unknown name follows the calendar. Beta and release builds ignore it.
+
+```bash
+adb shell 'echo HALLOWEEN > /sdcard/Android/data/eu.darken.butler/files/occasion-override'
+# leave and return to the app, then to clear:
+adb shell rm /sdcard/Android/data/eu.darken.butler/files/occasion-override
+```
+
 ## Fastlane Deployment
 
 The Gemfile lives in `fastlane/`, so invoke fastlane with `BUNDLE_GEMFILE` set or from the `fastlane/` directory.

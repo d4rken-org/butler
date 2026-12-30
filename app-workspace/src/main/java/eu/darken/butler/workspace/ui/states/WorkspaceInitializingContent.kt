@@ -12,7 +12,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -24,7 +23,7 @@ import eu.darken.butler.common.compose.ButlerMascotMode.*
 import eu.darken.butler.common.compose.ButlerPreviewWrapper
 import eu.darken.butler.common.compose.Preview2
 import eu.darken.butler.common.compose.PreviewWrapper
-import eu.darken.butler.common.easterEggProgressMsg
+import eu.darken.butler.common.compose.rememberEasterEggProgressMsg
 import eu.darken.butler.workspace.R
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.ui.insets.paneInsets
@@ -38,7 +37,7 @@ fun WorkspaceInitializingContent(
     modifier: Modifier = Modifier,
     design: WorkspaceDesign = WorkspaceDesign(),
     title: String = stringResource(R.string.workspace_initializing_title),
-    subtitle: String? = stringResource(remember { easterEggProgressMsg }),
+    subtitle: String? = stringResource(rememberEasterEggProgressMsg()),
     currentWorkspaceId: Workspace.Id? = null,
 ) {
     val paneInsets = design.paneInsets()

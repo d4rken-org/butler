@@ -3,6 +3,7 @@ package eu.darken.butler.common.compose
 import android.content.Context
 import android.content.res.Configuration
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,10 +45,12 @@ import com.airbnb.lottie.compose.LottieCompositionSpec.*
 import com.airbnb.lottie.compose.rememberLottieAnimatable
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.airbnb.lottie.model.LottieCompositionCache
+import eu.darken.butler.common.CurrentOccasion
 import eu.darken.butler.common.Occasions
 import eu.darken.butler.common.R
 import eu.darken.butler.common.compose.ButlerMascotMode.*
 import eu.darken.butler.common.compose.ButlerPreviewWrapper
+import eu.darken.butler.common.easterEggProgressMsg
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -66,19 +69,27 @@ import kotlin.time.Duration.Companion.seconds
 val LocalMascotSuitColor: ProvidableCompositionLocal<Color?> = staticCompositionLocalOf { null }
 
 /**
- * Pins the occasion the mascot dresses up for. Null follows the calendar; pin
+ * Pins the occasion [currentOccasion] returns. Null follows [CurrentOccasion]; pin
  * [Occasions.Period.NONE] wherever the run date must not change the render.
  */
 val LocalMascotOccasion: ProvidableCompositionLocal<Occasions.Period?> = staticCompositionLocalOf { null }
 
 @Composable
-private fun mascotOccasion(): Occasions.Period = LocalMascotOccasion.current ?: Occasions.current()
+fun currentOccasion(): Occasions.Period = LocalMascotOccasion.current ?: CurrentOccasion.value
+
+/** A loading line that stays put across recompositions and is redrawn only when the occasion changes. */
+@Composable
+@StringRes
+fun rememberEasterEggProgressMsg(random: Random = Random): Int {
+    val occasion = currentOccasion()
+    return remember(occasion) { easterEggProgressMsg(occasion, random) }
+}
 
 private const val ALPHA_OPAQUE = 0xFF000000.toInt()
 
 private fun Color.rgb(): Int = toArgb() and 0xFFFFFF
 
-private fun resolveHat(hat: ButlerMascotMode.Hat, occasion: Occasions.Period): Int? {
+internal fun resolveHat(hat: ButlerMascotMode.Hat, occasion: Occasions.Period): Int? {
     return when (hat) {
         Hat.NO_HAT -> null
         Hat.PARTY -> R.drawable.mascot_hat_party
@@ -182,12 +193,12 @@ private fun Occasions.Period.suitColor(): Color? = when (this) {
 
 /** A picked color wins over the occasion's; null leaves him in the theme's own palette. */
 @Composable
-private fun mascotSuitColor(): Color? = LocalMascotSuitColor.current ?: mascotOccasion().suitColor()
+private fun mascotSuitColor(): Color? = LocalMascotSuitColor.current ?: currentOccasion().suitColor()
 
 /** What the mascot wears while nobody picked a suit color: the occasion's suit, else the theme's. */
 @Composable
 fun mascotDefaultSuitColor(): Color =
-    mascotOccasion().suitColor() ?: Color(MascotPalette.suitColor(isNight()) or ALPHA_OPAQUE)
+    currentOccasion().suitColor() ?: Color(MascotPalette.suitColor(isNight()) or ALPHA_OPAQUE)
 
 /** Butler's own clips, repainted for the dark theme. SD Maid's cameo is not his palette. */
 @Composable
@@ -195,7 +206,7 @@ private fun rememberButlerComposition(@androidx.annotation.RawRes resId: Int): L
     val context = LocalContext.current
     val night = isNight()
     val suit = mascotSuitColor()
-    val prop = MascotProp.forOccasion(mascotOccasion())
+    val prop = MascotProp.forOccasion(currentOccasion())
     return produceState<LottieComposition?>(null, resId, night, suit, prop) {
         value = loadComposition(context, resId, night, suit, prop)
     }.value
@@ -286,7 +297,7 @@ fun ButlerMascot(
     val showingCameo = cameoComposition != null && animatable.composition === cameoComposition
 
     // Butler's hat overlay is positioned for his head in a 512x512 frame, so it sits her visit out.
-    val hatDrawable = if (showingCameo) null else resolveHat(variant.hat, mascotOccasion())
+    val hatDrawable = if (showingCameo) null else resolveHat(variant.hat, currentOccasion())
 
     Box(modifier = modifier) {
         when (variant) {
@@ -326,7 +337,7 @@ fun ButlerMascot(
                     val context = LocalContext.current
                     val night = isNight()
                     val suit = mascotSuitColor()
-                    val prop = MascotProp.forOccasion(mascotOccasion())
+                    val prop = MascotProp.forOccasion(currentOccasion())
 
                     // Butler's clips are pure vector, but SD Maid's is built from raster layers and
                     // loadComposition() drops those - she renders as a lone coffee cup. Composing her
