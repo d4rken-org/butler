@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -86,6 +87,8 @@ fun rememberEasterEggProgressMsg(random: Random = Random): Int {
 }
 
 private const val ALPHA_OPAQUE = 0xFF000000.toInt()
+
+internal const val MASCOT_HAT_TEST_TAG = "common.mascot.hat"
 
 private fun Color.rgb(): Int = toArgb() and 0xFFFFFF
 
@@ -296,8 +299,14 @@ fun ButlerMascot(
     var cameoComposition by remember { mutableStateOf<LottieComposition?>(null) }
     val showingCameo = cameoComposition != null && animatable.composition === cameoComposition
 
+    // Keyed off what is on screen, like the cameo: the clip's last frame stays up after animate()
+    var hatOffComposition by remember { mutableStateOf<LottieComposition?>(null) }
+    val showingHatOff = variant is Animated.HatOff ||
+        (hatOffComposition != null && animatable.composition === hatOffComposition)
+
     // Butler's hat overlay is positioned for his head in a 512x512 frame, so it sits her visit out.
-    val hatDrawable = if (showingCameo) null else resolveHat(variant.hat, currentOccasion())
+    // In the hat-off clip he doffs his own hat, so the seasonal one sits that out too.
+    val hatDrawable = if (showingCameo || showingHatOff) null else resolveHat(variant.hat, currentOccasion())
 
     Box(modifier = modifier) {
         when (variant) {
@@ -379,6 +388,7 @@ fun ButlerMascot(
                                 // Load on demand, one at a time - parsing all upfront saturates the CPU during startup
                                 for (resId in randomCyclingSequences.random()) {
                                     val composition = loadComposition(context, resId, night, suit, prop) ?: continue
+                                    if (resId == R.raw.mascot_lottie_hatoff) hatOffComposition = composition
                                     animated = true
                                     animatable.animate(
                                         composition = composition,
@@ -510,7 +520,7 @@ fun ButlerMascot(
             Image(
                 painter = painterResource(id = hatDrawable),
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().testTag(MASCOT_HAT_TEST_TAG),
             )
         }
     }
