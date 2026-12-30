@@ -5,6 +5,7 @@ import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import eu.darken.butler.common.serialization.SerializationAppModule
+import eu.darken.butler.main.core.FakeUpgradeRepo.FakeInfo
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -12,13 +13,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import testhelpers.BaseTest
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
@@ -43,14 +48,20 @@ class CurriculumVitaeTest : BaseTest() {
 
     @Test
     fun `updateAppLaunch does not propagate stats failures`() {
+        val purchase = Instant.parse("2023-03-28T17:14:16Z")
         val vitae = CurriculumVitae(
             context = brokenPackageInfoContext(),
             appScope = appScope,
             json = SerializationAppModule().json(),
+            upgradeRepo = { FakeUpgradeRepo(infos = listOf(FakeInfo(isPro = true, upgradedAt = purchase))) },
         )
 
         val job = vitae.updateAppLaunch()
-        runBlocking { job.join() }
+        runBlocking {
+            job.join()
+            // The purchase date still lands without package info.
+            withTimeout(5.seconds) { vitae.installedAt.first() } shouldBe purchase
+        }
 
         job.isCompleted shouldBe true
         job.isCancelled shouldBe false

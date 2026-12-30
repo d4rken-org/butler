@@ -28,6 +28,7 @@ class CurriculumVitaeProHistoryTest : BaseTest() {
             context = ApplicationProvider.getApplicationContext(),
             appScope = CoroutineScope(Dispatchers.Unconfined),
             json = SerializationAppModule().json(),
+            upgradeRepo = { FakeUpgradeRepo() },
         )
 
         cv.proHistory() shouldBe CurriculumVitae.ProHistory(

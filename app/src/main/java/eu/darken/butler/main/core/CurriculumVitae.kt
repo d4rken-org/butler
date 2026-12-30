@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import eu.darken.butler.common.BuildConfigWrap
 import eu.darken.butler.common.coroutine.AppScope
@@ -20,17 +21,24 @@ import eu.darken.butler.common.debug.logging.asLog
 import eu.darken.butler.common.debug.logging.log
 import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.common.getPackageInfo
+import eu.darken.butler.upgrade.UpgradeRepo
 import io.github.z4kn4fein.semver.Version
 import io.github.z4kn4fein.semver.VersionFormatException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 @Singleton
@@ -38,6 +46,8 @@ class CurriculumVitae @Inject constructor(
     @ApplicationContext private val context: Context,
     @AppScope private val appScope: CoroutineScope,
     json: Json,
+    // Lazy: dependency cycle, counterpart UpgradeRepoGplay.
+    private val upgradeRepo: Lazy<UpgradeRepo>,
 ) {
 
     private val Context.dataStore by preferencesDataStore(name = "curriculum_vitae")
@@ -49,6 +59,7 @@ class CurriculumVitae @Inject constructor(
 
     private val _updateHistory = dataStore.createValue("stats.update.history", emptyList<String>(), json)
     private val _installedFirst = dataStore.createValue<Instant?>("stats.install.first", null, json)
+    val installedAt: Flow<Instant> = _installedFirst.flow.filterNotNull().filter { it > EPOCH }
     private val _launchedLast = dataStore.createValue<Instant?>("stats.launched.last", null, json)
     private val _launchedCount = dataStore.createValue("stats.launched.count", 0)
     private val _launchedCountBeta = dataStore.createValue("stats.launched.beta.count", 0)
@@ -68,6 +79,17 @@ class CurriculumVitae @Inject constructor(
         } catch (e: Exception) {
             reportStatsFailure("updateAppLaunch()", e)
         }
+        // Own coroutine and last, so no launch stat waits for Play to answer.
+        launch {
+            try {
+                val purchasedAt = purchasedAt(upgradeRepo.get().upgradeInfo, PURCHASE_LOOKUP_TIMEOUT)
+                if (purchasedAt != null) updateInstalledAt(purchasedAt)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                reportStatsFailure("updateInstalledAt(purchase)", e)
+            }
+        }
     }
 
     private fun reportStatsFailure(operation: String, e: Exception) {
@@ -80,15 +102,17 @@ class CurriculumVitae @Inject constructor(
         }
     }
 
-    private suspend fun updateInstalledAt() {
-        val installedAt = _installedFirst.value()
-        if (installedAt != null) {
-            log(TAG) { "Installed at: $installedAt" }
-            return
+    private suspend fun updateInstalledAt(purchasedAt: Instant? = null) {
+        val systemInstalledAt = try {
+            Instant.fromEpochMilliseconds(usPkgInfo.firstInstallTime)
+        } catch (e: Exception) {
+            log(TAG, WARN) { "firstInstallTime unavailable: ${e.asLog()}" }
+            null
         }
-        val newInstalledAt = usPkgInfo.firstInstallTime.let { Instant.fromEpochMilliseconds(it) }
-        log(TAG) { "Saving install time: $newInstalledAt" }
-        _installedFirst.value(newInstalledAt)
+        val (old, new) = _installedFirst.update { saved ->
+            resolveInstalledAt(saved, systemInstalledAt, purchasedAt)
+        }
+        log(TAG) { "Installed at: $new (was $old, system $systemInstalledAt, purchase $purchasedAt)" }
     }
 
     private suspend fun updateLaunchTime() {
@@ -222,6 +246,21 @@ class CurriculumVitae @Inject constructor(
 
     companion object {
         internal val TAG = logTag("Debug", "CurriculumVitae")
+
+        private val PURCHASE_LOOKUP_TIMEOUT = 5.seconds
+        private val EPOCH = Instant.fromEpochMilliseconds(0)
+
+        // Earliest known date wins: a reinstall resets firstInstallTime, but a restored backup or a
+        // Pro purchase proves the user was here before. Epoch 0 counts as unknown.
+        internal fun resolveInstalledAt(saved: Instant?, system: Instant?, purchase: Instant?): Instant? =
+            listOfNotNull(saved, system, purchase)
+                .filter { it > EPOCH }
+                .minOrNull()
+
+        // Waits for a settled answer, an unsettled Info can report non-Pro for a paying user (see
+        // UpgradeRepo.Info.isSettled). Null when Play doesn't answer in time; the next launch retries.
+        internal suspend fun purchasedAt(upgradeInfo: Flow<UpgradeRepo.Info>, timeout: Duration): Instant? =
+            withTimeoutOrNull(timeout) { upgradeInfo.first { it.isSettled } }?.upgradedAt
 
         // Tolerant of blank/corrupt/future enum names: an unknown stored value must behave like a
         // fresh baseline, not kill the update job or the recorder's history read.
