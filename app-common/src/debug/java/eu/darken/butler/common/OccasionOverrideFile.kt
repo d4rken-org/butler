@@ -10,7 +10,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
-/** Debug builds only: `adb shell 'echo HALLOWEEN > /sdcard/Android/data/<appId>/files/occasion-override'`. */
+/** Debug builds only: `adb shell 'f=/sdcard/Android/data/<appId>/files/occasion-override; echo HALLOWEEN > $f && chmod 644 $f'`. */
 internal object OccasionOverrideFile {
     private val TAG = logTag("Occasion", "Override")
     private const val FILENAME = "occasion-override"
