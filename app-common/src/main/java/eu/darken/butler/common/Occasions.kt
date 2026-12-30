@@ -15,11 +15,9 @@ object Occasions {
         NONE,
     }
 
-    private fun getOktoberfestStart(year: Int): LocalDate {
-        val septemberFirst = LocalDate.of(year, 9, 1)
-        val firstSaturday = septemberFirst.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY))
-        return firstSaturday.plusWeeks(2)
-    }
+    /** The first Saturday on or after Sep 16: Sep 21 2024, Sep 16 2028, Sep 22 2029. */
+    private fun getOktoberfestStart(year: Int): LocalDate =
+        LocalDate.of(year, 9, 16).with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY))
 
     private fun isInOktoberfestRange(today: LocalDate): Boolean {
         val start = getOktoberfestStart(today.year)
