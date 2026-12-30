@@ -70,8 +70,11 @@ or returns to the foreground. It holds one `Occasions.Period` name, case-insensi
 `ST_PATRICKS`, `APRIL_FOOLS`, `OKTOBERFEST`, `XMAS`, `NEW_YEAR`, or `NONE` for no occasion). A
 missing file, an empty one or an unknown name follows the calendar. Beta and release builds ignore it.
 
+The app has to have run once so its files dir exists. A file `adb shell` creates there can come out
+as `shell:ext_data_rw 660`, which the app can't read (EACCES), so make it world-readable:
+
 ```bash
-adb shell 'echo HALLOWEEN > /sdcard/Android/data/eu.darken.butler/files/occasion-override'
+adb shell 'f=/sdcard/Android/data/eu.darken.butler/files/occasion-override; echo HALLOWEEN > $f && chmod 644 $f'
 # leave and return to the app, then to clear:
 adb shell rm /sdcard/Android/data/eu.darken.butler/files/occasion-override
 ```
