@@ -264,8 +264,11 @@ class EditorWorkspaceConvertEncodingTest : BaseTest() {
 
             workspace.reloadFromDisk()
 
-            val reopened = workspace.awaitEditor { it.charset == Charsets.UTF_8 && it.currentContent == expected }
-            reopened.pendingReopen.shouldBeNull()
+            workspace.awaitEditor {
+                it.charset == Charsets.UTF_8 &&
+                    it.currentContent == expected &&
+                    it.pendingReopen == null
+            }
             workspace.performInsert("Z").shouldBeInstanceOf<EditorEngine.EditOutcome.Applied>()
         } finally {
             workspace.release()
