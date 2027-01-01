@@ -12,10 +12,8 @@ import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
 
 /**
- * The suit swap has to survive the artwork arriving in either theme's colors. The fills resolve
- * against the theme handed to the vector parser, which follows the system night configuration
- * rather than the resources the XML is read from, so a night themed mascot can reach [repainted]
- * carrying the night fills rather than the day ones the outfit map is keyed on.
+ * The suit swap has to work on artwork in either theme's colors: a night themed mascot reaches
+ * [repainted] carrying the night fills, not the day ones the outfit map is keyed on.
  */
 class MascotNightVectorRepaintTest : BaseTest() {
 
