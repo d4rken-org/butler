@@ -45,7 +45,9 @@ class MascotAnimatedRepaintTest : ComposeTest() {
             LottieCompositionCache.getInstance().get("mascot_lottie_wink_night") != null
         }
 
-        suit.value = Color(0xFF3D4A63)
+        // Applied before waiting, as a bare write from the test thread may never reach the composition
+        composeTestRule.runOnIdle { suit.value = Color(0xFF3D4A63) }
+        composeTestRule.waitForIdle()
 
         composeTestRule.waitUntil(TIMEOUT) {
             LottieCompositionCache.getInstance().get("mascot_lottie_wink_night_3d4a63") != null

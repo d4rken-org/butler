@@ -2,6 +2,7 @@ package eu.darken.butler.common.compose
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -89,16 +90,23 @@ class MascotOccasionTest : ComposeTest() {
         steamless.layers.none { it.name in MascotProp.STEAM_LAYERS } shouldBe true
     }
 
+    // A write from the test thread reaches the composition only once the snapshot change is applied,
+    // which waitUntil alone does not guarantee
+    private fun switchTo(occasion: MutableState<Period>, next: Period) {
+        composeTestRule.runOnIdle { occasion.value = next }
+        composeTestRule.waitForIdle()
+    }
+
     @Test
     fun `a mounted mascot follows the occasion`() {
         val occasion = mutableStateOf(Period.NONE)
         showDrink(occasion, mode = ThemeMode.DARK)
         awaitCached("mascot_lottie_drink_standalone_night")
 
-        occasion.value = Period.OKTOBERFEST
+        switchTo(occasion, Period.OKTOBERFEST)
         awaitCached("mascot_lottie_drink_standalone_night_stein")
 
-        occasion.value = Period.HALLOWEEN
+        switchTo(occasion, Period.HALLOWEEN)
         awaitCached("mascot_lottie_drink_standalone_night_b4530f_pumpkin")
     }
 
