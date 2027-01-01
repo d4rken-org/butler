@@ -7,7 +7,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import com.airbnb.lottie.LottieComposition
 import com.airbnb.lottie.model.LottieCompositionCache
@@ -62,31 +61,31 @@ class MascotOccasionTest : ComposeTest() {
     @Test
     fun `a prop alone loads on the day palette`() {
         showDrink(Period.OKTOBERFEST)
-        awaitCached("mascot_lottie_drink_standalone_day_stein")
+        awaitCached("mascot_lottie_drink_standalone_day_stein_hat_oktoberfest").hatKeyPaths().size shouldBe 1
     }
 
     @Test
     fun `a prop at night loads on the night palette`() {
         showDrink(Period.OKTOBERFEST, mode = ThemeMode.DARK)
-        awaitCached("mascot_lottie_drink_standalone_night_stein")
+        awaitCached("mascot_lottie_drink_standalone_night_stein_hat_oktoberfest")
     }
 
     @Test
     fun `halloween dresses him in orange`() {
         showDrink(Period.HALLOWEEN)
-        awaitCached("mascot_lottie_drink_standalone_day_b4530f_pumpkin")
+        awaitCached("mascot_lottie_drink_standalone_day_b4530f_pumpkin_hat_halloween")
     }
 
     @Test
     fun `a picked suit wins over the occasion's`() {
         showDrink(Period.HALLOWEEN, suit = Color(0xFF3D4A63))
-        awaitCached("mascot_lottie_drink_standalone_day_3d4a63_pumpkin")
+        awaitCached("mascot_lottie_drink_standalone_day_3d4a63_pumpkin_hat_halloween")
     }
 
     @Test
     fun `cold props leave the steam out`() {
         showDrink(Period.OKTOBERFEST)
-        val steamless = awaitCached("mascot_lottie_drink_standalone_day_stein")
+        val steamless = awaitCached("mascot_lottie_drink_standalone_day_stein_hat_oktoberfest")
         steamless.layers.none { it.name in MascotProp.STEAM_LAYERS } shouldBe true
     }
 
@@ -104,10 +103,10 @@ class MascotOccasionTest : ComposeTest() {
         awaitCached("mascot_lottie_drink_standalone_night")
 
         switchTo(occasion, Period.OKTOBERFEST)
-        awaitCached("mascot_lottie_drink_standalone_night_stein")
+        awaitCached("mascot_lottie_drink_standalone_night_stein_hat_oktoberfest")
 
         switchTo(occasion, Period.HALLOWEEN)
-        awaitCached("mascot_lottie_drink_standalone_night_b4530f_pumpkin")
+        awaitCached("mascot_lottie_drink_standalone_night_b4530f_pumpkin_hat_halloween")
     }
 
     @Test
@@ -166,12 +165,12 @@ class MascotOccasionTest : ComposeTest() {
 
         composeTestRule.runOnIdle { CurrentOccasion.set(Period.OKTOBERFEST) }
         composeTestRule.waitForIdle()
-        awaitCached("mascot_lottie_drink_standalone_night_stein")
+        awaitCached("mascot_lottie_drink_standalone_night_stein_hat_oktoberfest")
     }
 
-    private fun showPinned(variant: ButlerMascotMode, occasion: Period) {
+    private fun showPinned(variant: ButlerMascotMode, occasion: Period, mode: ThemeMode = ThemeMode.LIGHT) {
         composeTestRule.setContent {
-            PreviewWrapper(theme = ThemeState(mode = ThemeMode.LIGHT)) {
+            PreviewWrapper(theme = ThemeState(mode = mode)) {
                 CompositionLocalProvider(LocalMascotOccasion provides occasion) {
                     ButlerMascot(modifier = Modifier.size(96.dp), variant = variant)
                 }
@@ -180,19 +179,20 @@ class MascotOccasionTest : ComposeTest() {
     }
 
     @Test
-    fun `the hat-off clip shows no seasonal hat but keeps the occasion's suit`() {
+    fun `the hat-off clip doffs the seasonal hat and keeps the occasion's suit`() {
         showPinned(ButlerMascotMode.Animated.HatOff(loop = false), Period.HALLOWEEN)
-        awaitCached("mascot_lottie_hatoff_day_b4530f")
-
-        composeTestRule.onNodeWithTag(MASCOT_HAT_TEST_TAG, useUnmergedTree = true).assertDoesNotExist()
+        awaitCached("mascot_lottie_hatoff_day_b4530f_hat_halloween").hatKeyPaths().size shouldBe 1
     }
 
     @Test
-    fun `other clips keep the seasonal hat`() {
-        showPinned(ButlerMascotMode.Animated.Drink(loop = false, standalone = true), Period.HALLOWEEN)
-        awaitCached("mascot_lottie_drink_standalone_day_b4530f_pumpkin")
-
-        composeTestRule.onNodeWithTag(MASCOT_HAT_TEST_TAG, useUnmergedTree = true).assertExists()
+    fun `an explicit bowler ignores the occasion`() {
+        showPinned(
+            ButlerMascotMode.Animated.Wink(loop = false, hat = ButlerMascotMode.Hat.NO_HAT),
+            Period.XMAS,
+            mode = ThemeMode.DARK,
+        )
+        awaitCached("mascot_lottie_wink_night").hatKeyPaths().size shouldBe 0
+        LottieCompositionCache.getInstance().get("mascot_lottie_wink_night_hat_xmas") shouldBe null
     }
 
     companion object {

@@ -103,7 +103,13 @@ class MascotPropTest : BaseTest() {
             .toSet()
 
     private fun dressedDrink(night: Boolean, suit: Color?, prop: MascotProp?): Set<Int> = colorsIn(
-        dressClip(rawJson(R.raw.mascot_lottie_drink_standalone), mascotOutfit(night, suit), prop) { rawJson(it) }
+        dressClip(
+            R.raw.mascot_lottie_drink_standalone,
+            rawJson(R.raw.mascot_lottie_drink_standalone),
+            mascotOutfit(night, suit),
+            prop,
+            hat = null,
+        ) { rawJson(it) }
     )
 
     @Test

@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
@@ -30,9 +31,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.preferredFrameRate
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.contentDescription
@@ -88,26 +87,25 @@ fun rememberEasterEggProgressMsg(random: Random = Random): Int {
 
 private const val ALPHA_OPAQUE = 0xFF000000.toInt()
 
-internal const val MASCOT_HAT_TEST_TAG = "common.mascot.hat"
-
 private fun Color.rgb(): Int = toArgb() and 0xFFFFFF
 
-internal fun resolveHat(hat: ButlerMascotMode.Hat, occasion: Occasions.Period): Int? {
+/** The seasonal hat he wears instead of his bowler, or null for the bowler. */
+internal fun resolveHat(hat: ButlerMascotMode.Hat, occasion: Occasions.Period): MascotHat? {
     return when (hat) {
         Hat.NO_HAT -> null
-        Hat.PARTY -> R.drawable.mascot_hat_party
-        Hat.XMAS -> R.drawable.mascot_hat_xmas
-        Hat.HALLOWEEN -> R.drawable.mascot_hat_halloween
-        Hat.ST_PATRICKS -> R.drawable.mascot_hat_stpatricks
-        Hat.APRIL_FOOLS -> R.drawable.mascot_hat_aprilfools
-        Hat.OKTOBERFEST -> R.drawable.mascot_hat_oktoberfest
+        Hat.PARTY -> MascotHat.PARTY
+        Hat.XMAS -> MascotHat.XMAS
+        Hat.HALLOWEEN -> MascotHat.HALLOWEEN
+        Hat.ST_PATRICKS -> MascotHat.ST_PATRICKS
+        Hat.APRIL_FOOLS -> MascotHat.APRIL_FOOLS
+        Hat.OKTOBERFEST -> MascotHat.OKTOBERFEST
         Hat.AUTO -> when (occasion) {
-            Occasions.Period.HALLOWEEN -> R.drawable.mascot_hat_halloween
-            Occasions.Period.ST_PATRICKS -> R.drawable.mascot_hat_stpatricks
-            Occasions.Period.APRIL_FOOLS -> R.drawable.mascot_hat_aprilfools
-            Occasions.Period.OKTOBERFEST -> R.drawable.mascot_hat_oktoberfest
-            Occasions.Period.XMAS -> R.drawable.mascot_hat_xmas
-            Occasions.Period.NEW_YEAR -> R.drawable.mascot_hat_party
+            Occasions.Period.HALLOWEEN -> MascotHat.HALLOWEEN
+            Occasions.Period.ST_PATRICKS -> MascotHat.ST_PATRICKS
+            Occasions.Period.APRIL_FOOLS -> MascotHat.APRIL_FOOLS
+            Occasions.Period.OKTOBERFEST -> MascotHat.OKTOBERFEST
+            Occasions.Period.XMAS -> MascotHat.XMAS
+            Occasions.Period.NEW_YEAR -> MascotHat.PARTY
             Occasions.Period.NONE -> null
         }
     }
@@ -146,10 +144,11 @@ private suspend fun loadComposition(
     night: Boolean = false,
     suit: Color? = null,
     prop: MascotProp? = null,
+    hat: MascotHat? = null,
 ): LottieComposition? = withContext(Dispatchers.Default) {
     val outfit = mascotOutfit(night, suit)
     val swap = prop?.takeIf { resId in MascotProp.DRINK_CLIPS }
-    if (outfit == null && swap == null) {
+    if (outfit == null && swap == null && hat == null) {
         return@withContext LottieCompositionFactory.fromRawResSync(context, resId).value
     }
 
@@ -159,11 +158,12 @@ private suspend fun loadComposition(
         append(if (night) "_night" else "_day")
         suit?.let { append("_%06x".format(it.rgb())) }
         swap?.let { append("_${it.name.lowercase()}") }
+        hat?.let { append("_hat_${it.name.lowercase()}") }
     }
     val cached = LottieCompositionCache.getInstance().get(cacheKey)
     if (cached != null) return@withContext cached
 
-    val json = dressClip(context.rawText(resId), outfit, swap) { context.rawText(it) }
+    val json = dressClip(resId, context.rawText(resId), outfit, swap, hat) { context.rawText(it) }
     LottieCompositionFactory.fromJsonStringSync(json, cacheKey).value
 }
 
@@ -174,11 +174,19 @@ internal fun mascotOutfit(night: Boolean, suit: Color?): Map<Int, Int>? = when {
     else -> null
 }
 
-internal fun dressClip(clip: String, outfit: Map<Int, Int>?, prop: MascotProp?, readRaw: (Int) -> String): String {
+internal fun dressClip(
+    @androidx.annotation.RawRes clipId: Int,
+    clip: String,
+    outfit: Map<Int, Int>?,
+    prop: MascotProp?,
+    hat: MascotHat?,
+    readRaw: (Int) -> String,
+): String {
     var json = clip
     if (outfit != null) json = MascotPalette.recolor(json, outfit)
-    // Last, so no outfit repaint can reach the prop's own colors
+    // Last, so no outfit repaint can reach the prop's or the hat's own colors
     if (prop != null) json = MascotProp.swap(json, readRaw(prop.shapes), prop.steaming)
+    if (hat != null) json = MascotHat.swap(json, readRaw(hat.shapes), inFront = clipId in MascotHat.HAT_IN_FRONT_CLIPS)
     return json
 }
 
@@ -205,13 +213,16 @@ fun mascotDefaultSuitColor(): Color =
 
 /** Butler's own clips, repainted for the dark theme. SD Maid's cameo is not his palette. */
 @Composable
-private fun rememberButlerComposition(@androidx.annotation.RawRes resId: Int): LottieComposition? {
+private fun rememberButlerComposition(
+    @androidx.annotation.RawRes resId: Int,
+    hat: MascotHat?,
+): LottieComposition? {
     val context = LocalContext.current
     val night = isNight()
     val suit = mascotSuitColor()
     val prop = MascotProp.forOccasion(currentOccasion())
-    return produceState<LottieComposition?>(null, resId, night, suit, prop) {
-        value = loadComposition(context, resId, night, suit, prop)
+    return produceState<LottieComposition?>(null, resId, night, suit, prop, hat) {
+        value = loadComposition(context, resId, night, suit, prop, hat)
     }.value
 }
 
@@ -225,7 +236,7 @@ private fun rememberButlerComposition(@androidx.annotation.RawRes resId: Int): L
  * A picked suit color repaints the resolved fills itself, on whichever baseline they arrive in.
  */
 @Composable
-private fun mascotVector(@DrawableRes resId: Int): ImageVector {
+private fun mascotVector(@DrawableRes resId: Int, hat: MascotHat?): ImageVector {
     val context = LocalContext.current
     val night = isNight()
     val suit = mascotSuitColor()
@@ -238,13 +249,18 @@ private fun mascotVector(@DrawableRes resId: Int): ImageVector {
         }
         context.createConfigurationContext(config).resources
     }
-    return remember(resources, resId, suit) {
-        val vector = ImageVector.vectorResource(context.theme, resources, resId)
-        when (suit) {
-            null -> vector
-            else -> vector.repainted(MascotPalette.ramp(suit.rgb(), night))
-        }
+    return remember(resources, resId, suit, hat) {
+        ImageVector.vectorResource(context.theme, resources, resId).dressed(
+            outfit = suit?.let { MascotPalette.ramp(it.rgb(), night) },
+            hat = hat?.let { ImageVector.vectorResource(context.theme, resources, it.vector) },
+        )
     }
+}
+
+internal fun ImageVector.dressed(outfit: Map<Int, Int>?, hat: ImageVector?): ImageVector {
+    val repainted = outfit?.let { repainted(it) } ?: this
+    // After the repaint, so no outfit can reach the hat's own colors
+    return hat?.let { repainted.withHat(it) } ?: repainted
 }
 
 /** Rebuilds the vector with the outfit fills swapped, carrying every other path property over. */
@@ -266,25 +282,27 @@ internal fun ImageVector.repainted(outfit: Map<Int, Int>): ImageVector {
         val repainted = (path.fill as? SolidColor)
             ?.let { palette[it.value.rgb()] }
             ?.let { SolidColor(Color(it or ALPHA_OPAQUE)) }
-        builder.addPath(
-            pathData = path.pathData,
-            pathFillType = path.pathFillType,
-            name = path.name,
-            fill = repainted ?: path.fill,
-            fillAlpha = path.fillAlpha,
-            stroke = path.stroke,
-            strokeAlpha = path.strokeAlpha,
-            strokeLineWidth = path.strokeLineWidth,
-            strokeLineCap = path.strokeLineCap,
-            strokeLineJoin = path.strokeLineJoin,
-            strokeLineMiter = path.strokeLineMiter,
-            trimPathStart = path.trimPathStart,
-            trimPathEnd = path.trimPathEnd,
-            trimPathOffset = path.trimPathOffset,
-        )
+        builder.addCopy(path, fill = repainted ?: path.fill)
     }
     return builder.build()
 }
+
+internal fun ImageVector.Builder.addCopy(path: VectorPath, fill: Brush? = path.fill) = addPath(
+    pathData = path.pathData,
+    pathFillType = path.pathFillType,
+    name = path.name,
+    fill = fill,
+    fillAlpha = path.fillAlpha,
+    stroke = path.stroke,
+    strokeAlpha = path.strokeAlpha,
+    strokeLineWidth = path.strokeLineWidth,
+    strokeLineCap = path.strokeLineCap,
+    strokeLineJoin = path.strokeLineJoin,
+    strokeLineMiter = path.strokeLineMiter,
+    trimPathStart = path.trimPathStart,
+    trimPathEnd = path.trimPathEnd,
+    trimPathOffset = path.trimPathOffset,
+)
 
 @Composable
 fun ButlerMascot(
@@ -294,19 +312,12 @@ fun ButlerMascot(
 ) {
     // SD Maid drops by via MascotCameo. The animatable keeps rendering its last composition after
     // animate() returns, so her styling has to key off what is on screen rather than off a flag the
-    // cycle clears - otherwise Butler's hat and scaling snap back over her still-visible last frame.
+    // cycle clears - otherwise Butler's scaling snaps back over her still-visible last frame.
     val animatable = rememberLottieAnimatable()
     var cameoComposition by remember { mutableStateOf<LottieComposition?>(null) }
     val showingCameo = cameoComposition != null && animatable.composition === cameoComposition
 
-    // Keyed off what is on screen, like the cameo: the clip's last frame stays up after animate()
-    var hatOffComposition by remember { mutableStateOf<LottieComposition?>(null) }
-    val showingHatOff = variant is Animated.HatOff ||
-        (hatOffComposition != null && animatable.composition === hatOffComposition)
-
-    // Butler's hat overlay is positioned for his head in a 512x512 frame, so it sits her visit out.
-    // In the hat-off clip he doffs his own hat, so the seasonal one sits that out too.
-    val hatDrawable = if (showingCameo || showingHatOff) null else resolveHat(variant.hat, currentOccasion())
+    val hat = resolveHat(variant.hat, currentOccasion())
 
     Box(modifier = modifier) {
         when (variant) {
@@ -317,7 +328,8 @@ fun ButlerMascot(
                     is Static.Happy -> R.drawable.mascot_happy
                     is Static.Sad -> R.drawable.mascot_sad
                     is Static.Ko -> R.drawable.mascot_ko
-                }
+                },
+                hat = hat,
             ),
             contentDescription = contentDescription ?: stringResource(R.string.butler_mascot_description),
             modifier = Modifier.fillMaxSize(),
@@ -362,7 +374,7 @@ fun ButlerMascot(
                         }
                     }
 
-                    LaunchedEffect(variant, userActivity, night, suit, prop) {
+                    LaunchedEffect(variant, userActivity, night, suit, prop, hat) {
                         val isUserActive = userActivity.isActive(MASCOT_IDLE_AFTER)
                         while (currentCoroutineContext().isActive) {
                             // A Lottie frame invalidates the whole Compose view, so an unattended
@@ -387,8 +399,8 @@ fun ButlerMascot(
                             if (!animated) {
                                 // Load on demand, one at a time - parsing all upfront saturates the CPU during startup
                                 for (resId in randomCyclingSequences.random()) {
-                                    val composition = loadComposition(context, resId, night, suit, prop) ?: continue
-                                    if (resId == R.raw.mascot_lottie_hatoff) hatOffComposition = composition
+                                    val composition = loadComposition(context, resId, night, suit, prop, hat)
+                                        ?: continue
                                     animated = true
                                     animatable.animate(
                                         composition = composition,
@@ -416,7 +428,7 @@ fun ButlerMascot(
                         )
                     } else {
                         Image(
-                            imageVector = mascotVector(R.drawable.mascot_normal),
+                            imageVector = mascotVector(R.drawable.mascot_normal, hat),
                             contentDescription = animatedDescription,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -425,7 +437,7 @@ fun ButlerMascot(
 
                 is Animated.Sleep -> when (variant) {
                     is Animated.Sleep.EyesClose -> {
-                        val composition = rememberButlerComposition(R.raw.mascot_lottie_sleep_sleeping)
+                        val composition = rememberButlerComposition(R.raw.mascot_lottie_sleep_sleeping, hat)
                         LottieAnimation(
                             composition = composition,
                             modifier = semanticsModifier,
@@ -435,7 +447,7 @@ fun ButlerMascot(
                     }
 
                     is Animated.Sleep.Snoring -> {
-                        val composition = rememberButlerComposition(R.raw.mascot_lottie_sleep_snoring)
+                        val composition = rememberButlerComposition(R.raw.mascot_lottie_sleep_snoring, hat)
                         LottieAnimation(
                             composition = composition,
                             modifier = semanticsModifier,
@@ -445,7 +457,7 @@ fun ButlerMascot(
                     }
 
                     is Animated.Sleep.WakeUp -> {
-                        val composition = rememberButlerComposition(R.raw.mascot_lottie_sleep_waking)
+                        val composition = rememberButlerComposition(R.raw.mascot_lottie_sleep_waking, hat)
                         LottieAnimation(
                             composition = composition,
                             modifier = semanticsModifier,
@@ -459,13 +471,17 @@ fun ButlerMascot(
                     val composition = when (variant) {
                         // Her clip carries raster layers, which only the RawRes spec loads
                         is Animated.Cameo -> rememberLottieComposition(RawRes(R.raw.mascot_lottie_cameo_sdmaid)).value
-                        is Animated.Wink -> rememberButlerComposition(R.raw.mascot_lottie_wink)
-                        is Animated.Greeting -> rememberButlerComposition(R.raw.mascot_lottie_greeting)
+                        is Animated.Wink -> rememberButlerComposition(R.raw.mascot_lottie_wink, hat)
+                        is Animated.Greeting -> rememberButlerComposition(R.raw.mascot_lottie_greeting, hat)
                         is Animated.Drink -> rememberButlerComposition(
-                            if (variant.standalone) R.raw.mascot_lottie_drink_standalone else R.raw.mascot_lottie_drink
+                            if (variant.standalone) R.raw.mascot_lottie_drink_standalone else R.raw.mascot_lottie_drink,
+                            hat,
                         )
-                        is Animated.HatOff -> rememberButlerComposition(R.raw.mascot_lottie_hatoff)
-                        is Animated.MoustacheStroke -> rememberButlerComposition(R.raw.mascot_lottie_moustache_stroke)
+                        is Animated.HatOff -> rememberButlerComposition(R.raw.mascot_lottie_hatoff, hat)
+                        is Animated.MoustacheStroke -> rememberButlerComposition(
+                            R.raw.mascot_lottie_moustache_stroke,
+                            hat,
+                        )
                         is Animated.Sleep -> error("Handled above")
                         is Animated.RandomCycling -> error("Handled above")
                     }
@@ -506,7 +522,7 @@ fun ButlerMascot(
                         )
                     } else {
                         Image(
-                            imageVector = mascotVector(R.drawable.mascot_normal),
+                            imageVector = mascotVector(R.drawable.mascot_normal, hat),
                             contentDescription = animatedDescription,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -515,14 +531,6 @@ fun ButlerMascot(
             }
         }
     }
-
-        if (hatDrawable != null) {
-            Image(
-                painter = painterResource(id = hatDrawable),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize().testTag(MASCOT_HAT_TEST_TAG),
-            )
-        }
     }
 }
 
