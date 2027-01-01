@@ -227,32 +227,28 @@ internal fun rememberButlerComposition(
 }
 
 /**
- * The mascot drawables resolve `@color/mascot_*` out of `values-night`, which the platform picks by
- * the configuration's night bit. Butler's own theme setting does not reach that bit - the app runs
- * on plain ComponentActivity, so nothing creates the AppCompat delegate that would apply it - which
- * would leave a user on "dark theme, light system" with the day palette on a dark ground. Handing
- * the parser resources configured from [isNight] instead settles it the same way the clips do.
- *
- * A picked suit color repaints the resolved fills itself, on whichever baseline they arrive in.
+ * Theme and resources both come from a context configured from [isNight], so the drawables follow
+ * Butler's theme where the system's night mode disagrees (MascotStaticThemeTest). A picked suit
+ * color then repaints the resolved fills.
  */
 @Composable
-private fun mascotVector(@DrawableRes resId: Int, hat: MascotHat?): ImageVector {
+internal fun mascotVector(@DrawableRes resId: Int, hat: MascotHat?): ImageVector {
     val context = LocalContext.current
     val night = isNight()
     val suit = mascotSuitColor()
-    val resources = remember(context, night, suit) {
+    val configured = remember(context, night) {
         val config = Configuration(context.resources.configuration).apply {
             uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or when {
                 night -> Configuration.UI_MODE_NIGHT_YES
                 else -> Configuration.UI_MODE_NIGHT_NO
             }
         }
-        context.createConfigurationContext(config).resources
+        context.createConfigurationContext(config)
     }
-    return remember(resources, resId, suit, hat) {
-        ImageVector.vectorResource(context.theme, resources, resId).dressed(
+    return remember(configured, resId, suit, hat) {
+        ImageVector.vectorResource(configured.theme, configured.resources, resId).dressed(
             outfit = suit?.let { MascotPalette.ramp(it.rgb(), night) },
-            hat = hat?.let { ImageVector.vectorResource(context.theme, resources, it.vector) },
+            hat = hat?.let { ImageVector.vectorResource(configured.theme, configured.resources, it.vector) },
         )
     }
 }

@@ -62,10 +62,9 @@ internal object MascotPalette {
     }
 
     /**
-     * [outfit] plus a night-keyed alias of every slot. The artwork's fills resolve against the
-     * theme handed to the vector parser, and that theme follows the system night configuration
-     * rather than the resources the XML is read from, so the repaint can be handed either
-     * baseline's fills. [DAY] and [NIGHT]'s values are disjoint, so one map can answer for both.
+     * [outfit] plus a night-keyed alias of every slot, so the repaint also works on the night
+     * artwork's fills, which arrive in [NIGHT]'s colors. [DAY] and [NIGHT]'s values are disjoint,
+     * so one map can answer for both.
      */
     fun rampForEitherBaseline(outfit: Map<Int, Int>): Map<Int, Int> =
         outfit + NIGHT.entries.associate { (dayColor, nightColor) -> nightColor to outfit.getValue(dayColor) }
