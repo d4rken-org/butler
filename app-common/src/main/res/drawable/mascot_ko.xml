@@ -23,6 +23,7 @@
         android:fillColor="@color/mascot_green"
         android:fillType="evenOdd" />
     <path
+        android:name="bowler"
         android:pathData="M221.22,84.55l-75.45,53.62c-7.67,5.45 -18.37,3.75 -23.9,-3.79l-0.38,-0.51c-5.53,-7.54 -3.8,-18.07 3.87,-23.52l1.41,-1 -0.45,-0.61c-9.81,-13.37 -6.74,-32.04 6.86,-41.7l23.41,-16.63c13.6,-9.66 32.57,-6.65 42.37,6.72l0.45,0.61 1.41,-1c7.67,-5.45 18.37,-3.75 23.9,3.79l0.38,0.51c5.53,7.54 3.8,18.07 -3.87,23.52Z"
         android:fillColor="@color/mascot_suit"
         android:fillType="evenOdd" />
