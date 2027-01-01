@@ -2,7 +2,6 @@ package eu.darken.butler.main.core
 
 import eu.darken.butler.main.core.CurriculumVitae.Companion.purchasedAt
 import eu.darken.butler.main.core.CurriculumVitae.Companion.resolveInstalledAt
-import eu.darken.butler.main.core.FakeUpgradeRepo.FakeInfo
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
@@ -10,6 +9,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
+import testhelpers.entitlement.TestEntitlement
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -55,25 +55,25 @@ class CurriculumVitaeInstallDateTest : BaseTest() {
     }
 
     @Test
-    fun `purchase date comes from the first settled info`() = runTest {
-        val infos = flowOf(
-            FakeInfo(isPro = false, isSettled = false),
-            FakeInfo(isPro = true, isSettled = true, upgradedAt = purchase),
+    fun `purchase date comes from the first settled view`() = runTest {
+        val views = flowOf(
+            TestEntitlement.loadingView(),
+            TestEntitlement.proView(upgradedAtMs = purchase.toEpochMilliseconds()),
         )
-        purchasedAt(infos, 5.seconds) shouldBe purchase
+        purchasedAt(views, 5.seconds) shouldBe purchase
     }
 
     @Test
-    fun `no settled info in time gives no purchase date`() = runTest {
-        val infos = flow {
-            emit(FakeInfo(isPro = false, isSettled = false))
+    fun `no settled view in time gives no purchase date`() = runTest {
+        val views = flow {
+            emit(TestEntitlement.loadingView())
             awaitCancellation()
         }
-        purchasedAt(infos, 5.seconds) shouldBe null
+        purchasedAt(views, 5.seconds) shouldBe null
     }
 
     @Test
     fun `settled free user has no purchase date`() = runTest {
-        purchasedAt(flowOf(FakeInfo(isPro = false)), 5.seconds) shouldBe null
+        purchasedAt(flowOf(TestEntitlement.freeView()), 5.seconds) shouldBe null
     }
 }

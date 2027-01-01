@@ -2,17 +2,15 @@ package eu.darken.butler.main.core
 
 import eu.darken.butler.common.coroutine.AppScope
 import eu.darken.butler.common.theming.ThemeState
-import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.entitlement.ProDisplay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -24,30 +22,26 @@ import javax.inject.Singleton
 class AppTheme @Inject constructor(
     @AppScope appScope: CoroutineScope,
     generalSettings: GeneralSettings,
-    upgradeRepo: UpgradeRepo,
+    proDisplay: ProDisplay,
 ) {
     val state: StateFlow<ThemeState> = combine(
         generalSettings.themeState,
-        upgradeRepo.upgradeInfo.map { it.isPro }.distinctUntilChanged(),
+        proDisplay.views.map { it.entitlement.isPro }.distinctUntilChanged(),
     ) { stored, isPro -> effectiveTheme(stored, isPro) }
         .stateIn(
             appScope,
             SharingStarted.Eagerly,
-            // The first activity is themed from this before any flow runs. The first answer is a local
-            // read (FOSS cache, Play grace cache), so wait for it briefly rather than guess either way.
+            // The first activity is themed from this before any flow runs. firstFrame() waits only
+            // for the local history read, bounded, rather than guessing either way.
             effectiveTheme(
                 generalSettings.themeStateBlocking,
-                runBlocking { withTimeoutOrNull(FIRST_ANSWER_MS) { upgradeRepo.upgradeInfo.first().isPro } } ?: false,
+                runBlocking { proDisplay.firstFrame() }.entitlement.isPro,
             ),
         )
 
     /** For callers that can't suspend: activity creation, preview capture, cache keys. */
     val current: ThemeState
         get() = state.value
-
-    private companion object {
-        const val FIRST_ANSWER_MS = 500L
-    }
 }
 
 fun effectiveTheme(stored: ThemeState, isPro: Boolean): ThemeState =

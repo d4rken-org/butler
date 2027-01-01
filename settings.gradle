@@ -12,7 +12,10 @@ dependencyResolutionManagement {
         mavenCentral()
         maven {
             url = uri("https://jitpack.io")
-            content { includeGroup("com.github.d4rken-org.porter-api") }
+            content {
+                includeGroup("com.github.d4rken-org.porter-api")
+                includeGroup("com.github.d4rken-org.entitlement")
+            }
         }
     }
 }

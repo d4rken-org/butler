@@ -1,39 +1,55 @@
 package eu.darken.butler.upgrade.ui
 
 import android.app.Activity
-import com.android.billingclient.api.Purchase
 import eu.darken.butler.common.WebpageTool
 import eu.darken.butler.common.navigation.NavEvent
-import eu.darken.butler.upgrade.core.OurSku
-import eu.darken.butler.upgrade.core.UpgradeRepoGplay
-import eu.darken.butler.upgrade.core.billing.BillingData
-import eu.darken.butler.upgrade.core.billing.GplayServiceUnavailableException
-import eu.darken.butler.upgrade.core.billing.OfferUnavailableBillingException
-import eu.darken.butler.upgrade.core.billing.PendingPurchaseBillingException
-import eu.darken.butler.upgrade.core.billing.Sku
 import eu.darken.butler.main.ui.settings.DestinationSettingsContactForm
+import eu.darken.butler.upgrade.core.ButlerProducts
+import eu.darken.butler.upgrade.core.FakePlayBilling
+import eu.darken.butler.upgrade.core.billing.BillingFailureException
+import eu.darken.butler.upgrade.core.billing.GplayBillingUnavailableException
+import eu.darken.butler.upgrade.core.billing.GplayServiceUnavailableException
+import eu.darken.butler.upgrade.core.billing.InternalBillingException
+import eu.darken.butler.upgrade.core.billing.ItemAlreadyOwnedBillingException
+import eu.darken.butler.upgrade.core.billing.NetworkBillingException
+import eu.darken.butler.upgrade.core.billing.OfferUnavailableBillingException
+import eu.darken.entitlement.Entitlement
+import eu.darken.entitlement.FreeBasis
+import eu.darken.entitlement.EntitlementView
+import eu.darken.entitlement.Offer
+import eu.darken.entitlement.OwnedPurchase
+import eu.darken.entitlement.PendingPayment
+import eu.darken.entitlement.ProBasis
+import eu.darken.entitlement.ProProduct
+import eu.darken.entitlement.Source
+import eu.darken.entitlement.play.BillingFailure
+import eu.darken.entitlement.play.BusyState
+import eu.darken.entitlement.play.LaunchResult
+import eu.darken.entitlement.play.OffersResult
+import eu.darken.entitlement.play.ProductOffer
+import eu.darken.entitlement.play.PurchaseCheck
+import eu.darken.entitlement.play.PurchaseOutcome
+import eu.darken.entitlement.play.RestoreResult
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
-import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
-import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
@@ -45,6 +61,7 @@ import testhelpers.BaseTest
 import testhelpers.TestApplication
 import testhelpers.coroutine.TestDispatcherProvider
 import testhelpers.coroutine.runTest2
+import testhelpers.entitlement.TestEntitlement
 import kotlin.time.Duration.Companion.hours
 
 @RunWith(RobolectricTestRunner::class)
@@ -67,17 +84,11 @@ class UpgradeViewModelTest : BaseTest() {
     fun `service timeout becomes unavailable state and error event instead of crashing`() = runTest2(
         context = testDispatcher,
     ) {
-        val repo = mockRepo()
-        coEvery { repo.querySkus(OurSku.Iap.PRO_UPGRADE) } coAnswers {
-            delay(20_000) // longer than the 15s SKU query timeout
-            emptyList()
-        }
-        coEvery { repo.querySkus(OurSku.Sub.PRO_UPGRADE) } coAnswers {
-            delay(20_000)
-            emptyList()
+        val billing = FakePlayBilling().apply {
+            offersAnswer = { OffersResult.Failed(BillingFailure.Timeout) }
         }
 
-        val vm = buildVm(repo)
+        val vm = buildVm(billing)
 
         val unavailableState = async {
             vm.state.first { it is UpgradeUiState.Unavailable }
@@ -90,8 +101,7 @@ class UpgradeViewModelTest : BaseTest() {
         forwardedError.await().shouldBeInstanceOf<GplayServiceUnavailableException>()
         vm.state.value.shouldBeInstanceOf<UpgradeUiState.Unavailable>()
 
-        coVerify(exactly = 1) { repo.querySkus(OurSku.Iap.PRO_UPGRADE) }
-        coVerify(exactly = 1) { repo.querySkus(OurSku.Sub.PRO_UPGRADE) }
+        billing.offersCalls shouldBe 1
     }
 
     @Test
@@ -100,13 +110,14 @@ class UpgradeViewModelTest : BaseTest() {
     ) {
         // The first-ever billing query after Play sign-in measured 8.5s on-device: the old 5s
         // timeout turned that healthy store into a false "Play unavailable".
-        val repo = mockRepo()
-        coEvery { repo.querySkus(any()) } coAnswers {
-            delay(9_000)
-            emptyList()
+        val billing = FakePlayBilling().apply {
+            offersAnswer = {
+                delay(9_000)
+                OffersResult.Loaded(emptyList(), emptyList())
+            }
         }
 
-        val vm = buildVm(repo)
+        val vm = buildVm(billing)
 
         val loaded = async { vm.state.first { it is UpgradeUiState.Loaded } }
         advanceUntilIdle()
@@ -118,14 +129,17 @@ class UpgradeViewModelTest : BaseTest() {
     fun `retry recovers the screen after a full unavailable episode`() = runTest2(
         context = testDispatcher,
     ) {
-        val repo = mockRepo()
-        var calls = 0
-        coEvery { repo.querySkus(any()) } coAnswers {
-            // First generation (both product types) fails; the retried generation succeeds.
-            if (calls++ < 2) throw GplayServiceUnavailableException(RuntimeException("Play hiccup"))
-            emptyList()
+        val billing = FakePlayBilling().apply {
+            // The first generation fails; the retried generation succeeds.
+            offersAnswer = {
+                if (offersCalls < 2) {
+                    OffersResult.Failed(BillingFailure.ServiceUnavailable)
+                } else {
+                    OffersResult.Loaded(emptyList(), emptyList())
+                }
+            }
         }
-        val vm = buildVm(repo)
+        val vm = buildVm(billing)
 
         val unavailable = async { vm.state.first { it is UpgradeUiState.Unavailable } }
         advanceUntilIdle()
@@ -137,7 +151,7 @@ class UpgradeViewModelTest : BaseTest() {
         advanceUntilIdle()
 
         loaded.await().shouldBeInstanceOf<UpgradeUiState.Loaded>()
-        coVerify(exactly = 4) { repo.querySkus(any()) }
+        billing.offersCalls shouldBe 2
     }
 
     @Test
@@ -145,44 +159,42 @@ class UpgradeViewModelTest : BaseTest() {
         context = testDispatcher,
     ) {
         // MainActivity's per-resume refresh only covers the entitlement -- coming back to the screen
-        // after a Play outage has to re-run the screen-local SKU query too.
-        val repo = mockRepo()
-        coEvery { repo.querySkus(any()) } throws GplayServiceUnavailableException(RuntimeException("Play hiccup"))
-        val vm = buildVm(repo)
+        // after a Play outage has to re-run the screen-local offers query too.
+        val billing = FakePlayBilling().apply {
+            offersAnswer = { OffersResult.Failed(BillingFailure.ServiceUnavailable) }
+        }
+        val vm = buildVm(billing)
 
         // WhileSubscribed: without a live subscriber the retry has no upstream to re-run.
         backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { } }
         advanceUntilIdle()
 
         vm.state.value.shouldBeInstanceOf<UpgradeUiState.Unavailable>()
-        coVerify(exactly = 1) { repo.querySkus(OurSku.Iap.PRO_UPGRADE) }
-        coVerify(exactly = 1) { repo.querySkus(OurSku.Sub.PRO_UPGRADE) }
+        billing.offersCalls shouldBe 1
 
         vm.onResume()
         advanceUntilIdle()
 
-        coVerify(exactly = 2) { repo.querySkus(OurSku.Iap.PRO_UPGRADE) }
-        coVerify(exactly = 2) { repo.querySkus(OurSku.Sub.PRO_UPGRADE) }
+        billing.offersCalls shouldBe 2
     }
 
     @Test
     fun `onResume does not re-query when offers are already loaded`() = runTest2(
         context = testDispatcher,
     ) {
-        val repo = mockRepo()
-        coEvery { repo.querySkus(any()) } returns emptyList()
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling()
+        val vm = buildVm(billing)
 
         backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { } }
         advanceUntilIdle()
 
         vm.state.value.shouldBeInstanceOf<UpgradeUiState.Loaded>()
-        coVerify(exactly = 2) { repo.querySkus(any()) }
+        billing.offersCalls shouldBe 1
 
         vm.onResume()
         advanceUntilIdle()
 
-        coVerify(exactly = 2) { repo.querySkus(any()) }
+        billing.offersCalls shouldBe 1
     }
 
     @Test
@@ -192,12 +204,12 @@ class UpgradeViewModelTest : BaseTest() {
         // Play answered OK and simply has no sellable offer here (region, account eligibility,
         // pulled product). Reporting that as "can't connect to Google Play" tells the user to
         // clear Play's cache and reboot, which cannot help.
-        val repo = mockRepo()
-        coEvery { repo.querySkus(OurSku.Iap.PRO_UPGRADE) } throws
-            OfferUnavailableBillingException(OurSku.Iap.PRO_UPGRADE, null)
-        coEvery { repo.querySkus(OurSku.Sub.PRO_UPGRADE) } throws
-            OfferUnavailableBillingException(OurSku.Sub.PRO_UPGRADE, null)
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling().apply {
+            offersAnswer = {
+                OffersResult.Loaded(emptyList(), listOf(ButlerProducts.IAP, ButlerProducts.SUBSCRIPTION))
+            }
+        }
+        val vm = buildVm(billing)
 
         val unavailableState = async { vm.state.first { it is UpgradeUiState.Unavailable } }
         val forwardedError = async { vm.errorEvents.first() }
@@ -212,13 +224,18 @@ class UpgradeViewModelTest : BaseTest() {
     fun `a mixed failure keeps the conservative connectivity error`() = runTest2(
         context = testDispatcher,
     ) {
-        // One sku failed for a non-merchandising reason: a real Play problem can't be ruled out,
-        // so the conservative "can't reach Play" copy stays.
-        val repo = mockRepo()
-        coEvery { repo.querySkus(OurSku.Iap.PRO_UPGRADE) } throws
-            OfferUnavailableBillingException(OurSku.Iap.PRO_UPGRADE, null)
-        coEvery { repo.querySkus(OurSku.Sub.PRO_UPGRADE) } throws IllegalStateException("Play unavailable")
-        val vm = buildVm(repo)
+        // One product type failed for a non-merchandising reason: a real Play problem can't be
+        // ruled out, so the conservative "can't reach Play" copy stays.
+        val billing = FakePlayBilling().apply {
+            offersAnswer = {
+                OffersResult.Loaded(
+                    offers = emptyList(),
+                    unavailable = listOf(ButlerProducts.IAP, ButlerProducts.SUBSCRIPTION),
+                    failure = BillingFailure.ServiceUnavailable,
+                )
+            }
+        }
+        val vm = buildVm(billing)
 
         val unavailableState = async { vm.state.first { it is UpgradeUiState.Unavailable } }
         val forwardedError = async { vm.errorEvents.first() }
@@ -233,9 +250,10 @@ class UpgradeViewModelTest : BaseTest() {
     fun `a connectivity failure on both product types stays a connectivity error`() = runTest2(
         context = testDispatcher,
     ) {
-        val repo = mockRepo()
-        coEvery { repo.querySkus(any()) } throws IllegalStateException("Play unavailable")
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling().apply {
+            offersAnswer = { OffersResult.Failed(BillingFailure.ServiceUnavailable) }
+        }
+        val vm = buildVm(billing)
 
         val unavailableState = async { vm.state.first { it is UpgradeUiState.Unavailable } }
         val forwardedError = async { vm.errorEvents.first() }
@@ -250,30 +268,65 @@ class UpgradeViewModelTest : BaseTest() {
     fun `a single failed product type keeps the screen loaded and surfaces the error once`() = runTest2(
         context = testDispatcher,
     ) {
-        val repo = mockRepo()
-        val boom = IllegalStateException("IAP details broken")
-        coEvery { repo.querySkus(OurSku.Iap.PRO_UPGRADE) } throws boom
-        coEvery { repo.querySkus(OurSku.Sub.PRO_UPGRADE) } returns emptyList()
-        val vm = buildVm(repo)
+        val broken = BillingFailure.Internal(6, "IAP details broken")
+        val billing = FakePlayBilling().apply {
+            offersAnswer = { OffersResult.Loaded(listOf(subOffer), listOf(ButlerProducts.IAP), broken) }
+        }
+        val vm = buildVm(billing)
 
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
         val loaded = async { vm.state.first { it is UpgradeUiState.Loaded } }
-        val forwardedError = async { vm.errorEvents.first() }
         advanceUntilIdle()
 
         // The working product type is still offered; only the failure is reported.
-        loaded.await().shouldBeInstanceOf<UpgradeUiState.Loaded>()
-        forwardedError.await() shouldBe boom
+        loaded.await().shouldBeInstanceOf<UpgradeUiState.Loaded>().subscriptionPrice shouldBe subOffer.formattedPrice
+
+        // Recombinations of the same episode don't repeat it.
+        billing.busyState.value = BusyState.Restoring(ButlerProducts.IAP)
+        advanceUntilIdle()
+        billing.busyState.value = BusyState.Idle
+        advanceUntilIdle()
+
+        val error = errors.single().shouldBeInstanceOf<InternalBillingException>()
+        error.cause.shouldBeInstanceOf<BillingFailureException>().failure shouldBe broken
+        errorCollector.cancel()
     }
 
     @Test
-    fun `the repo's auto-restore busy state folds into the busy op`() = runTest2(
+    fun `a full failure is reported once per episode and a retry starts a new one`() = runTest2(
         context = testDispatcher,
     ) {
-        val autoBusy = MutableStateFlow(false)
-        val repo = mockRepo()
-        every { repo.autoRestoreBusy } returns autoBusy
-        coEvery { repo.querySkus(any()) } returns emptyList()
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling().apply {
+            offersAnswer = { OffersResult.Failed(BillingFailure.ServiceUnavailable) }
+        }
+        val vm = buildVm(billing)
+
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+        val stateCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { } }
+        advanceUntilIdle()
+        errors shouldHaveSize 1
+
+        billing.busyState.value = BusyState.Restoring(ButlerProducts.IAP)
+        advanceUntilIdle()
+        billing.busyState.value = BusyState.Idle
+        advanceUntilIdle()
+        errors shouldHaveSize 1
+
+        vm.retrySkuQuery()
+        advanceUntilIdle()
+        errors shouldHaveSize 2
+        errorCollector.cancel()
+        stateCollector.cancel()
+    }
+
+    @Test
+    fun `the library's already-owned restore folds into the busy op`() = runTest2(
+        context = testDispatcher,
+    ) {
+        val billing = FakePlayBilling()
+        val vm = buildVm(billing)
 
         val idle = async {
             vm.state.first { it is UpgradeUiState.Loaded } as UpgradeUiState.Loaded
@@ -283,7 +336,7 @@ class UpgradeViewModelTest : BaseTest() {
 
         // The invisible already-owned recovery must pause the entitlement actions like a manual
         // restore does -- the user can't be allowed to race it with a buy or another restore.
-        autoBusy.value = true
+        billing.busyState.value = BusyState.Restoring(ButlerProducts.SUBSCRIPTION)
         val busy = async {
             vm.state.first { it is UpgradeUiState.Loaded && it.busy != null }
         }
@@ -291,61 +344,145 @@ class UpgradeViewModelTest : BaseTest() {
         (busy.await() as UpgradeUiState.Loaded).busy shouldBe BusyOp.RESTORE
     }
 
-    private fun mockRepo(): UpgradeRepoGplay = mockk<UpgradeRepoGplay>(relaxed = true).apply {
-        every { upgradeInfo } returns MutableStateFlow(UpgradeRepoGplay.Info(false, null, null, isSettled = true))
-        every { wasEverPro } returns MutableStateFlow(false)
-        every { proUnconfirmedSince } returns MutableStateFlow(0L)
-        // Relaxed mocks return a no-op Flow that never emits -- the state combine would starve.
-        every { autoRestoreBusy } returns MutableStateFlow(false)
-        every { purchaseLaunchSku } returns MutableStateFlow<Sku?>(null)
-        // Both purchase paths run the pre-purchase gate: the default is a clean account (nothing
-        // owned, nothing pending), so tests only stub it when the gate IS the subject.
-        coEvery { verifyPurchaseStateNow() } returns UpgradeRepoGplay.Info(false, null, null, isSettled = true)
+    @Test
+    fun `a sheet ending already-owned disables both buy buttons until the silent restore finishes`() = runTest2(
+        context = testDispatcher,
+    ) {
+        val billing = FakePlayBilling().apply {
+            offersAnswer = { OffersResult.Loaded(listOf(iapOffer, subOffer), emptyList()) }
+        }
+        val vm = buildVm(billing)
+        val collector = launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { } }
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+        val events = mutableListOf<UpgradeEvents>()
+        val eventCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.events.collect { events.add(it) } }
+
+        vm.onGoIap(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+
+        // The sheet ends with "already owned", and busy reports the silent lookup that follows.
+        deliver(billing, PurchaseOutcome(1L, PurchaseOutcome.Kind.AlreadyOwned))
+        billing.busyState.value = BusyState.Restoring(ButlerProducts.IAP)
+        advanceUntilIdle()
+
+        (vm.state.value as UpgradeUiState.Loaded).apply {
+            busy shouldBe BusyOp.RESTORE
+            iapEnabled shouldBe false
+            subscriptionEnabled shouldBe false
+        }
+        vm.onGoSubscription(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+        billing.launches shouldBe listOf<Pair<ProProduct, Offer?>>(ButlerProducts.IAP to null)
+
+        billing.busyState.value = BusyState.Idle
+        advanceUntilIdle()
+
+        (vm.state.value as UpgradeUiState.Loaded).apply {
+            busy shouldBe null
+            iapEnabled shouldBe true
+            subscriptionEnabled shouldBe true
+        }
+        errors.shouldBeEmpty()
+        events.shouldBeEmpty()
+        collector.cancel()
+        errorCollector.cancel()
+        eventCollector.cancel()
     }
 
-    private fun buildVm(
-        repo: UpgradeRepoGplay,
+    @Test
+    fun `a launch running elsewhere shows as the busy op of its product`() = runTest2(
+        context = testDispatcher,
+    ) {
+        val billing = FakePlayBilling()
+        val vm = buildVm(billing)
+
+        val collector = launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { } }
+        advanceUntilIdle()
+
+        billing.busyState.value = BusyState.Launching(ButlerProducts.IAP)
+        advanceUntilIdle()
+        (vm.state.value as UpgradeUiState.Loaded).busy shouldBe BusyOp.IAP
+
+        billing.busyState.value = BusyState.Launching(ButlerProducts.SUBSCRIPTION)
+        advanceUntilIdle()
+        (vm.state.value as UpgradeUiState.Loaded).busy shouldBe BusyOp.SUBSCRIPTION
+        collector.cancel()
+    }
+
+    @Test
+    fun `opening the screen asks the library to re-check Play`() = runTest2(context = testDispatcher) {
+        val billing = FakePlayBilling()
+
+        buildVm(billing)
+
+        billing.revalidations shouldBe 1
+    }
+
+    private val iapOffer = ProductOffer(ButlerProducts.IAP, null, "€9.99", null, freeTrial = false)
+    private val subOffer = ProductOffer(
+        ButlerProducts.SUBSCRIPTION,
+        ButlerProducts.SUB_BASE_OFFER,
+        "€1.99",
+        "P1M",
+        freeTrial = false,
+    )
+
+    private fun TestScope.buildVm(
+        billing: FakePlayBilling = FakePlayBilling(),
         webpageTool: WebpageTool = mockk(relaxed = true),
         // Butler binds the route through assisted injection instead of a SavedStateHandle.
         manage: Boolean = false,
+        relay: PurchaseOutcomeRelay = PurchaseOutcomeRelay(backgroundScope, billing),
     ): UpgradeViewModel = UpgradeViewModel(
         manage = manage,
         dispatcherProvider = TestDispatcherProvider(testDispatcher),
-        upgradeRepo = repo,
+        billing = billing,
+        outcomeRelay = relay,
         webpageTool = webpageTool,
     )
 
-    private fun mockPurchase(skuId: String, autoRenewing: Boolean = false): Purchase = mockk<Purchase>().apply {
-        every { products } returns listOf(skuId)
-        every { isAutoRenewing } returns autoRenewing
-        every { purchaseTime } returns 1234L
+    private fun owned(product: ProProduct, autoRenewing: Boolean = false) = OwnedPurchase(
+        productIds = listOf(product.id),
+        product = product,
+        purchaseTimeMs = 1234L,
+        autoRenewing = autoRenewing,
+        acknowledged = true,
+    )
+
+    private fun proInfo(vararg purchases: OwnedPurchase) = EntitlementView(
+        entitlement = Entitlement.Pro(ProBasis.Confirmed(purchases.flatMap { it.productIds })),
+        settled = true,
+        historyKnown = true,
+        owned = purchases.toList(),
+        upgradedAtMs = 1234L,
+        source = Source.PLAY,
+    )
+
+    // Pro from the grace window alone: no purchase in Play's current answer.
+    private fun graceInfo(graceHintSinceMs: Long? = null) = EntitlementView(
+        entitlement = Entitlement.Pro(ProBasis.Grace(untilMs = Long.MAX_VALUE)),
+        settled = true,
+        historyKnown = true,
+        graceHintSinceMs = graceHintSinceMs,
+        source = Source.PLAY,
+    )
+
+    // Play is still processing a payment: nothing owned, nothing granted.
+    private fun pendingInfo(product: ProProduct = ButlerProducts.IAP) = TestEntitlement.freeView().copy(
+        pending = listOf(PendingPayment(listOf(product.id), product)),
+    )
+
+    private fun FakePlayBilling.blockedBy(check: PurchaseCheck) = apply {
+        launchAnswer = { _, _ -> LaunchResult.Blocked(check) }
     }
-
-    private fun proInfo(vararg purchases: Purchase) = UpgradeRepoGplay.Info(
-        false,
-        BillingData(purchases = purchases.toList()),
-        null,
-        // Ownership data implies a committed reconciliation -> always settled.
-        isSettled = true,
-    )
-
-    // Play is still processing a payment: nothing owned, nothing granted, but the purchase paths
-    // must treat it as a blocking answer.
-    private fun pendingInfo(skuId: String = OurSku.Iap.PRO_UPGRADE.id) = UpgradeRepoGplay.Info(
-        false,
-        BillingData(purchases = emptyList(), pendingPurchases = listOf(mockPurchase(skuId))),
-        null,
-        isSettled = true,
-    )
-
-    /** Play answered. The default for restore mocks; use Inconclusive only to model a non-answer. */
-    private fun checked(info: UpgradeRepoGplay.Info) = UpgradeRepoGplay.RestoreOutcome.Checked(info)
 
     @Test
     fun `restore that finds a purchase emits RestoreSucceeded`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        coEvery { repo.restorePurchaseNow() } returns checked(proInfo(mockPurchase("eu.darken.butler.iap.upgrade.pro")))
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling().apply {
+            restoreAnswer = { RestoreResult.Restored(proInfo(owned(ButlerProducts.IAP))) }
+        }
+        val vm = buildVm(billing)
 
         val event = async { vm.events.first() }
         vm.restorePurchase()
@@ -356,11 +493,12 @@ class UpgradeViewModelTest : BaseTest() {
 
     @Test
     fun `restore results are held back until the minimum visible duration`() = runTest2(context = testDispatcher) {
-        // The repo answers instantly here — the user must still see the check "run": the result
+        // The library answers instantly here — the user must still see the check "run": the result
         // event may only surface once RESTORE_MIN_VISIBLE_MS elapsed.
-        val repo = mockRepo()
-        coEvery { repo.restorePurchaseNow() } returns checked(proInfo(mockPurchase("eu.darken.butler.iap.upgrade.pro")))
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling().apply {
+            restoreAnswer = { RestoreResult.Restored(proInfo(owned(ButlerProducts.IAP))) }
+        }
+        val vm = buildVm(billing)
 
         val received = mutableListOf<UpgradeEvents>()
         val collector = launch(start = CoroutineStart.UNDISPATCHED) { vm.events.collect { received.add(it) } }
@@ -378,9 +516,10 @@ class UpgradeViewModelTest : BaseTest() {
 
     @Test
     fun `restore with no purchase emits RestoreFailed`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        coEvery { repo.restorePurchaseNow() } returns checked(UpgradeRepoGplay.Info(false, BillingData(emptyList()), null))
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling().apply {
+            restoreAnswer = { RestoreResult.NothingFound(TestEntitlement.freeView()) }
+        }
+        val vm = buildVm(billing)
 
         val event = async { vm.events.first() }
         vm.restorePurchase()
@@ -390,12 +529,56 @@ class UpgradeViewModelTest : BaseTest() {
     }
 
     @Test
-    fun `a restore where only one product type answered emits RestoreInconclusive`() = runTest2(context = testDispatcher) {
-        // One query failed and the other found nothing of ours: not a check that came back empty.
-        val repo = mockRepo()
-        coEvery { repo.restorePurchaseNow() } returns
-            checked(UpgradeRepoGplay.Info(false, BillingData(emptyList(), isComplete = false), null, isSettled = true))
-        val vm = buildVm(repo)
+    fun `a restore Play failed for a free user shows the classified error, not the timeout dialog`() = runTest2(
+        context = testDispatcher,
+    ) {
+        val billing = FakePlayBilling().apply {
+            restoreAnswer = {
+                RestoreResult.Inconclusive(TestEntitlement.freeView(), BillingFailure.Network, partial = false)
+            }
+        }
+        val vm = buildVm(billing)
+
+        val events = mutableListOf<UpgradeEvents>()
+        val eventCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.events.collect { events.add(it) } }
+        val forwardedError = async { vm.errorEvents.first() }
+        vm.restorePurchase()
+        advanceUntilIdle()
+
+        forwardedError.await().shouldBeInstanceOf<NetworkBillingException>()
+        events.shouldBeEmpty()
+        eventCollector.cancel()
+    }
+
+    @Test
+    fun `a half-answered restore for a free user emits RestoreInconclusive, not the failed half's error`() = runTest2(
+        context = testDispatcher,
+    ) {
+        // One product type answered without a purchase, the other failed: ownership is still unknown.
+        val billing = FakePlayBilling().apply {
+            restoreAnswer = {
+                RestoreResult.Inconclusive(TestEntitlement.freeView(), BillingFailure.Network, partial = true)
+            }
+        }
+        val vm = buildVm(billing)
+
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+        val event = async { vm.events.first() }
+        vm.restorePurchase()
+        advanceUntilIdle()
+
+        event.await() shouldBe UpgradeEvents.RestoreInconclusive
+        errors.shouldBeEmpty()
+        errorCollector.cancel()
+    }
+
+    @Test
+    fun `a restore that timed out for a free user emits RestoreInconclusive`() = runTest2(context = testDispatcher) {
+        val billing = FakePlayBilling().apply {
+            restoreAnswer = { RestoreResult.Inconclusive(TestEntitlement.freeView(), BillingFailure.Timeout) }
+        }
+        val vm = buildVm(billing)
 
         val event = async { vm.events.first() }
         vm.restorePurchase()
@@ -405,13 +588,32 @@ class UpgradeViewModelTest : BaseTest() {
     }
 
     @Test
+    fun `a restore Play can't run for an owner in grace stays inconclusive`() = runTest2(context = testDispatcher) {
+        val billing = FakePlayBilling(graceInfo()).apply {
+            restoreAnswer = { RestoreResult.Inconclusive(graceInfo(), BillingFailure.Unavailable) }
+        }
+        val vm = buildVm(billing)
+
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+        val event = async { vm.events.first() }
+        vm.restorePurchase()
+        advanceUntilIdle()
+
+        event.await() shouldBe UpgradeEvents.RestoreInconclusive
+        errors.filterIsInstance<GplayBillingUnavailableException>().shouldBeEmpty()
+        errorCollector.cancel()
+    }
+
+    @Test
     fun `restore that finds a pending payment emits PurchasePending`() = runTest2(context = testDispatcher) {
         // Play answered and DID find the purchase — it just isn't paid for yet. RestoreFailed would
         // send this user through account troubleshooting and support for something that resolves
         // itself.
-        val repo = mockRepo()
-        coEvery { repo.restorePurchaseNow() } returns checked(pendingInfo())
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling().apply {
+            restoreAnswer = { RestoreResult.PaymentPending(pendingInfo()) }
+        }
+        val vm = buildVm(billing)
 
         val event = async { vm.events.first() }
         vm.restorePurchase()
@@ -422,21 +624,24 @@ class UpgradeViewModelTest : BaseTest() {
 
     @Test
     fun `restore that times out emits RestoreInconclusive not RestoreFailed`() = runTest2(context = testDispatcher) {
-        // A timeout proves nothing about ownership: the budget also covers connecting and the
-        // refresh mutex. RestoreFailed would assert a completed check and steer the user toward
-        // the multi-account explanation for what may just be a slow Play.
-        val repo = mockRepo()
-        coEvery { repo.restorePurchaseNow() } coAnswers {
-            delay(30_000) // longer than the 15s restore timeout
-            checked(UpgradeRepoGplay.Info(gracePeriod = true, billingData = null, isSettled = true))
+        // A timeout proves nothing about ownership: the budget also covers connecting. RestoreFailed
+        // would assert a completed check and steer the user toward the multi-account explanation
+        // for what may just be a slow Play.
+        var budget: Long? = null
+        val billing = FakePlayBilling().apply {
+            restoreAnswer = { timeoutMs ->
+                budget = timeoutMs
+                RestoreResult.Inconclusive(graceInfo(), BillingFailure.Timeout)
+            }
         }
-        val vm = buildVm(repo)
+        val vm = buildVm(billing)
 
         val event = async { vm.events.first() }
         vm.restorePurchase()
         advanceUntilIdle()
 
         event.await() shouldBe UpgradeEvents.RestoreInconclusive
+        budget shouldBe 15_000L
     }
 
     @Test
@@ -445,12 +650,10 @@ class UpgradeViewModelTest : BaseTest() {
     ) {
         // Same non-answer as a timeout, and the affected user is by definition a recent owner --
         // exactly who must not be told Play was checked and had nothing.
-        val repo = mockRepo()
-        coEvery { repo.restorePurchaseNow() } returns UpgradeRepoGplay.RestoreOutcome.Inconclusive(
-            UpgradeRepoGplay.Info(gracePeriod = true, billingData = null, isSettled = true),
-            RuntimeException("Play unavailable"),
-        )
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling().apply {
+            restoreAnswer = { RestoreResult.Inconclusive(graceInfo(), BillingFailure.ServiceUnavailable) }
+        }
+        val vm = buildVm(billing)
 
         val event = async { vm.events.first() }
         vm.restorePurchase()
@@ -461,10 +664,11 @@ class UpgradeViewModelTest : BaseTest() {
 
     @Test
     fun `restore that errors forwards the error instead of RestoreFailed`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
         val boom = IllegalStateException("Play unavailable")
-        coEvery { repo.restorePurchaseNow() } throws boom
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling().apply {
+            restoreAnswer = { throw boom }
+        }
+        val vm = buildVm(billing)
 
         val forwardedError = async { vm.errorEvents.first() }
         vm.restorePurchase()
@@ -474,12 +678,29 @@ class UpgradeViewModelTest : BaseTest() {
     }
 
     @Test
+    fun `a restore that throws still releases the action slot`() = runTest2(context = testDispatcher) {
+        var restores = 0
+        val billing = FakePlayBilling().apply {
+            restoreAnswer = {
+                restores++
+                if (restores == 1) throw IllegalStateException("Play unavailable")
+                RestoreResult.NothingFound(TestEntitlement.freeView())
+            }
+        }
+        val vm = buildVm(billing)
+
+        vm.restorePurchase()
+        advanceUntilIdle()
+        vm.restorePurchase()
+        advanceUntilIdle()
+
+        restores shouldBe 2
+    }
+
+    @Test
     fun `previously-pro on this device flows into the loaded banner flag`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        every { repo.wasEverPro } returns MutableStateFlow(true)
-        coEvery { repo.querySkus(OurSku.Iap.PRO_UPGRADE) } returns emptyList()
-        coEvery { repo.querySkus(OurSku.Sub.PRO_UPGRADE) } returns emptyList()
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling(TestEntitlement.freeView().copy(everProAtMs = 1234L))
+        val vm = buildVm(billing)
 
         val loaded = async {
             vm.state.first { it is UpgradeUiState.Loaded } as UpgradeUiState.Loaded
@@ -491,13 +712,8 @@ class UpgradeViewModelTest : BaseTest() {
 
     @Test
     fun `banner flag stays off while grace still keeps the user pro`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        // gracePeriod = true => Info.isPro is true even without a current raw purchase.
-        every { repo.upgradeInfo } returns MutableStateFlow(UpgradeRepoGplay.Info(gracePeriod = true, billingData = null, isSettled = true))
-        every { repo.wasEverPro } returns MutableStateFlow(true)
-        coEvery { repo.querySkus(OurSku.Iap.PRO_UPGRADE) } returns emptyList()
-        coEvery { repo.querySkus(OurSku.Sub.PRO_UPGRADE) } returns emptyList()
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling(graceInfo().copy(everProAtMs = 1234L))
+        val vm = buildVm(billing)
 
         val loaded = async {
             vm.state.first { it is UpgradeUiState.Loaded } as UpgradeUiState.Loaded
@@ -509,41 +725,48 @@ class UpgradeViewModelTest : BaseTest() {
 
     @Test
     fun `restore is single-flight, taps during a running restore are ignored`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        coEvery { repo.restorePurchaseNow() } coAnswers {
-            delay(5_000)
-            checked(UpgradeRepoGplay.Info(gracePeriod = true, billingData = null, isSettled = true))
+        var restores = 0
+        val billing = FakePlayBilling().apply {
+            restoreAnswer = {
+                restores++
+                delay(5_000)
+                RestoreResult.Inconclusive(graceInfo(), BillingFailure.Timeout)
+            }
         }
-        val vm = buildVm(repo)
+        val vm = buildVm(billing)
 
         vm.restorePurchase()
         vm.restorePurchase()
         vm.restorePurchase()
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { repo.restorePurchaseNow() }
+        restores shouldBe 1
     }
 
     @Test
     fun `a finished restore allows a new attempt`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        coEvery { repo.restorePurchaseNow() } returns checked(UpgradeRepoGplay.Info(false, null, null))
-        val vm = buildVm(repo)
+        var restores = 0
+        val billing = FakePlayBilling().apply {
+            restoreAnswer = {
+                restores++
+                RestoreResult.NothingFound(TestEntitlement.freeView())
+            }
+        }
+        val vm = buildVm(billing)
 
         vm.restorePurchase()
         advanceUntilIdle()
         vm.restorePurchase()
         advanceUntilIdle()
 
-        coVerify(exactly = 2) { repo.restorePurchaseNow() }
+        restores shouldBe 2
     }
 
     @Test
     fun `acquisition route bounces a pro user out of the screen`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        every { repo.upgradeInfo } returns MutableStateFlow(proInfo(mockPurchase("upgrade.pro", autoRenewing = true)))
+        val billing = FakePlayBilling(proInfo(owned(ButlerProducts.SUBSCRIPTION, autoRenewing = true)))
         val navEvents = mutableListOf<NavEvent>()
-        val vm = buildVm(repo, manage = false)
+        val vm = buildVm(billing, manage = false)
         val collector = launch(start = CoroutineStart.UNDISPATCHED) { vm.navEvents.collect { navEvents.add(it) } }
 
         advanceUntilIdle()
@@ -553,11 +776,27 @@ class UpgradeViewModelTest : BaseTest() {
     }
 
     @Test
-    fun `manage route keeps a pro user on the screen`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        every { repo.upgradeInfo } returns MutableStateFlow(proInfo(mockPurchase("upgrade.pro", autoRenewing = true)))
+    fun `acquisition route closes once the user becomes pro`() = runTest2(context = testDispatcher) {
+        val billing = FakePlayBilling()
         val navEvents = mutableListOf<NavEvent>()
-        val vm = buildVm(repo, manage = true)
+        val vm = buildVm(billing, manage = false)
+        val collector = launch(start = CoroutineStart.UNDISPATCHED) { vm.navEvents.collect { navEvents.add(it) } }
+
+        advanceUntilIdle()
+        navEvents.shouldBeEmpty()
+
+        billing.viewState.value = proInfo(owned(ButlerProducts.IAP))
+        advanceUntilIdle()
+
+        navEvents shouldBe listOf(NavEvent.Up)
+        collector.cancel()
+    }
+
+    @Test
+    fun `manage route keeps a pro user on the screen`() = runTest2(context = testDispatcher) {
+        val billing = FakePlayBilling(proInfo(owned(ButlerProducts.SUBSCRIPTION, autoRenewing = true)))
+        val navEvents = mutableListOf<NavEvent>()
+        val vm = buildVm(billing, manage = true)
         val collector = launch(start = CoroutineStart.UNDISPATCHED) { vm.navEvents.collect { navEvents.add(it) } }
 
         advanceUntilIdle()
@@ -567,239 +806,269 @@ class UpgradeViewModelTest : BaseTest() {
     }
 
     @Test
-    fun `iap purchase is blocked while the subscription is still set to renew`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        coEvery { repo.verifyPurchaseStateNow() } returns
-            proInfo(mockPurchase(OurSku.Sub.PRO_UPGRADE.id, autoRenewing = true))
-        val vm = buildVm(repo)
+    fun `iap purchase blocked by a renewing subscription shows the still-renewing dialog`() = runTest2(
+        context = testDispatcher,
+    ) {
+        val billing = FakePlayBilling().blockedBy(PurchaseCheck.RenewingSubscription)
+        val vm = buildVm(billing)
 
         val event = async { vm.events.first() }
         vm.onGoIap(mockk<Activity>(relaxed = true))
         advanceUntilIdle()
 
         event.await() shouldBe UpgradeEvents.SubscriptionStillRenewing
-        coVerify(exactly = 0) { repo.launchBillingFlowNow(any(), any(), any(), any()) }
+        billing.launches shouldBe listOf<Pair<ProProduct, Offer?>>(ButlerProducts.IAP to null)
     }
 
     @Test
-    fun `iap purchase is blocked by a renewing subscription with an unknown product`() = runTest2(
+    fun `a clear check opens the one-time purchase sheet without any dialog`() = runTest2(context = testDispatcher) {
+        val billing = FakePlayBilling()
+        val vm = buildVm(billing)
+
+        val events = mutableListOf<UpgradeEvents>()
+        val errors = mutableListOf<Throwable>()
+        val eventCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.events.collect { events.add(it) } }
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+
+        vm.onGoIap(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+
+        billing.launches shouldBe listOf<Pair<ProProduct, Offer?>>(ButlerProducts.IAP to null)
+        events.shouldBeEmpty()
+        errors.shouldBeEmpty()
+        eventCollector.cancel()
+        errorCollector.cancel()
+    }
+
+    @Test
+    fun `the subscription paths launch with their own offer`() = runTest2(context = testDispatcher) {
+        val billing = FakePlayBilling()
+        val vm = buildVm(billing)
+
+        vm.onGoSubscription(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+        vm.onGoSubscriptionTrial(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+
+        billing.launches shouldBe listOf(
+            ButlerProducts.SUBSCRIPTION to ButlerProducts.SUB_BASE_OFFER,
+            ButlerProducts.SUBSCRIPTION to ButlerProducts.SUB_TRIAL_OFFER,
+        )
+    }
+
+    @Test
+    fun `a check that couldn't reach Play forwards the classified error`() = runTest2(
         context = testDispatcher,
     ) {
-        // The gate reads the RAW purchases, never the mapped upgrades: a subscription whose product
-        // ID this build doesn't know (legacy SKU, renamed product) still renews and still bills, so
-        // letting the one-time purchase through here charges the user for Pro twice.
-        val repo = mockRepo()
-        coEvery { repo.verifyPurchaseStateNow() } returns
-            proInfo(mockPurchase("some.unknown.subscription", autoRenewing = true))
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling().blockedBy(PurchaseCheck.CouldNotVerify(BillingFailure.ServiceUnavailable))
+        val vm = buildVm(billing)
 
-        val event = async { vm.events.first() }
-        vm.onGoIap(mockk<Activity>(relaxed = true))
-        advanceUntilIdle()
-
-        event.await() shouldBe UpgradeEvents.SubscriptionStillRenewing
-        coVerify(exactly = 0) { repo.launchBillingFlowNow(any(), any(), any(), any()) }
-    }
-
-    @Test
-    fun `iap purchase proceeds when the subscription is not set to renew`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        coEvery { repo.verifyPurchaseStateNow() } returns
-            proInfo(mockPurchase(OurSku.Sub.PRO_UPGRADE.id, autoRenewing = false))
-        val vm = buildVm(repo)
-
-        vm.onGoIap(mockk<Activity>(relaxed = true))
-        advanceUntilIdle()
-
-        coVerify(exactly = 1) { repo.launchBillingFlowNow(any(), eq(OurSku.Iap.PRO_UPGRADE), isNull(), any()) }
-    }
-
-    @Test
-    fun `iap purchase proceeds without any subscription`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        coEvery { repo.verifyPurchaseStateNow() } returns UpgradeRepoGplay.Info(false, null, null, isSettled = true)
-        val vm = buildVm(repo)
-
-        vm.onGoIap(mockk<Activity>(relaxed = true))
-        advanceUntilIdle()
-
-        coVerify(exactly = 1) { repo.launchBillingFlowNow(any(), eq(OurSku.Iap.PRO_UPGRADE), isNull(), any()) }
-    }
-
-    @Test
-    fun `failing purchase verification blocks the purchase and forwards the error`() = runTest2(
-        context = testDispatcher,
-    ) {
-        val repo = mockRepo()
-        val boom = IllegalStateException("Play unavailable")
-        coEvery { repo.verifyPurchaseStateNow() } throws boom
-        val vm = buildVm(repo)
-
+        val events = mutableListOf<UpgradeEvents>()
+        val eventCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.events.collect { events.add(it) } }
         val forwardedError = async { vm.errorEvents.first() }
         vm.onGoIap(mockk<Activity>(relaxed = true))
         advanceUntilIdle()
 
-        forwardedError.await() shouldBe boom
-        coVerify(exactly = 0) { repo.launchBillingFlowNow(any(), any(), any(), any()) }
+        val error = forwardedError.await().shouldBeInstanceOf<GplayServiceUnavailableException>()
+        error.cause.shouldBeInstanceOf<BillingFailureException>().failure shouldBe BillingFailure.ServiceUnavailable
+        events.shouldBeEmpty()
+        eventCollector.cancel()
     }
 
     @Test
-    fun `purchase verification timeout blocks the purchase with a check-failed event`() = runTest2(
+    fun `a check that timed out blocks the purchase with a check-failed event`() = runTest2(
         context = testDispatcher,
     ) {
-        val repo = mockRepo()
-        coEvery { repo.verifyPurchaseStateNow() } coAnswers {
-            delay(30_000) // longer than the 10s verification timeout
-            UpgradeRepoGplay.Info(false, null, null, isSettled = true)
-        }
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling().blockedBy(PurchaseCheck.CouldNotVerify(BillingFailure.Timeout))
+        val vm = buildVm(billing)
 
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
         val event = async { vm.events.first() }
         vm.onGoIap(mockk<Activity>(relaxed = true))
         advanceUntilIdle()
 
         event.await() shouldBe UpgradeEvents.PurchaseCheckFailed
-        coVerify(exactly = 0) { repo.launchBillingFlowNow(any(), any(), any(), any()) }
+        errors.shouldBeEmpty()
+        errorCollector.cancel()
     }
 
     @Test
-    fun `a subscription gate timeout blocks that purchase too`() = runTest2(context = testDispatcher) {
-        // The subscription path used to launch unverified: a slow Play means we don't know whether
-        // a payment is already pending, so it must fail closed like the one-time path.
-        val repo = mockRepo()
-        coEvery { repo.verifyPurchaseStateNow() } coAnswers {
-            delay(30_000)
-            UpgradeRepoGplay.Info(false, null, null, isSettled = true)
-        }
-        val vm = buildVm(repo)
+    fun `a subscription check that timed out shows the check-failed event too`() = runTest2(context = testDispatcher) {
+        val billing = FakePlayBilling().blockedBy(PurchaseCheck.CouldNotVerify(BillingFailure.Timeout))
+        val vm = buildVm(billing)
 
         val event = async { vm.events.first() }
         vm.onGoSubscription(mockk<Activity>(relaxed = true))
         advanceUntilIdle()
 
         event.await() shouldBe UpgradeEvents.PurchaseCheckFailed
-        coVerify(exactly = 0) { repo.launchBillingFlowNow(any(), any(), any(), any()) }
     }
 
     @Test
-    fun `a pending payment blocks the one-time purchase`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        coEvery { repo.verifyPurchaseStateNow() } returns pendingInfo()
-        val vm = buildVm(repo)
+    fun `a pending payment blocking the one-time purchase shows the pending dialog`() = runTest2(
+        context = testDispatcher,
+    ) {
+        val billing = FakePlayBilling().blockedBy(PurchaseCheck.PaymentPending)
+        val vm = buildVm(billing)
 
         val event = async { vm.events.first() }
         vm.onGoIap(mockk<Activity>(relaxed = true))
         advanceUntilIdle()
 
         event.await() shouldBe UpgradeEvents.PurchasePending
-        coVerify(exactly = 0) { repo.launchBillingFlowNow(any(), any(), any(), any()) }
     }
 
     @Test
-    fun `a pending payment blocks the subscription purchase`() = runTest2(context = testDispatcher) {
-        // SKU-agnostic on purpose: the two products are alternatives, so a pending payment for
-        // either one must block both — completing both charges the user twice.
-        val repo = mockRepo()
-        coEvery { repo.verifyPurchaseStateNow() } returns pendingInfo()
-        val vm = buildVm(repo)
+    fun `a pending payment blocking the subscription purchase shows the pending dialog`() = runTest2(
+        context = testDispatcher,
+    ) {
+        val billing = FakePlayBilling().blockedBy(PurchaseCheck.PaymentPending)
+        val vm = buildVm(billing)
 
         val event = async { vm.events.first() }
         vm.onGoSubscriptionTrial(mockk<Activity>(relaxed = true))
         advanceUntilIdle()
 
         event.await() shouldBe UpgradeEvents.PurchasePending
-        coVerify(exactly = 0) { repo.launchBillingFlowNow(any(), any(), any(), any()) }
     }
 
     @Test
-    fun `a subscription purchase is blocked when the fresh check finds an owned upgrade`() = runTest2(
+    fun `a subscription purchase blocked by an owned upgrade explains it with the restore toast`() = runTest2(
         context = testDispatcher,
     ) {
-        // The screen can be stale (the one-time purchase was made on another device) and Play sells
-        // the subscription right next to an owned IAP — launching here charges the user for Pro a
-        // second time.
-        val repo = mockRepo()
-        coEvery { repo.verifyPurchaseStateNow() } returns proInfo(mockPurchase(OurSku.Iap.PRO_UPGRADE.id))
-        val vm = buildVm(repo)
+        // The screen can be stale (the one-time purchase was made on another device): the fresh
+        // check found the ownership, the screen re-renders to it, and the toast says why nothing
+        // launched.
+        val owner = proInfo(owned(ButlerProducts.IAP))
+        val billing = FakePlayBilling().blockedBy(PurchaseCheck.AlreadyPro(owner))
+        val vm = buildVm(billing)
 
         val event = async { vm.events.first() }
         vm.onGoSubscription(mockk<Activity>(relaxed = true))
         advanceUntilIdle()
 
         event.await() shouldBe UpgradeEvents.RestoreSucceeded
-        coVerify(exactly = 0) { repo.launchBillingFlowNow(any(), any(), any(), any()) }
     }
 
     @Test
-    fun `a subscription purchase is blocked when an unknown renewing subscription exists`() = runTest2(
+    fun `a subscription purchase blocked by a renewing subscription shows the still-renewing dialog`() = runTest2(
         context = testDispatcher,
     ) {
-        // Unknown product ID => zero mapped upgrades, so the ownership block above lets it through.
-        // It still renews and still bills, and a second subscription for the same features is the
-        // same double charge.
-        val repo = mockRepo()
-        coEvery { repo.verifyPurchaseStateNow() } returns
-            proInfo(mockPurchase("some.unknown.subscription", autoRenewing = true))
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling().blockedBy(PurchaseCheck.RenewingSubscription)
+        val vm = buildVm(billing)
 
         val event = async { vm.events.first() }
         vm.onGoSubscription(mockk<Activity>(relaxed = true))
         advanceUntilIdle()
 
         event.await() shouldBe UpgradeEvents.SubscriptionStillRenewing
-        coVerify(exactly = 0) { repo.launchBillingFlowNow(any(), any(), any(), any()) }
     }
 
     @Test
-    fun `a pending-payment launch failure surfaces as the pending dialog`() = runTest2(context = testDispatcher) {
-        // Play can only report this at launch time (the gate saw a clean state moments earlier):
+    fun `a pending-purchase launch failure surfaces as the pending dialog`() = runTest2(context = testDispatcher) {
+        // Play can only report this at launch time (the check saw a clean state moments earlier):
         // the already-owned error dialog with its restore tips would be the wrong advice.
-        // The callback is captured and invoked from the test body rather than from inside the
-        // answer: on a suspend function the argument list carries the continuation, so grabbing the
-        // callback positionally there is a coin flip — and a wrong cast would surface as a hang.
-        val repo = mockRepo()
-        val onError = slot<(Throwable) -> Unit>()
-        coEvery { repo.launchBillingFlowNow(any(), any(), any(), capture(onError)) } returns Unit
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling().apply {
+            launchAnswer = { _, _ -> LaunchResult.AlreadyOwnedPending }
+        }
+        val vm = buildVm(billing)
 
         val event = async { vm.events.first() }
         vm.onGoIap(mockk<Activity>(relaxed = true))
-        advanceUntilIdle()
-
-        onError.captured(PendingPurchaseBillingException())
         advanceUntilIdle()
 
         event.await() shouldBe UpgradeEvents.PurchasePending
     }
 
     @Test
-    fun `iap taps are single-flight while a verification is running`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        coEvery { repo.verifyPurchaseStateNow() } coAnswers {
-            delay(5_000)
-            UpgradeRepoGplay.Info(false, null, null, isSettled = true)
+    fun `an already-owned launch the restore couldn't reconcile shows the already-owned dialog`() = runTest2(
+        context = testDispatcher,
+    ) {
+        val billing = FakePlayBilling().apply {
+            launchAnswer = { _, _ -> LaunchResult.AlreadyOwnedUnreconciled(BillingFailure.OwnershipMismatch) }
         }
-        val vm = buildVm(repo)
+        val vm = buildVm(billing)
+
+        val forwardedError = async { vm.errorEvents.first() }
+        vm.onGoIap(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+
+        val error = forwardedError.await().shouldBeInstanceOf<ItemAlreadyOwnedBillingException>()
+        error.cause.shouldBeInstanceOf<BillingFailureException>().failure shouldBe BillingFailure.OwnershipMismatch
+    }
+
+    @Test
+    fun `a failed launch forwards its classified error`() = runTest2(context = testDispatcher) {
+        val billing = FakePlayBilling().apply {
+            launchAnswer = { _, _ -> LaunchResult.Failed(BillingFailure.Unavailable) }
+        }
+        val vm = buildVm(billing)
+
+        val forwardedError = async { vm.errorEvents.first() }
+        vm.onGoSubscription(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+
+        forwardedError.await().shouldBeInstanceOf<GplayBillingUnavailableException>()
+    }
+
+    @Test
+    fun `quiet launch results say nothing`() = runTest2(context = testDispatcher) {
+        val results = ArrayDeque(
+            listOf(
+                LaunchResult.Cancelled,
+                LaunchResult.AlreadyBusy,
+                LaunchResult.AlreadyOwnedRestored(proInfo(owned(ButlerProducts.IAP))),
+            ),
+        )
+        val billing = FakePlayBilling().apply {
+            launchAnswer = { _, _ -> results.removeFirst() }
+        }
+        val vm = buildVm(billing)
+
+        val events = mutableListOf<UpgradeEvents>()
+        val errors = mutableListOf<Throwable>()
+        val eventCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.events.collect { events.add(it) } }
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+
+        repeat(3) {
+            vm.onGoIap(mockk<Activity>(relaxed = true))
+            advanceUntilIdle()
+        }
+
+        billing.launches shouldHaveSize 3
+        events.shouldBeEmpty()
+        errors.shouldBeEmpty()
+        eventCollector.cancel()
+        errorCollector.cancel()
+    }
+
+    @Test
+    fun `iap taps are single-flight while a verification is running`() = runTest2(context = testDispatcher) {
+        val billing = FakePlayBilling().withSlowLaunch()
+        val vm = buildVm(billing)
 
         vm.onGoIap(mockk<Activity>(relaxed = true))
         vm.onGoIap(mockk<Activity>(relaxed = true))
         vm.onGoIap(mockk<Activity>(relaxed = true))
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { repo.verifyPurchaseStateNow() }
-        coVerify(exactly = 1) { repo.launchBillingFlowNow(any(), eq(OurSku.Iap.PRO_UPGRADE), isNull(), any()) }
+        billing.launches shouldBe listOf<Pair<ProProduct, Offer?>>(ButlerProducts.IAP to null)
     }
 
-    // A repo whose Play launch takes a while to resolve: the guard has to cover the whole
-    // tap-to-sheet window, so every arbiter test needs a launch that is actually in flight.
-    private fun UpgradeRepoGplay.withSlowLaunch(durationMs: Long = 5_000L) = apply {
-        coEvery { launchBillingFlowNow(any(), any(), any(), any()) } coAnswers { delay(durationMs) }
+    // A launch that takes a while to resolve: the guard has to cover the whole tap-to-sheet window,
+    // so every arbiter test needs a launch that is actually in flight.
+    private fun FakePlayBilling.withSlowLaunch(durationMs: Long = 5_000L) = apply {
+        launchAnswer = { _, _ ->
+            delay(durationMs)
+            LaunchResult.SheetShown(1L)
+        }
     }
 
     @Test
     fun `subscription taps are single-flight`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo().withSlowLaunch()
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling().withSlowLaunch()
+        val vm = buildVm(billing)
 
         // The old fire-and-forget path had no guard at all: every tap opened another Play sheet.
         vm.onGoSubscription(mockk<Activity>(relaxed = true))
@@ -807,13 +1076,19 @@ class UpgradeViewModelTest : BaseTest() {
         vm.onGoSubscriptionTrial(mockk<Activity>(relaxed = true))
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { repo.launchBillingFlowNow(any(), eq(OurSku.Sub.PRO_UPGRADE), any(), any()) }
+        billing.launches shouldBe listOf(ButlerProducts.SUBSCRIPTION to ButlerProducts.SUB_BASE_OFFER)
     }
 
     @Test
     fun `a running subscription launch blocks the iap and restore actions`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo().withSlowLaunch()
-        val vm = buildVm(repo)
+        var restores = 0
+        val billing = FakePlayBilling().withSlowLaunch().apply {
+            restoreAnswer = {
+                restores++
+                RestoreResult.NothingFound(TestEntitlement.freeView())
+            }
+        }
+        val vm = buildVm(billing)
 
         vm.onGoSubscription(mockk<Activity>(relaxed = true))
         testScheduler.advanceTimeBy(1_000) // launch in flight
@@ -823,21 +1098,22 @@ class UpgradeViewModelTest : BaseTest() {
         advanceUntilIdle()
 
         // One arbiter for all three: the purchase and the restore would otherwise run concurrent
-        // Play operations against the same account state. Exactly one gate ran — the subscription's
-        // own; the blocked IAP tap never got to verify anything.
-        coVerify(exactly = 1) { repo.verifyPurchaseStateNow() }
-        coVerify(exactly = 0) { repo.restorePurchaseNow() }
-        coVerify(exactly = 1) { repo.launchBillingFlowNow(any(), any(), any(), any()) }
+        // Play operations against the same account state.
+        restores shouldBe 0
+        billing.launches shouldBe listOf(ButlerProducts.SUBSCRIPTION to ButlerProducts.SUB_BASE_OFFER)
     }
 
     @Test
     fun `a running restore blocks the purchase actions`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        coEvery { repo.restorePurchaseNow() } coAnswers {
-            delay(5_000)
-            checked(UpgradeRepoGplay.Info(false, null, null))
+        var restores = 0
+        val billing = FakePlayBilling().apply {
+            restoreAnswer = {
+                restores++
+                delay(5_000)
+                RestoreResult.NothingFound(TestEntitlement.freeView())
+            }
         }
-        val vm = buildVm(repo)
+        val vm = buildVm(billing)
 
         vm.restorePurchase()
         testScheduler.advanceTimeBy(1_000)
@@ -846,29 +1122,49 @@ class UpgradeViewModelTest : BaseTest() {
         vm.onGoIap(mockk<Activity>(relaxed = true))
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { repo.restorePurchaseNow() }
-        coVerify(exactly = 0) { repo.launchBillingFlowNow(any(), any(), any(), any()) }
-        coVerify(exactly = 0) { repo.verifyPurchaseStateNow() }
+        restores shouldBe 1
+        billing.launches.shouldBeEmpty()
     }
 
     @Test
     fun `the arbiter is released once the launch resolved`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo().withSlowLaunch()
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling().withSlowLaunch()
+        val vm = buildVm(billing)
 
         vm.onGoSubscription(mockk<Activity>(relaxed = true))
         advanceUntilIdle()
         vm.onGoSubscription(mockk<Activity>(relaxed = true))
         advanceUntilIdle()
 
-        coVerify(exactly = 2) { repo.launchBillingFlowNow(any(), eq(OurSku.Sub.PRO_UPGRADE), any(), any()) }
+        billing.launches shouldHaveSize 2
+    }
+
+    @Test
+    fun `a launch that throws still releases the arbiter`() = runTest2(context = testDispatcher) {
+        val boom = IllegalStateException("launch broke")
+        val billing = FakePlayBilling().apply {
+            launchAnswer = { _, _ ->
+                if (launches.size == 1) throw boom
+                LaunchResult.SheetShown(1L)
+            }
+        }
+        val vm = buildVm(billing)
+
+        val forwardedError = async { vm.errorEvents.first() }
+        vm.onGoIap(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+        forwardedError.await() shouldBe boom
+
+        vm.onGoIap(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+
+        billing.launches shouldHaveSize 2
     }
 
     @Test
     fun `a running subscription launch is exposed as the busy op`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo().withSlowLaunch()
-        coEvery { repo.querySkus(any()) } returns emptyList()
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling().withSlowLaunch()
+        val vm = buildVm(billing)
 
         val collector = launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { } }
         advanceUntilIdle()
@@ -885,36 +1181,173 @@ class UpgradeViewModelTest : BaseTest() {
 
     @Test
     fun `a launch from another ViewModel instance blocks this one`() = runTest2(context = testDispatcher) {
-        // The launch lives on AppScope and outlives the ViewModel that started it, so after a
-        // rotation the fresh ViewModel must not start a second one.
-        val repo = mockRepo().withSlowLaunch()
-        val launchSku = MutableStateFlow<Sku?>(OurSku.Sub.PRO_UPGRADE)
-        every { repo.purchaseLaunchSku } returns launchSku
-        val vm = buildVm(repo)
+        // The launch runs on the library's scope and outlives the ViewModel that started it, so
+        // after a rotation the fresh ViewModel must not start a second one.
+        var restores = 0
+        val billing = FakePlayBilling().apply {
+            busyState.value = BusyState.Launching(ButlerProducts.SUBSCRIPTION)
+            restoreAnswer = {
+                restores++
+                RestoreResult.NothingFound(TestEntitlement.freeView())
+            }
+        }
+        val vm = buildVm(billing)
 
         vm.onGoSubscription(mockk<Activity>(relaxed = true))
         vm.restorePurchase()
         advanceUntilIdle()
 
-        coVerify(exactly = 0) { repo.launchBillingFlowNow(any(), any(), any(), any()) }
-        coVerify(exactly = 0) { repo.restorePurchaseNow() }
+        billing.launches.shouldBeEmpty()
+        restores shouldBe 0
 
         // Once the foreign launch resolved, this ViewModel works normally again.
-        launchSku.value = null
+        billing.busyState.value = BusyState.Idle
         vm.onGoSubscription(mockk<Activity>(relaxed = true))
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { repo.launchBillingFlowNow(any(), any(), any(), any()) }
+        billing.launches shouldHaveSize 1
+    }
+
+    // The relay collects on the background scope, which advanceUntilIdle() doesn't wait for.
+    private fun TestScope.deliver(billing: FakePlayBilling, outcome: PurchaseOutcome) {
+        billing.outcomes.trySend(outcome)
+        runCurrent()
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `a sheet of this screen that failed surfaces its error`() = runTest2(context = testDispatcher) {
+        val billing = FakePlayBilling().apply {
+            launchAnswer = { _, _ -> LaunchResult.SheetShown(7L) }
+        }
+        val vm = buildVm(billing)
+
+        val forwardedError = async { vm.errorEvents.first() }
+        vm.onGoIap(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+        deliver(billing, PurchaseOutcome(7L, PurchaseOutcome.Kind.Failed(BillingFailure.Network)))
+
+        forwardedError.await().shouldBeInstanceOf<NetworkBillingException>()
+    }
+
+    @Test
+    fun `an outcome without a launch id isn't the sheet this screen has open`() = runTest2(
+        context = testDispatcher,
+    ) {
+        val billing = FakePlayBilling()
+        val vm = buildVm(billing)
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+
+        vm.onGoIap(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+        deliver(billing, PurchaseOutcome(null, PurchaseOutcome.Kind.Failed(BillingFailure.Internal(6, "stray"))))
+        errors.shouldBeEmpty()
+
+        deliver(billing, PurchaseOutcome(1L, PurchaseOutcome.Kind.Failed(BillingFailure.Network)))
+        errors.single().shouldBeInstanceOf<NetworkBillingException>()
+        errorCollector.cancel()
+    }
+
+    @Test
+    fun `a stray outcome without a launch id during the purchase check doesn't end that purchase`() = runTest2(
+        context = testDispatcher,
+    ) {
+        val billing = FakePlayBilling().apply {
+            launchAnswer = { _, _ ->
+                delay(1_000)
+                LaunchResult.SheetShown(7L)
+            }
+        }
+        val vm = buildVm(billing)
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+
+        vm.onGoIap(mockk<Activity>(relaxed = true))
+        testScheduler.advanceTimeBy(500) // the check is running
+        testScheduler.runCurrent()
+        deliver(billing, PurchaseOutcome(null, PurchaseOutcome.Kind.Failed(BillingFailure.Internal(6, "stray"))))
+        errors.shouldBeEmpty()
+
+        // The sheet opens after all, and its own failure still reaches the screen.
+        deliver(billing, PurchaseOutcome(7L, PurchaseOutcome.Kind.Failed(BillingFailure.Network)))
+        errors.single().shouldBeInstanceOf<NetworkBillingException>()
+        errorCollector.cancel()
+    }
+
+    @Test
+    fun `a cancelled or already-owned sheet says nothing`() = runTest2(context = testDispatcher) {
+        val billing = FakePlayBilling()
+        val relay = PurchaseOutcomeRelay(backgroundScope, billing)
+        val vm = buildVm(billing, relay = relay)
+
+        val events = mutableListOf<UpgradeEvents>()
+        val errors = mutableListOf<Throwable>()
+        val eventCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.events.collect { events.add(it) } }
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+
+        vm.onGoIap(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+        deliver(billing, PurchaseOutcome(1L, PurchaseOutcome.Kind.Cancelled))
+        vm.onGoIap(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+        deliver(billing, PurchaseOutcome(1L, PurchaseOutcome.Kind.AlreadyOwned))
+
+        events.shouldBeEmpty()
+        errors.shouldBeEmpty()
+        // Both were claimed by the screen, not left for another one.
+        unclaimed(relay, launchId = 1L).shouldBeEmpty()
+        eventCollector.cancel()
+        errorCollector.cancel()
+    }
+
+    // What is still held for [launchId], claimed here on behalf of nobody in particular.
+    private fun TestScope.unclaimed(relay: PurchaseOutcomeRelay, launchId: Long): List<PurchaseOutcome> {
+        val held = mutableListOf<PurchaseOutcome>()
+        val collector = backgroundScope.launch { relay.claim(launchId).collect { held += it } }
+        runCurrent()
+        collector.cancel()
+        return held
+    }
+
+    @Test
+    fun `an outcome of a sheet this screen didn't open is left for its owner`() = runTest2(context = testDispatcher) {
+        val billing = FakePlayBilling()
+        val relay = PurchaseOutcomeRelay(backgroundScope, billing)
+        val vm = buildVm(billing, relay = relay)
+
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+
+        // No purchase running here: an outcome without a launch id is nobody's, and a later launch doesn't
+        // inherit it.
+        val unnamed = PurchaseOutcome(null, PurchaseOutcome.Kind.Failed(BillingFailure.Network))
+        deliver(billing, unnamed)
+        errors.shouldBeEmpty()
+
+        // A sheet open here doesn't make another launch's outcome its own.
+        vm.onGoIap(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+        errors.shouldBeEmpty()
+        val foreign = PurchaseOutcome(2L, PurchaseOutcome.Kind.Failed(BillingFailure.Network))
+        deliver(billing, foreign)
+        errors.shouldBeEmpty()
+        unclaimed(relay, launchId = 2L) shouldBe listOf(foreign)
+
+        // The sheet's own outcome still reaches it.
+        deliver(billing, PurchaseOutcome(1L, PurchaseOutcome.Kind.Failed(BillingFailure.Network)))
+        errors.single().shouldBeInstanceOf<NetworkBillingException>()
+        errorCollector.cancel()
     }
 
     @Test
     fun `subscription owner gets ownership state even when product details fail`() = runTest2(
         context = testDispatcher,
     ) {
-        val repo = mockRepo()
-        every { repo.upgradeInfo } returns MutableStateFlow(proInfo(mockPurchase("upgrade.pro", autoRenewing = true)))
-        coEvery { repo.querySkus(any()) } throws IllegalStateException("No details available")
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling(proInfo(owned(ButlerProducts.SUBSCRIPTION, autoRenewing = true))).apply {
+            offersAnswer = { OffersResult.Failed(BillingFailure.Internal(6, "No details available")) }
+        }
+        val vm = buildVm(billing)
 
         val loaded = async {
             vm.state.first { it is UpgradeUiState.Loaded } as UpgradeUiState.Loaded
@@ -927,25 +1360,22 @@ class UpgradeViewModelTest : BaseTest() {
     }
 
     @Test
-    fun `successful queries never render from an unsettled Info`() = runTest2(
+    fun `successful queries never render from an unsettled view`() = runTest2(
         context = testDispatcher,
     ) {
-        // The adversarial order behind the old flash: SKU queries finish BEFORE the reconciled
-        // Info propagates. The screen must hold at Loading instead of rendering acquisition UI
-        // from the pre-reconciliation seed — even though the queries are done.
-        val repo = mockRepo()
-        val infos = MutableStateFlow(UpgradeRepoGplay.Info(false, null, null))
-        every { repo.upgradeInfo } returns infos
-        coEvery { repo.querySkus(any()) } returns emptyList()
-        val vm = buildVm(repo)
+        // The adversarial order behind the old flash: the offers finish BEFORE Play's answer on
+        // the entitlement propagates. The screen must hold at Loading instead of rendering
+        // acquisition UI from the pre-answer view, even though the offers are done.
+        val billing = FakePlayBilling(TestEntitlement.loadingView())
+        val vm = buildVm(billing)
 
         val collector = launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { } }
 
         testScheduler.advanceTimeBy(1_000)
         vm.state.value shouldBe UpgradeUiState.Loading
 
-        // The settled Info arrives (here: reconciled ownership) -> rendering proceeds.
-        infos.value = proInfo(mockPurchase("upgrade.pro"))
+        // The settled view arrives (here: reconciled ownership) -> rendering proceeds.
+        billing.viewState.value = proInfo(owned(ButlerProducts.SUBSCRIPTION))
         advanceUntilIdle()
         vm.state.value.shouldBeInstanceOf<UpgradeUiState.Loaded>()
         collector.cancel()
@@ -955,13 +1385,13 @@ class UpgradeViewModelTest : BaseTest() {
     fun `two failed queries resolve to unavailable without waiting for settled`() = runTest2(
         context = testDispatcher,
     ) {
-        // Carve-out: a Done where BOTH fresh SKU queries failed is itself a definitive
-        // can't-reach-Play outcome — the Unavailable card keeps its ~15s worst-case bound from
-        // the query timeouts instead of also waiting out the connect loop's failure signal.
-        val repo = mockRepo()
-        every { repo.upgradeInfo } returns MutableStateFlow(UpgradeRepoGplay.Info(false, null, null))
-        coEvery { repo.querySkus(any()) } throws IllegalStateException("Play unavailable")
-        val vm = buildVm(repo)
+        // Carve-out: a failed offers query is itself a definitive can't-reach-Play outcome, so
+        // the Unavailable card keeps the query's bound instead of also waiting for the
+        // entitlement's failure signal.
+        val billing = FakePlayBilling(TestEntitlement.loadingView()).apply {
+            offersAnswer = { OffersResult.Failed(BillingFailure.ServiceUnavailable) }
+        }
+        val vm = buildVm(billing)
 
         val unavailable = async { vm.state.first { it is UpgradeUiState.Unavailable } }
         advanceUntilIdle()
@@ -973,13 +1403,13 @@ class UpgradeViewModelTest : BaseTest() {
     fun `settled owner renders ownership while queries are still pending`() = runTest2(
         context = testDispatcher,
     ) {
-        val repo = mockRepo()
-        every { repo.upgradeInfo } returns MutableStateFlow(proInfo(mockPurchase("upgrade.pro")))
-        coEvery { repo.querySkus(any()) } coAnswers {
-            delay(60_000) // effectively never within this test
-            emptyList()
+        val billing = FakePlayBilling(proInfo(owned(ButlerProducts.SUBSCRIPTION))).apply {
+            offersAnswer = {
+                delay(60_000) // effectively never within this test
+                OffersResult.Loaded(emptyList(), emptyList())
+            }
         }
-        val vm = buildVm(repo)
+        val vm = buildVm(billing)
 
         val collector = launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { } }
 
@@ -991,20 +1421,19 @@ class UpgradeViewModelTest : BaseTest() {
 
     @Test
     fun `manage subscription opens the play management page for our sub`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
         val webpageTool = mockk<WebpageTool>(relaxed = true)
-        val vm = buildVm(repo, webpageTool)
+        val vm = buildVm(webpageTool = webpageTool)
 
         vm.onManageSubscription()
 
         verify { webpageTool.open(UpgradeViewModel.PLAY_SUBSCRIPTION_SITE) }
-        UpgradeViewModel.PLAY_SUBSCRIPTION_SITE shouldContain "sku=${OurSku.Sub.PRO_UPGRADE.id}"
+        UpgradeViewModel.PLAY_SUBSCRIPTION_SITE shouldContain "sku=${ButlerProducts.SUBSCRIPTION.id}"
         UpgradeViewModel.PLAY_SUBSCRIPTION_SITE shouldContain "package="
     }
 
     @Test
     fun `contact support navigates to the guided support form`() = runTest2(context = testDispatcher) {
-        val vm = buildVm(mockRepo())
+        val vm = buildVm()
 
         val navEvents = mutableListOf<NavEvent>()
         val collector = launch(start = CoroutineStart.UNDISPATCHED) { vm.navEvents.collect { navEvents.add(it) } }
@@ -1021,10 +1450,8 @@ class UpgradeViewModelTest : BaseTest() {
 
     @Test
     fun `grace-only pro gets a quiet hint without diagnostics`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        every { repo.upgradeInfo } returns MutableStateFlow(UpgradeRepoGplay.Info(gracePeriod = true, billingData = null, isSettled = true))
-        coEvery { repo.querySkus(any()) } returns emptyList()
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling(graceInfo())
+        val vm = buildVm(billing)
 
         val loaded = async { awaitLoaded(vm) }
         advanceUntilIdle()
@@ -1035,13 +1462,8 @@ class UpgradeViewModelTest : BaseTest() {
 
     @Test
     fun `young grace episode keeps diagnostics hidden`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        every { repo.upgradeInfo } returns MutableStateFlow(UpgradeRepoGplay.Info(gracePeriod = true, billingData = null, isSettled = true))
-        every { repo.proUnconfirmedSince } returns MutableStateFlow(
-            System.currentTimeMillis() - 1.hours.inWholeMilliseconds
-        )
-        coEvery { repo.querySkus(any()) } returns emptyList()
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling(graceInfo(System.currentTimeMillis() - 1.hours.inWholeMilliseconds))
+        val vm = buildVm(billing)
 
         val loaded = async { awaitLoaded(vm) }
         advanceUntilIdle()
@@ -1051,13 +1473,10 @@ class UpgradeViewModelTest : BaseTest() {
 
     @Test
     fun `aged grace episode shows diagnostics`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        every { repo.upgradeInfo } returns MutableStateFlow(UpgradeRepoGplay.Info(gracePeriod = true, billingData = null, isSettled = true))
-        every { repo.proUnconfirmedSince } returns MutableStateFlow(
-            System.currentTimeMillis() - UpgradeViewModel.GRACE_DIAGNOSTICS_AFTER_MS - 1_000
+        val billing = FakePlayBilling(
+            graceInfo(System.currentTimeMillis() - UpgradeViewModel.GRACE_DIAGNOSTICS_AFTER_MS - 1_000),
         )
-        coEvery { repo.querySkus(any()) } returns emptyList()
-        val vm = buildVm(repo)
+        val vm = buildVm(billing)
 
         val loaded = async { awaitLoaded(vm) }
         advanceUntilIdle()
@@ -1067,9 +1486,7 @@ class UpgradeViewModelTest : BaseTest() {
 
     @Test
     fun `plain non-pro users get no grace hint`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        coEvery { repo.querySkus(any()) } returns emptyList()
-        val vm = buildVm(repo)
+        val vm = buildVm()
 
         val loaded = async { awaitLoaded(vm) }
         advanceUntilIdle()
@@ -1079,10 +1496,8 @@ class UpgradeViewModelTest : BaseTest() {
 
     @Test
     fun `owners get no grace hint`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        every { repo.upgradeInfo } returns MutableStateFlow(proInfo(mockPurchase("upgrade.pro", autoRenewing = true)))
-        coEvery { repo.querySkus(any()) } returns emptyList()
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling(proInfo(owned(ButlerProducts.SUBSCRIPTION, autoRenewing = true)))
+        val vm = buildVm(billing)
 
         val loaded = async { awaitLoaded(vm) }
         advanceUntilIdle()
@@ -1092,12 +1507,12 @@ class UpgradeViewModelTest : BaseTest() {
 
     @Test
     fun `grace user keeps the grace card when both detail queries fail`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        every { repo.upgradeInfo } returns MutableStateFlow(UpgradeRepoGplay.Info(gracePeriod = true, billingData = null, isSettled = true))
         // During an outage (exactly when grace matters) the price queries fail too — the user
         // must keep the Loaded grace presentation, not get an acquisition-style Unavailable.
-        coEvery { repo.querySkus(any()) } throws IllegalStateException("Play unavailable")
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling(graceInfo()).apply {
+            offersAnswer = { OffersResult.Failed(BillingFailure.ServiceUnavailable) }
+        }
+        val vm = buildVm(billing)
 
         val loaded = async { awaitLoaded(vm) }
         advanceUntilIdle()
@@ -1107,15 +1522,10 @@ class UpgradeViewModelTest : BaseTest() {
 
     @Test
     fun `grace diagnostics appear when the episode crosses the threshold`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        every { repo.upgradeInfo } returns MutableStateFlow(UpgradeRepoGplay.Info(gracePeriod = true, billingData = null, isSettled = true))
         val base = System.currentTimeMillis()
         // Episode is 10 virtual seconds short of the threshold.
-        every { repo.proUnconfirmedSince } returns MutableStateFlow(
-            base - UpgradeViewModel.GRACE_DIAGNOSTICS_AFTER_MS + 10_000
-        )
-        coEvery { repo.querySkus(any()) } returns emptyList()
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling(graceInfo(base - UpgradeViewModel.GRACE_DIAGNOSTICS_AFTER_MS + 10_000))
+        val vm = buildVm(billing)
         var fakeNow = base
         vm.clock = { fakeNow }
 
@@ -1134,11 +1544,11 @@ class UpgradeViewModelTest : BaseTest() {
 
     @Test
     fun `restore that only finds grace shows the troubleshooting dialog`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        // Grace keeps isPro=true, but no actual purchase came back — not a restore success.
-        coEvery { repo.restorePurchaseNow() } returns
-            checked(UpgradeRepoGplay.Info(gracePeriod = true, billingData = BillingData(emptyList()), isSettled = true))
-        val vm = buildVm(repo)
+        // Grace keeps isPro=true, but Play answered without a purchase — not a restore success.
+        val billing = FakePlayBilling().apply {
+            restoreAnswer = { RestoreResult.NothingFound(graceInfo()) }
+        }
+        val vm = buildVm(billing)
 
         val event = async { vm.events.first() }
         vm.restorePurchase()
@@ -1153,13 +1563,13 @@ class UpgradeViewModelTest : BaseTest() {
     ) {
         // Price-independent like owners and grace users: the pending card is this user's answer and
         // both offers are locked anyway, so waiting on prices would hide it behind Loading.
-        val repo = mockRepo()
-        every { repo.upgradeInfo } returns MutableStateFlow(pendingInfo())
-        coEvery { repo.querySkus(any()) } coAnswers {
-            delay(60_000) // effectively never within this test
-            emptyList()
+        val billing = FakePlayBilling(pendingInfo()).apply {
+            offersAnswer = {
+                delay(60_000) // effectively never within this test
+                OffersResult.Loaded(emptyList(), emptyList())
+            }
         }
-        val vm = buildVm(repo)
+        val vm = buildVm(billing)
 
         val collector = launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { } }
         testScheduler.advanceTimeBy(1_000)
@@ -1171,10 +1581,10 @@ class UpgradeViewModelTest : BaseTest() {
 
     @Test
     fun `a pending payment keeps its card when both price queries fail`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        every { repo.upgradeInfo } returns MutableStateFlow(pendingInfo())
-        coEvery { repo.querySkus(any()) } throws IllegalStateException("Play unavailable")
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling(pendingInfo(ButlerProducts.SUBSCRIPTION)).apply {
+            offersAnswer = { OffersResult.Failed(BillingFailure.ServiceUnavailable) }
+        }
+        val vm = buildVm(billing)
 
         val loaded = async { awaitLoaded(vm) }
         advanceUntilIdle()
@@ -1186,10 +1596,10 @@ class UpgradeViewModelTest : BaseTest() {
 
     @Test
     fun `owner with failed detail queries gets no detail error dialog`() = runTest2(context = testDispatcher) {
-        val repo = mockRepo()
-        every { repo.upgradeInfo } returns MutableStateFlow(proInfo(mockPurchase("upgrade.pro", autoRenewing = true)))
-        coEvery { repo.querySkus(any()) } throws IllegalStateException("No details available")
-        val vm = buildVm(repo)
+        val billing = FakePlayBilling(proInfo(owned(ButlerProducts.SUBSCRIPTION, autoRenewing = true))).apply {
+            offersAnswer = { OffersResult.Failed(BillingFailure.Internal(6, "No details available")) }
+        }
+        val vm = buildVm(billing)
 
         val errors = mutableListOf<Throwable>()
         val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
@@ -1198,6 +1608,185 @@ class UpgradeViewModelTest : BaseTest() {
 
         vm.state.value.shouldBeInstanceOf<UpgradeUiState.Loaded>()
         errors.shouldBeEmpty()
+        errorCollector.cancel()
+        stateCollector.cancel()
+    }
+
+    @Test
+    fun `offers render with their prices for acquisition`() = runTest2(context = testDispatcher) {
+        val billing = FakePlayBilling().apply {
+            offersAnswer = { OffersResult.Loaded(listOf(iapOffer, subOffer), emptyList()) }
+        }
+        val vm = buildVm(billing)
+
+        val loaded = async { awaitLoaded(vm) }
+        advanceUntilIdle()
+
+        val state = loaded.await()
+        state.iapEnabled shouldBe true
+        state.iapPrice shouldBe iapOffer.formattedPrice
+        state.subscriptionEnabled shouldBe true
+        state.subscriptionPrice shouldBe subOffer.formattedPrice
+        state.subscriptionAction shouldBe SubscriptionAction.STANDARD
+    }
+
+    @Test
+    fun `an outcome that arrives before the launch returns is still this screen's`() = runTest2(
+        context = testDispatcher,
+    ) {
+        val billing = FakePlayBilling()
+        billing.launchAnswer = { _, _ ->
+            billing.outcomes.trySend(PurchaseOutcome(7L, PurchaseOutcome.Kind.Failed(BillingFailure.Network)))
+            delay(1)
+            LaunchResult.SheetShown(7L)
+        }
+        val vm = buildVm(billing)
+
+        val forwardedError = async { vm.errorEvents.first() }
+        vm.onGoIap(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+        runCurrent()
+        advanceUntilIdle()
+
+        forwardedError.await().shouldBeInstanceOf<NetworkBillingException>()
+    }
+
+    @Test
+    fun `a purchase from the sheet ends it, a later callback for that sheet says nothing`() = runTest2(
+        context = testDispatcher,
+    ) {
+        val billing = FakePlayBilling()
+        val relay = PurchaseOutcomeRelay(backgroundScope, billing)
+        val vm = buildVm(billing, manage = true, relay = relay)
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+
+        vm.onGoIap(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+        billing.viewState.value = proInfo(owned(ButlerProducts.IAP))
+        advanceUntilIdle()
+
+        deliver(billing, PurchaseOutcome(1L, PurchaseOutcome.Kind.Failed(BillingFailure.Network)))
+
+        errors.shouldBeEmpty()
+        errorCollector.cancel()
+    }
+
+    @Test
+    fun `a pending payment from the sheet ends it too`() = runTest2(context = testDispatcher) {
+        val billing = FakePlayBilling()
+        val vm = buildVm(billing, manage = true)
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+
+        vm.onGoIap(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+        billing.viewState.value = pendingInfo(ButlerProducts.IAP)
+        advanceUntilIdle()
+        deliver(billing, PurchaseOutcome(1L, PurchaseOutcome.Kind.Failed(BillingFailure.Network)))
+
+        errors.shouldBeEmpty()
+        errorCollector.cancel()
+    }
+
+    @Test
+    fun `another product's purchase changing mid-sheet doesn't end it, its failure still shows`() = runTest2(
+        context = testDispatcher,
+    ) {
+        // A subscriber whose non-renewing subscription gets acknowledged while buying the one-time product.
+        val unacked = owned(ButlerProducts.SUBSCRIPTION).copy(acknowledged = false)
+        val billing = FakePlayBilling(proInfo(unacked)).apply {
+            launchAnswer = { _, _ -> LaunchResult.SheetShown(3L) }
+        }
+        val vm = buildVm(billing, manage = true)
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+
+        vm.onGoIap(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+        billing.viewState.value = proInfo(unacked.copy(acknowledged = true))
+        advanceUntilIdle()
+        deliver(billing, PurchaseOutcome(3L, PurchaseOutcome.Kind.Failed(BillingFailure.Network)))
+
+        errors.single().shouldBeInstanceOf<NetworkBillingException>()
+        errorCollector.cancel()
+    }
+
+    @Test
+    fun `a stray unnamed outcome before a launch isn't the new sheet's`() = runTest2(context = testDispatcher) {
+        val billing = FakePlayBilling().apply {
+            launchAnswer = { _, _ -> LaunchResult.SheetShown(4L) }
+        }
+        val vm = buildVm(billing)
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+
+        deliver(billing, PurchaseOutcome(null, PurchaseOutcome.Kind.Failed(BillingFailure.Internal(6, "stale"))))
+        vm.onGoIap(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+        errors.shouldBeEmpty()
+
+        deliver(billing, PurchaseOutcome(4L, PurchaseOutcome.Kind.Failed(BillingFailure.Network)))
+        errors.single().shouldBeInstanceOf<NetworkBillingException>()
+        errorCollector.cancel()
+    }
+
+    @Test
+    fun `a restore Play can't run at all shows the billing-unavailable error with its fix`() = runTest2(
+        context = testDispatcher,
+    ) {
+        val billing = FakePlayBilling().apply {
+            restoreAnswer = { RestoreResult.Inconclusive(TestEntitlement.freeView(), BillingFailure.Unavailable) }
+        }
+        val vm = buildVm(billing)
+
+        val forwardedError = async { vm.errorEvents.first() }
+        vm.restorePurchase()
+        advanceUntilIdle()
+
+        forwardedError.await().shouldBeInstanceOf<GplayBillingUnavailableException>()
+    }
+
+    @Test
+    fun `billing unavailable for a free user is reported once, not per recombination`() = runTest2(
+        context = testDispatcher,
+    ) {
+        val unavailable = TestEntitlement.freeView().copy(entitlement = Entitlement.Free(FreeBasis.Unavailable))
+        val billing = FakePlayBilling(unavailable)
+        val vm = buildVm(billing)
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+        val stateCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { } }
+        advanceUntilIdle()
+
+        billing.busyState.value = BusyState.Restoring(ButlerProducts.IAP)
+        advanceUntilIdle()
+        billing.busyState.value = BusyState.Idle
+        advanceUntilIdle()
+
+        errors.size shouldBe 1
+        errors.single().shouldBeInstanceOf<GplayBillingUnavailableException>()
+        errorCollector.cancel()
+        stateCollector.cancel()
+    }
+
+    @Test
+    fun `billing unavailable with a half-loaded offer list reports one error, not two`() = runTest2(
+        context = testDispatcher,
+    ) {
+        val unavailable = TestEntitlement.freeView().copy(entitlement = Entitlement.Free(FreeBasis.Unavailable))
+        val billing = FakePlayBilling(unavailable).apply {
+            offersAnswer = {
+                OffersResult.Loaded(listOf(iapOffer), listOf(ButlerProducts.SUBSCRIPTION), BillingFailure.Unavailable)
+            }
+        }
+        val vm = buildVm(billing)
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+        val stateCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { } }
+        advanceUntilIdle()
+
+        errors.single().shouldBeInstanceOf<GplayBillingUnavailableException>()
         errorCollector.cancel()
         stateCollector.cancel()
     }

@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import com.android.billingclient.api.BillingClient
 import eu.darken.butler.R
 import eu.darken.butler.common.ca.toCaString
 import eu.darken.butler.common.debug.logging.Logging.Priority.*
@@ -13,7 +12,6 @@ import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.common.error.HasLocalizedError
 import eu.darken.butler.common.error.LocalizedError
 import eu.darken.butler.common.error.LocalizedErrorContext
-import eu.darken.butler.upgrade.core.billing.client.BillingClientException
 
 open class GplayServiceUnavailableException(cause: Throwable) :
     BillingException("Google Play services are unavailable.", cause), HasLocalizedError {
@@ -66,11 +64,5 @@ open class GplayServiceUnavailableException(cause: Throwable) :
  * no account, unsupported country). Definitive, unlike a disconnected or busy service.
  */
 class GplayBillingUnavailableException(cause: Throwable) : GplayServiceUnavailableException(cause)
-
-/** BILLING_UNAVAILABLE anywhere in the cause chain, raw or already mapped. */
-internal fun Throwable.isBillingUnavailable(): Boolean = generateSequence(this) { it.cause }.any {
-    it is GplayBillingUnavailableException ||
-        (it is BillingClientException && it.result.responseCode == BillingClient.BillingResponseCode.BILLING_UNAVAILABLE)
-}
 
 private val TAG = logTag("Upgrade", "Gplay", "ServiceUnavailable")

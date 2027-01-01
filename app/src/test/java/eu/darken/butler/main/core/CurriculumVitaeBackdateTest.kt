@@ -6,7 +6,8 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import eu.darken.butler.common.serialization.SerializationAppModule
-import eu.darken.butler.main.core.FakeUpgradeRepo.FakeInfo
+import eu.darken.entitlement.EntitlementView
+import eu.darken.entitlement.ProDisplay
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -14,7 +15,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -23,6 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import testhelpers.BaseTest
+import testhelpers.entitlement.TestEntitlement
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -51,38 +56,56 @@ class CurriculumVitaeBackdateTest : BaseTest() {
         }
     }
 
+    private class ScriptedProDisplay(view: EntitlementView) : ProDisplay {
+        val state = MutableStateFlow(view)
+        var error: Throwable? = null
+        var reads = 0
+            private set
+
+        override val views: StateFlow<EntitlementView>
+            get() {
+                reads++
+                error?.let { throw it }
+                return state
+            }
+
+        override fun snapshot(): EntitlementView = state.value
+        override suspend fun firstFrame(): EntitlementView = state.value
+    }
+
     // One test method on purpose: DataStore forbids two active instances on the same file.
     @Test
     fun `reinstall is back-dated to the purchase, a later purchase changes nothing`() = runBlocking<Unit> {
         val reinstall = Instant.parse("2025-09-08T14:49:48Z")
         val purchase = Instant.parse("2023-03-28T17:14:16Z")
-        val repo = FakeUpgradeRepo(
-            infos = listOf(
-                // Accepting this unsettled non-Pro seed would skip the back-dating.
-                FakeInfo(isPro = false, isSettled = false),
-                FakeInfo(isPro = true, isSettled = true, upgradedAt = purchase),
-            ),
-        )
+        // Accepting this unsettled non-Pro seed would skip the back-dating.
+        val display = ScriptedProDisplay(TestEntitlement.loadingView())
+        launch {
+            display.state.subscriptionCount.first { it > 0 }
+            display.state.value = TestEntitlement.proView(upgradedAtMs = purchase.toEpochMilliseconds())
+        }
         val vitae = CurriculumVitae(
             context = contextInstalledAt(reinstall),
             appScope = appScope,
             json = SerializationAppModule().json(),
-            upgradeRepo = { repo },
+            proDisplay = { display },
         )
 
         vitae.updateAppLaunch().join()
         withTimeout(5.seconds) { vitae.installedAt.first() } shouldBe purchase
 
-        repo.infos = listOf(FakeInfo(isPro = true, upgradedAt = Instant.parse("2026-01-01T00:00:00Z")))
+        display.state.value = TestEntitlement.proView(
+            upgradedAtMs = Instant.parse("2026-01-01T00:00:00Z").toEpochMilliseconds(),
+        )
         vitae.updateAppLaunch().join()
         withTimeout(5.seconds) { vitae.installedAt.first() } shouldBe purchase
 
         // A failing billing lookup stays inside its own coroutine.
-        repo.error = IllegalStateException("billing")
+        display.error = IllegalStateException("billing")
         val job = vitae.updateAppLaunch()
         job.join()
         job.isCancelled shouldBe false
-        repo.collections shouldBe 3
+        display.reads shouldBe 3
         withTimeout(5.seconds) { vitae.installedAt.first() } shouldBe purchase
     }
 }

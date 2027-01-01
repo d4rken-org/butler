@@ -32,7 +32,6 @@ import eu.darken.butler.common.files.sftp.credentials.SftpCredential
 import eu.darken.butler.common.files.sftp.credentials.SftpCredentialStore
 import eu.darken.butler.common.files.sftp.location.SftpLocation
 import eu.darken.butler.common.files.sftp.location.TrustedHostKey
-import eu.darken.butler.common.files.smb.FakeUpgradeRepo
 import eu.darken.butler.common.files.smb.SmbClientFactoryModule
 import eu.darken.butler.common.files.smb.SmbConnectionPool
 import eu.darken.butler.common.files.smb.SmbFileSystemOps
@@ -87,6 +86,7 @@ import org.testcontainers.containers.wait.strategy.Wait
 import org.testcontainers.images.builder.Transferable
 import testhelpers.BaseTest
 import testhelpers.coroutine.TestDispatcherProvider
+import testhelpers.entitlement.TestEntitlement
 import java.io.File
 import java.nio.file.Files
 import java.util.Base64
@@ -143,7 +143,7 @@ class SftpGatewayIntegrationTest : BaseTest() {
             locationManager = locationManager,
             credentialStore = credentialStore,
             clientFactory = clientFactory,
-            upgradeRepo = FakeUpgradeRepo(),
+            proGate = TestEntitlement.gate(pro = true),
         )
         val sftpGateway = SftpGateway(TestScope(), dispatchers, SftpFileSystemOps(pool, dispatchers), pool)
 
@@ -214,7 +214,7 @@ class SftpGatewayIntegrationTest : BaseTest() {
                 coEvery { resolve(any()) } answers { SmbCredential("butler", null, "butlerpass".toCharArray()) }
             },
             clientFactory = SmbClientFactoryModule.clientFactory(),
-            upgradeRepo = FakeUpgradeRepo(),
+            proGate = TestEntitlement.gate(pro = true),
         )
         return SmbGateway(TestScope(), dispatchers, SmbFileSystemOps(pool, locationManager, dispatchers), pool) to pool
     }

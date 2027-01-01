@@ -9,7 +9,6 @@ import eu.darken.butler.common.theming.ThemeState
 import eu.darken.butler.common.theming.ThemeStyle
 import eu.darken.butler.main.core.AppTheme
 import eu.darken.butler.main.core.GeneralSettings
-import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.core.WorkspaceRemote
 import eu.darken.butler.workspace.core.operations.OperationFocusRequest
 import io.kotest.matchers.shouldBe
@@ -35,7 +34,6 @@ class MainViewModelTest : BaseTest() {
     private lateinit var displayCutoutAvoided: MutableStateFlow<Boolean>
     private lateinit var generalSettings: GeneralSettings
 
-    private val upgradeRepo: UpgradeRepo = mockk(relaxed = true)
     private val workspaceRemote: WorkspaceRemote = mockk(relaxed = true)
     private val documentUriResolver: DocumentUriResolver = mockk(relaxed = true)
     private val operationFocusRequest: OperationFocusRequest = mockk(relaxed = true)
@@ -63,7 +61,6 @@ class MainViewModelTest : BaseTest() {
     private fun createViewModel() = MainViewModel(
         context = mockk(relaxed = true),
         dispatcherProvider = TestDispatcherProvider(),
-        upgradeRepo = upgradeRepo,
         generalSettings = generalSettings,
         appTheme = mockk<AppTheme> { every { state } returns MutableStateFlow(ThemeState()) },
         workspaceRemote = workspaceRemote,

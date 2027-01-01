@@ -299,7 +299,6 @@ class MainActivity : Activity2() {
 
     override fun onResume() {
         super.onResume()
-        vm.checkUpgrades()
         handleSavedIntent()
         // Returning to the app counts as activity, even without touching anything yet.
         userActivityTracker.onUserInteraction()

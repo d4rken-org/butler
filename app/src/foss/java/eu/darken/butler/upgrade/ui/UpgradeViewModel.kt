@@ -52,8 +52,8 @@ class UpgradeViewModel @AssistedInject constructor(
 
         // The repo settles a failed entitlement read into an error Info instead of dying, so the
         // failure has to be raised here or it would never reach the user. Deliberately NOT guarded
-        // against repetition: butler refreshes the entitlement on every foreground transition, so a
-        // persistently broken store re-raises this dialog on each resume while the screen is open.
+        // against repetition: a failed read is retried each time the app comes to the foreground, so a
+        // persistently broken store re-raises this dialog on each return while the screen is open.
         // That is the corrupt-record doctrine's honest repeated signal — nothing is destroyed,
         // recovery stays an explicit user action, and silence would be the worse failure.
         upgradeRepo.upgradeInfo

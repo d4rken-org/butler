@@ -8,7 +8,6 @@ import com.google.android.gms.tasks.Tasks
 import com.google.android.play.core.review.ReviewInfo
 import com.google.android.play.core.review.ReviewManager
 import eu.darken.butler.common.datastore.DataStoreValue
-import eu.darken.butler.upgrade.UpgradeRepo
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.mockk.coVerify
@@ -36,6 +35,7 @@ import kotlinx.serialization.SerializationException
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
 import testhelpers.coroutine.runTest2
+import testhelpers.entitlement.TestEntitlement
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -48,7 +48,6 @@ class GplayReviewToolTest : BaseTest() {
 
     private val manager = mockk<ReviewManager>()
     private val settings = mockk<ReviewSettings>()
-    private val upgradeRepo = mockk<UpgradeRepo>()
     private lateinit var lastDismissedMock: DataStoreValue<Instant?>
     private lateinit var reviewedAtMock: DataStoreValue<Instant?>
     private lateinit var lastDismissedFlow: MutableStateFlow<Instant?>
@@ -93,15 +92,13 @@ class GplayReviewToolTest : BaseTest() {
         every { settings.lastDismissed } returns lastDismissedMock
         every { settings.reviewedAt } returns reviewedAtMock
 
-        val upgradeInfo = mockk<UpgradeRepo.Info>()
-        every { upgradeInfo.upgradedAt } returns upgradedAt
-        every { upgradeRepo.upgradeInfo } returns flowOf(upgradeInfo)
+        val proView = TestEntitlement.proView(upgradedAtMs = upgradedAt?.toEpochMilliseconds())
 
         return GplayReviewTool(
             appScope = backgroundScope,
             settings = settings,
             manager = manager,
-            upgradeRepo = upgradeRepo,
+            proDisplay = TestEntitlement.display(proView),
         ).apply {
             probeRetryDelay = PROBE_RETRY_DELAY
             probeFailureCooldown = PROBE_FAILURE_COOLDOWN

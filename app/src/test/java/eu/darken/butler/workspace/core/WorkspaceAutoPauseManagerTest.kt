@@ -2,7 +2,6 @@ package eu.darken.butler.workspace.core
 
 import android.os.Parcel
 import eu.darken.butler.common.ca.toCaString
-import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.core.layout.WorkspacePanelMode
 import eu.darken.butler.workspace.core.operations.OperationsManager
 import eu.darken.butler.workspace.core.undo.ClosedWorkspaceStash
@@ -13,10 +12,7 @@ import eu.darken.butler.workspace.ui.restore.WorkspaceViewPrefs
 import eu.darken.butler.workspace.ui.scroll.WorkspaceScrollPositions
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
-import io.mockk.Runs
-import io.mockk.coEvery
 import io.mockk.every
-import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -37,6 +33,7 @@ import kotlinx.serialization.json.JsonNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
+import testhelpers.entitlement.TestEntitlement
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -146,16 +143,6 @@ class WorkspaceAutoPauseManagerTest : BaseTest() {
 
         scope = TestScope(UnconfinedTestDispatcher())
 
-        val upgradeInfo = mockk<UpgradeRepo.Info>().apply {
-            every { isPro } returns true
-            every { isSettled } returns true
-            every { error } returns null
-        }
-        // Mirrors the real repo: a hot flow that never completes (see WorkspaceRepoTest).
-        val upgradeRepo = mockk<UpgradeRepo>().apply {
-            every { this@apply.upgradeInfo } returns MutableStateFlow(upgradeInfo)
-            coEvery { refresh() } just Runs
-        }
         val closedStash = ClosedWorkspaceStash(scope)
         repo = WorkspaceRepo(
             appScope = scope,
@@ -165,7 +152,7 @@ class WorkspaceAutoPauseManagerTest : BaseTest() {
             operationsManager = mockk<OperationsManager>(relaxed = true).apply {
                 every { closeBlockers(any()) } returns emptySet()
             },
-            upgradeRepo = upgradeRepo,
+            proGate = TestEntitlement.gate(pro = true),
             usageRepo = mockk(relaxed = true),
             closedStash = closedStash,
         )

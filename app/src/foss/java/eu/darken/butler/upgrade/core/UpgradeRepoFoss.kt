@@ -7,7 +7,6 @@ import eu.darken.butler.common.debug.logging.asLog
 import eu.darken.butler.common.debug.logging.log
 import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.common.flow.setupCommonEventHandlers
-import eu.darken.butler.upgrade.UpgradeRepo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -29,11 +28,9 @@ class UpgradeRepoFoss @Inject constructor(
     @AppScope private val appScope: CoroutineScope,
     private val fossCache: FossCache,
     private val webpageTool: WebpageTool,
-) : UpgradeRepo {
+) {
 
-    override val storeSite: String = STORE_SITE
-    override val upgradeSite: String = UPGRADE_SITE
-    override val betaSite: String = BETA_SITE
+    val upgradeSite: String = UPGRADE_SITE
 
     private val refreshTrigger = MutableStateFlow(Uuid.random())
 
@@ -43,7 +40,7 @@ class UpgradeRepoFoss @Inject constructor(
     // would then read a stale (null) value and revoke an entitlement we already saw.
     private var lastKnownInfo: Info? = null
 
-    override val upgradeInfo: Flow<UpgradeRepo.Info> = refreshTrigger
+    val upgradeInfo: Flow<Info> = refreshTrigger
         .flatMapLatest {
             fossCache.upgrade.flow
                 .map { data ->
@@ -143,28 +140,21 @@ class UpgradeRepoFoss @Inject constructor(
         }
     }
 
-    override suspend fun refresh() {
+    suspend fun refresh() {
         log(TAG) { "refresh()" }
         refreshTrigger.value = Uuid.random()
     }
 
+    /** A local cache read: authoritative from the first emission, there is no handshake to wait out. */
     data class Info(
-        override val isPro: Boolean = false,
-        override val upgradedAt: Instant? = null,
+        val isPro: Boolean = false,
+        val upgradedAt: Instant? = null,
         val fossUpgradeType: FossUpgrade.Type? = null,
-        override val error: Throwable? = null,
-    ) : UpgradeRepo.Info {
-        override val type: UpgradeRepo.Type = UpgradeRepo.Type.FOSS
-
-        // The FOSS entitlement is a local cache read — authoritative from the first emission,
-        // there is no billing handshake to wait out.
-        override val isSettled: Boolean = true
-    }
+        val error: Throwable? = null,
+    )
 
     companion object {
-        private const val STORE_SITE = "https://github.com/d4rken-org/butler"
         private const val UPGRADE_SITE = "https://github.com/sponsors/d4rken"
-        private const val BETA_SITE = "https://github.com/d4rken-org/butler/releases"
         private val TAG = logTag("Upgrade", "Foss", "Repo")
     }
 }

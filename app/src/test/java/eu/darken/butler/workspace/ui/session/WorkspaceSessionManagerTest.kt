@@ -7,7 +7,6 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.room.withTransaction
 import eu.darken.butler.common.ca.toCaString
 import eu.darken.butler.common.files.LocalPath
-import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.contracts.viewer.ViewerArguments
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.WorkspaceAction
@@ -36,11 +35,9 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import java.io.IOException
-import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
-import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.slot
@@ -60,6 +57,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
+import testhelpers.entitlement.TestEntitlement
 import kotlin.time.Instant
 
 class WorkspaceSessionManagerTest : BaseTest() {
@@ -755,16 +753,6 @@ class WorkspaceSessionManagerTest : BaseTest() {
                 }
             }
 
-            val upgradeInfo = mockk<UpgradeRepo.Info>().apply {
-                every { isPro } returns true
-                every { isSettled } returns true
-                every { error } returns null
-            }
-            // Mirrors the real repo: a hot flow that never completes (see WorkspaceRepoTest).
-            val upgradeRepo = mockk<UpgradeRepo>().apply {
-                every { this@apply.upgradeInfo } returns MutableStateFlow(upgradeInfo)
-                coEvery { refresh() } just Runs
-            }
             val closedStash = ClosedWorkspaceStash(restoreScope)
             repo = WorkspaceRepo(
                 appScope = restoreScope,
@@ -774,7 +762,7 @@ class WorkspaceSessionManagerTest : BaseTest() {
                 operationsManager = mockk<OperationsManager>(relaxed = true).apply {
                     every { closeBlockers(any()) } returns emptySet()
                 },
-                upgradeRepo = upgradeRepo,
+                proGate = TestEntitlement.gate(pro = true),
                 usageRepo = mockk(relaxed = true),
                 closedStash = closedStash,
             )

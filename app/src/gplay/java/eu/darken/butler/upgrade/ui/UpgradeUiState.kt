@@ -1,8 +1,8 @@
 package eu.darken.butler.upgrade.ui
 
-import eu.darken.butler.upgrade.core.OurSku
-import eu.darken.butler.upgrade.core.UpgradeRepoGplay
-import eu.darken.butler.upgrade.core.billing.SkuDetails
+import eu.darken.butler.upgrade.core.ButlerProducts
+import eu.darken.entitlement.EntitlementView
+import eu.darken.entitlement.play.ProductOffer
 
 // Render-state model for the gplay upgrade screen plus the pure mappers that build it. Kept apart
 // from both the composables and the ViewModel: previews and tests construct these directly, and
@@ -64,38 +64,36 @@ internal enum class SubscriptionAction {
     UNAVAILABLE,
 }
 
-// Display-only ownership mapping from the (replayed) upgradeInfo. Conservative: if ANY record for
-// the sub SKU still claims auto-renew (e.g. a retained purchase event next to fresher query data),
-// treat it as renewing — that can only under-offer the one-time purchase, never enable it wrongly;
-// the actual purchase gate re-verifies against a fresh SUBS query in the ViewModel.
-internal fun UpgradeRepoGplay.Info.toOwnership() = Ownership(
-    hasIap = upgrades.any { it.sku == OurSku.Iap.PRO_UPGRADE },
-    subscription = upgrades
-        .filter { it.sku == OurSku.Sub.PRO_UPGRADE }
+// Display-only ownership mapping from the published view. Conservative: if ANY owned record for the
+// subscription still claims auto-renew, treat it as renewing; that can only under-offer the one-time
+// purchase, never enable it wrongly, and the library's purchase check decides at launch anyway.
+internal fun EntitlementView.toOwnership() = Ownership(
+    hasIap = owned.any { it.product == ButlerProducts.IAP },
+    subscription = owned
+        .filter { it.product == ButlerProducts.SUBSCRIPTION }
         .takeIf { it.isNotEmpty() }
-        ?.let { subs -> SubscriptionOwnership(isAutoRenewing = subs.any { it.purchase.isAutoRenewing }) },
+        ?.let { subs -> SubscriptionOwnership(isAutoRenewing = subs.any { it.autoRenewing }) },
 )
 
 // Any Pro payment Play is still processing. No per-product flag: the one-time purchase and the
-// subscription are alternatives, so a pending payment for either one must lock both — completing
-// both would charge the user twice for the same thing.
-internal fun UpgradeRepoGplay.Info.toPendingFlag(): Boolean = pendingSkus.isNotEmpty()
+// subscription are alternatives, so a pending payment for either one must lock both, completing
+// both would charge the user twice for the same thing. Unknown products lock nothing.
+internal fun EntitlementView.toPendingFlag(): Boolean = pending.any { it.product != null }
 
 internal fun toLoadedState(
-    iap: SkuDetails?,
-    sub: SkuDetails?,
+    offers: List<ProductOffer>,
     ownership: Ownership,
     grace: GraceHint? = null,
     wasPreviouslyPro: Boolean = false,
     hasPendingPurchase: Boolean = false,
     busy: BusyOp? = null,
 ): UpgradeUiState.Loaded {
-    val iapOffer = iap?.details?.oneTimePurchaseOfferDetails
-    val subOffer = sub?.details?.subscriptionOfferDetails?.singleOrNull { offer ->
-        OurSku.Sub.PRO_UPGRADE.BASE_OFFER.matches(offer)
+    val iapOffer = offers.firstOrNull { it.product == ButlerProducts.IAP }
+    val subOffer = offers.firstOrNull {
+        it.product == ButlerProducts.SUBSCRIPTION && it.offer == ButlerProducts.SUB_BASE_OFFER
     }
-    val subOfferTrial = sub?.details?.subscriptionOfferDetails?.singleOrNull { offer ->
-        OurSku.Sub.PRO_UPGRADE.TRIAL_OFFER.matches(offer)
+    val subOfferTrial = offers.firstOrNull {
+        it.product == ButlerProducts.SUBSCRIPTION && it.offer == ButlerProducts.SUB_TRIAL_OFFER
     }
 
     return UpgradeUiState.Loaded(
@@ -104,14 +102,14 @@ internal fun toLoadedState(
             subOffer != null -> SubscriptionAction.STANDARD
             else -> SubscriptionAction.UNAVAILABLE
         },
-        // Any running entitlement operation (restore, manual or the invisible already-owned
-        // recovery, and purchases) pauses the buy actions too — starting a purchase while an
-        // entitlement is being reconciled just races Play into ITEM_ALREADY_OWNED. A pending
-        // payment locks BOTH offers for the same reason the card explains: Play refuses the
-        // re-purchase, and the alternative product would double-charge for the same features.
+        // Any running entitlement operation (restore, the library's already-owned recovery, and
+        // purchases) pauses the buy actions too: starting a purchase while an entitlement is being
+        // reconciled just races Play into ITEM_ALREADY_OWNED. A pending payment locks BOTH offers
+        // for the same reason the card explains: Play refuses the re-purchase, and the alternative
+        // product would double-charge for the same features.
         subscriptionEnabled = (subOffer != null || subOfferTrial != null) &&
             ownership.subscription == null && busy == null && !hasPendingPurchase,
-        subscriptionPrice = subOffer?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice,
+        subscriptionPrice = subOffer?.formattedPrice,
         iapEnabled = iapOffer != null && !ownership.hasIap && busy == null && !hasPendingPurchase,
         iapPrice = iapOffer?.formattedPrice,
         ownership = ownership,

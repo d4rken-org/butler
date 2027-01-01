@@ -238,8 +238,7 @@ dependencies {
     addIO()
     addRetrofit()
 
-    "gplayImplementation"(libs.billing.core)
-    "gplayImplementation"(libs.billing.ktx)
+    "gplayImplementation"(libs.entitlement.play)
 
     "gplayImplementation"(libs.play.review.core)
     "gplayImplementation"(libs.play.review.ktx)

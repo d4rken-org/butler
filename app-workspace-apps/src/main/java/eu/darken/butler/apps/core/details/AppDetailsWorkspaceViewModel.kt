@@ -34,8 +34,7 @@ import eu.darken.butler.common.pkgs.features.SourceAvailable
 import eu.darken.butler.common.pkgs.isEnabled
 import eu.darken.butler.common.ui.ViewModel4
 import eu.darken.butler.setup.core.SetupModule
-import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.hasProAccess
+import eu.darken.entitlement.ProGate
 import eu.darken.butler.workspace.contracts.apps.DetailTab
 import eu.darken.butler.workspace.contracts.explorer.ExplorerArguments
 import eu.darken.butler.workspace.contracts.saver.SaverArguments
@@ -73,7 +72,7 @@ class AppDetailsWorkspaceViewModel @AssistedInject constructor(
     componentsLoader: AppComponentsLoader,
     chromeFactory: WorkspacePageChrome.Factory,
     operationFocusRequest: OperationFocusRequest,
-    private val upgradeRepo: UpgradeRepo,
+    private val proGate: ProGate,
 ) : ViewModel4(dispatchers, logTag("AppDetails", "Workspace", id.shortTag, "Page")) {
 
     private val chrome = chromeFactory.create(id, vmScope)
@@ -262,7 +261,7 @@ class AppDetailsWorkspaceViewModel @AssistedInject constructor(
      * @return false when the upgrade screen was opened instead.
      */
     private suspend fun requireProToDisable(): Boolean {
-        if (upgradeRepo.hasProAccess()) return true
+        if (proGate.allows()) return true
         log(tag, INFO) { "Disabling components is Pro-only, routing to the upgrade screen" }
         navTo(Nav.Main.upgrade())
         return false

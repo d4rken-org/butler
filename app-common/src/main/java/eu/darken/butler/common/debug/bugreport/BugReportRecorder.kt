@@ -69,7 +69,7 @@ class BugReportRecorder @Inject constructor(
 ) {
 
     // Test seam: the bounded reads below run on real dispatchers, so a virtual-time test cannot
-    // advance the production bound. Same pattern as BillingCache.cacheTimeoutMs.
+    // advance the production bound. Same pattern as UpgradeDiagnosticsGplay.timeoutMs.
     internal var diagnosticsTimeout = DIAGNOSTICS_TIMEOUT
 
     // Test seams for the two clocks a recording uses: both are real-time reads, so virtual time

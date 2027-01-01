@@ -10,7 +10,7 @@ import eu.darken.butler.common.debug.logging.Logging.Priority.*
 import eu.darken.butler.common.debug.logging.log
 import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.common.ui.ViewModel4
-import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.entitlement.ProDisplay
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.WorkspaceAction
 import eu.darken.butler.workspace.core.WorkspaceEvent
@@ -27,7 +27,7 @@ class TemplatesWorkspaceViewModel @AssistedInject constructor(
     @Assisted private val id: Workspace.Id,
     dispatchers: DispatcherProvider,
     private val workspaceRemote: WorkspaceRemote,
-    private val upgradeRepo: UpgradeRepo,
+    proDisplay: ProDisplay,
     workspaceTemplates: Set<@JvmSuppressWildcards WorkspaceTemplate>,
 ) : ViewModel4(dispatchers, logTag("Templates", "Workspace", id.shortTag)) {
 
@@ -50,13 +50,13 @@ class TemplatesWorkspaceViewModel @AssistedInject constructor(
 
     val state = combine(
         templates,
-        upgradeRepo.upgradeInfo,
+        proDisplay.views,
         customTitleFlow,
-    ) { temps, upgradeInfo, currentCustomTitle ->
+    ) { temps, proView, currentCustomTitle ->
         State(
             id = id,
             templates = temps,
-            isUpgraded = upgradeInfo.isPro,
+            isUpgraded = proView.entitlement.isPro,
             versionDescription = BuildConfigWrap.VERSION_DESCRIPTION_SHORT,
             customTitle = currentCustomTitle,
         )

@@ -6,13 +6,15 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.lifecycle.Lifecycle
 import eu.darken.butler.R
 import eu.darken.butler.common.compose.PreviewWrapper
-import eu.darken.butler.upgrade.core.UpgradeRepoGplay
-import eu.darken.butler.upgrade.core.billing.GplayServiceUnavailableException
-import eu.darken.butler.upgrade.core.billing.Sku
-import io.mockk.coEvery
-import io.mockk.every
+import eu.darken.butler.upgrade.core.FakePlayBilling
+import eu.darken.entitlement.play.BillingFailure
+import eu.darken.entitlement.play.OffersResult
 import io.mockk.mockk
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,26 +36,26 @@ class UpgradeScreenHostTest : BaseTest() {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    private fun mockRepo(): UpgradeRepoGplay = mockk<UpgradeRepoGplay>(relaxed = true).apply {
-        every { upgradeInfo } returns MutableStateFlow(UpgradeRepoGplay.Info(false, null, null, isSettled = true))
-        every { wasEverPro } returns MutableStateFlow(false)
-        every { proUnconfirmedSince } returns MutableStateFlow(0L)
-        every { autoRestoreBusy } returns MutableStateFlow(false)
-        every { purchaseLaunchSku } returns MutableStateFlow<Sku?>(null)
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+
+    @After
+    fun teardown() {
+        appScope.cancel()
     }
+
+    private fun buildVm(billing: FakePlayBilling) = UpgradeViewModel(
+        manage = false,
+        dispatcherProvider = TestDispatcherProvider(),
+        billing = billing,
+        outcomeRelay = PurchaseOutcomeRelay(appScope, billing),
+        webpageTool = mockk(relaxed = true),
+    )
 
     @Test
     fun `a pending-purchase event puts the informational dialog on screen`() {
         // Host-level wiring: the ViewModel tests prove the event is emitted, only a real
         // composition proves it reaches a dialog (and survives as a rememberSaveable flag).
-        val repo = mockRepo()
-        coEvery { repo.querySkus(any()) } returns emptyList()
-        val vm = UpgradeViewModel(
-            manage = false,
-            dispatcherProvider = TestDispatcherProvider(),
-            upgradeRepo = repo,
-            webpageTool = mockk(relaxed = true),
-        )
+        val vm = buildVm(FakePlayBilling())
 
         composeRule.setContent {
             PreviewWrapper {
@@ -72,20 +74,12 @@ class UpgradeScreenHostTest : BaseTest() {
 
     @Test
     fun `returning to the screen re-runs a failed offers query`() {
-        val repo = mockRepo()
-        var queries = 0
-        coEvery { repo.querySkus(any()) } coAnswers {
-            queries++
-            throw GplayServiceUnavailableException(RuntimeException("Play hiccup"))
+        val billing = FakePlayBilling().apply {
+            offersAnswer = { OffersResult.Failed(BillingFailure.ServiceUnavailable) }
         }
         // The AssistedInject constructor is callable directly: hiltViewModel() has nothing to
         // resolve here, so the real ViewModel instance is passed explicitly.
-        val vm = UpgradeViewModel(
-            manage = false,
-            dispatcherProvider = TestDispatcherProvider(),
-            upgradeRepo = repo,
-            webpageTool = mockk(relaxed = true),
-        )
+        val vm = buildVm(billing)
 
         composeRule.setContent {
             PreviewWrapper {
@@ -94,12 +88,12 @@ class UpgradeScreenHostTest : BaseTest() {
         }
 
         composeRule.waitUntil { vm.state.value is UpgradeUiState.Unavailable }
-        val baseline = queries
+        val baseline = billing.offersCalls
 
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         composeRule.waitForIdle()
 
-        composeRule.waitUntil { queries > baseline }
+        composeRule.waitUntil { billing.offersCalls > baseline }
     }
 }

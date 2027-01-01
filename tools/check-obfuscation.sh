@@ -92,6 +92,8 @@ check_identity_mappings() {
         'eu.darken.butler.BuildConfig'
         'eu.darken.butler.common.files.errors.PathNotFoundException'
         'eu.darken.butler.main.ui.MainActivity'
+        # WorkManager persists the worker's class name with enqueued work, across app updates.
+        'eu.darken.butler.upgrade.core.billing.work.PurchaseAckWorker'
     )
 
     local cls

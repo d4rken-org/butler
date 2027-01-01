@@ -24,13 +24,12 @@ import eu.darken.butler.explorer.core.engine.ExplorerLocation
 import eu.darken.butler.explorer.ui.explorer.dialogs.ExplorerDialogState
 import eu.darken.butler.explorer.ui.explorer.dialogs.RevealedPassword
 import eu.darken.butler.explorer.ui.explorer.dialogs.SmbLocationFormInput
-import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.entitlement.ProDisplay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration
@@ -49,7 +48,7 @@ class ExplorerSmbLocationController(
     private val locationManager: SmbLocationManager,
     private val credentialStore: SmbCredentialStore,
     private val connectionTester: SmbConnectionTester,
-    private val upgradeRepo: UpgradeRepo,
+    private val proDisplay: ProDisplay,
     private val navToUpgrade: () -> Unit,
     private val dialogs: ExplorerDialogController,
     private val workspace: suspend () -> ExplorerWorkspace,
@@ -261,8 +260,8 @@ class ExplorerSmbLocationController(
         clearSelection()
         refreshUnlessLive()
         // Not while the first answer is still loading; a user in grace already reads as Pro.
-        val upgrade = upgradeRepo.upgradeInfo.first()
-        if (upgrade.isSettled && !upgrade.isPro) {
+        val upgrade = proDisplay.snapshot()
+        if (upgrade.settled && upgrade.historyKnown && !upgrade.entitlement.isPro) {
             showUpgradeHint(SmbUpgradeHint.Reason.SAVED)
         }
     }

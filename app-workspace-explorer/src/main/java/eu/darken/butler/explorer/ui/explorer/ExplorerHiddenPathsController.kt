@@ -6,8 +6,7 @@ import eu.darken.butler.common.debug.logging.log
 import eu.darken.butler.common.files.APath
 import eu.darken.butler.explorer.core.hidden.ExplorerHiddenPathsRepo
 import eu.darken.butler.explorer.core.hidden.HideFeedback
-import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.hasProAccess
+import eu.darken.entitlement.ProGate
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration.Companion.seconds
@@ -28,7 +27,7 @@ import kotlinx.coroutines.launch
  */
 class ExplorerHiddenPathsController(
     private val hiddenPathsRepo: ExplorerHiddenPathsRepo,
-    private val upgradeRepo: UpgradeRepo,
+    private val proGate: ProGate,
     private val scope: CoroutineScope,
     private val doLaunch: (suspend CoroutineScope.() -> Unit) -> Unit,
     private val isPickerActive: () -> Boolean,
@@ -61,7 +60,7 @@ class ExplorerHiddenPathsController(
         }
         doLaunch {
             try {
-                if (!upgradeRepo.hasProAccess()) {
+                if (!proGate.allows()) {
                     log(tag, INFO) { "Hiding is Pro-only, routing to the upgrade screen" }
                     navToUpgrade()
                     return@doLaunch

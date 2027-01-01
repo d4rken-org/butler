@@ -15,28 +15,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import eu.darken.butler.common.R
-import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.entitlement.Entitlement
+import eu.darken.entitlement.FreeBasis
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 import testhelpers.ComposeTest
-import kotlin.time.Instant
+import testhelpers.entitlement.TestEntitlement
 
 class ProGateTest : ComposeTest() {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val upgradeLabel = context.getString(R.string.general_upgrade_action)
-
-    private fun info(
-        isPro: Boolean,
-        isSettled: Boolean = true,
-        error: Throwable? = null,
-    ) = object : UpgradeRepo.Info {
-        override val type = UpgradeRepo.Type.GPLAY
-        override val isPro = isPro
-        override val isSettled = isSettled
-        override val upgradedAt: Instant? = null
-        override val error = error
-    }
 
     @Test
     fun `pro users get the content untouched`() {
@@ -161,14 +150,15 @@ class ProGateTest : ComposeTest() {
     }
 
     @Test
-    fun `the repo's isPro decides, nothing read yet renders as free`() {
-        info(isPro = true).rendersAsPro() shouldBe true
-        null.rendersAsPro() shouldBe false
+    fun `the entitlement's isPro decides, nothing read yet renders as free`() {
+        TestEntitlement.proView().rendersAsPro() shouldBe true
+        TestEntitlement.loadingView().rendersAsPro() shouldBe false
 
-        // Grace for Pro history is the repo's call: whatever it reports as not Pro is gated.
-        info(isPro = false).rendersAsPro() shouldBe false
-        info(isPro = false, isSettled = false).rendersAsPro() shouldBe false
-        info(isPro = false, error = IllegalStateException("billing died")).rendersAsPro() shouldBe false
+        // Grace for Pro history is the entitlement's call: whatever it reports as not Pro is gated.
+        TestEntitlement.freeView().rendersAsPro() shouldBe false
+        TestEntitlement.freeView(settled = false).rendersAsPro() shouldBe false
+        val failedLookup = TestEntitlement.freeView().copy(entitlement = Entitlement.Free(FreeBasis.Unavailable))
+        failedLookup.rendersAsPro() shouldBe false
     }
 
     companion object {

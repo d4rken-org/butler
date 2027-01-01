@@ -54,7 +54,7 @@ import eu.darken.butler.editor.ui.editor
 import eu.darken.butler.explorer.ui.explorer
 import eu.darken.butler.history.ui.history
 import eu.darken.butler.searcher.ui.searcher
-import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.entitlement.Source
 import eu.darken.butler.viewer.ui.viewer
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.icon
@@ -250,9 +250,9 @@ fun SettingsIndexScreen(
                     icon = Icons.TwoTone.Stars,
                     title = stringResource(R.string.settings_upgrade_status_label),
                     subtitle = when {
-                        state.isUpgraded && state.upgradeType == UpgradeRepo.Type.GPLAY ->
+                        state.isUpgraded && state.upgradeType == Source.PLAY ->
                             stringResource(R.string.upgrade_status_pro)
-                        state.isUpgraded && state.upgradeType == UpgradeRepo.Type.FOSS ->
+                        state.isUpgraded && state.upgradeType == Source.FOSS ->
                             stringResource(R.string.upgrade_status_foss)
                         else -> stringResource(R.string.upgrade_status_free)
                     },
@@ -327,7 +327,7 @@ private fun SettingsScreenPreview() {
     SettingsIndexScreen(
         state = SettingsViewModel.State(
             isUpgraded = true,
-            upgradeType = UpgradeRepo.Type.GPLAY,
+            upgradeType = Source.PLAY,
         ),
         onNavigateUp = {},
         onNavigateTo = {},

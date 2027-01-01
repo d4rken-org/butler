@@ -45,6 +45,8 @@ dependencies {
     coreLibraryDesugaring(libs.desugar)
     testImplementation(project(":app-common-test"))
 
+    api(libs.entitlement.core)
+
     addAndroidCore()
     addAndroidUI()
     addNavigation3()

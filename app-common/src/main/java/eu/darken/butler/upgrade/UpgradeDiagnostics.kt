@@ -6,12 +6,8 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.Multibinds
 
 /**
- * Flavor-specific entitlement diagnostics for the debug log header.
- *
- * Deliberately separate from [UpgradeRepo]: the recorder must be able to read this without
- * constructing the billing stack. Resolving [UpgradeRepo] on GPlay would build UpgradeRepoGplay ->
- * BillingManager and start its AppScope collectors and connect loop, so simply enabling a debug
- * recording would change when billing initializes. Implementations must stay inert.
+ * Flavor-specific entitlement diagnostics for the debug log header. Implementations must not open a
+ * connection to the store or write anything; reading state that is already held is fine.
  *
  * Consumed as a multibound SET, not a single binding: the recorder lives here in app-common while
  * the implementations live in the flavor source sets of :app, so app-common must not require any

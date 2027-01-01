@@ -10,8 +10,7 @@ import eu.darken.butler.common.navigation.Nav
 import eu.darken.butler.common.navigation.settings
 import eu.darken.butler.common.navigation.upgrade
 import eu.darken.butler.common.ui.ViewModel4
-import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.hasProAccess
+import eu.darken.entitlement.ProGate
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.WorkspaceAction
 import eu.darken.butler.workspace.core.WorkspaceRemote
@@ -38,7 +37,7 @@ class WorkspaceButtonViewModel @Inject constructor(
     private val workspaceRemote: WorkspaceRemote,
     private val workspacePageManager: WorkspacePageManager,
     private val workspaceSettings: WorkspaceSettings,
-    private val upgradeRepo: UpgradeRepo,
+    private val proGate: ProGate,
     workspaceTemplates: Set<@JvmSuppressWildcards WorkspaceTemplate>,
     usageRepo: WorkspaceUsageRepo,
 ) : ViewModel4(dispatchers, logTag("Workspace", "Button", "VM")), WorkspaceButtonProvider {
@@ -127,7 +126,7 @@ class WorkspaceButtonViewModel @Inject constructor(
     /** The picker already hides this behind a badge; this is the guard that outlives its state. */
     override fun setPanelMode(landscape: Boolean, mode: WorkspacePanelMode, recommendedPaneCount: Int) = launch {
         log(tag) { "setPanelMode(landscape=$landscape, $mode, recommended=$recommendedPaneCount)" }
-        if (mode.requiresPro(recommendedPaneCount) && !upgradeRepo.hasProAccess()) {
+        if (mode.requiresPro(recommendedPaneCount) && !proGate.allows()) {
             log(tag, INFO) { "setPanelMode(): $mode needs Pro, routing to the upgrade screen" }
             navTo(Nav.Main.upgrade())
             return@launch

@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
 import testhelpers.coroutine.TestDispatcherProvider
+import testhelpers.entitlement.TestEntitlement
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -50,7 +51,7 @@ class SmbProGateTest : BaseTest() {
         locationManager = locationManager,
         credentialStore = credentialStore,
         clientFactory = clientFactory,
-        upgradeRepo = FakeUpgradeRepo(pro = pro),
+        proGate = TestEntitlement.gate(pro),
     )
 
     private fun assertNothingWasContacted() {

@@ -13,6 +13,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import testhelpers.BaseTest
+import testhelpers.entitlement.TestEntitlement
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
@@ -28,7 +29,7 @@ class CurriculumVitaeProHistoryTest : BaseTest() {
             context = ApplicationProvider.getApplicationContext(),
             appScope = CoroutineScope(Dispatchers.Unconfined),
             json = SerializationAppModule().json(),
-            upgradeRepo = { FakeUpgradeRepo() },
+            proDisplay = { TestEntitlement.display(pro = false) },
         )
 
         cv.proHistory() shouldBe CurriculumVitae.ProHistory(

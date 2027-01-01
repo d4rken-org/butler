@@ -15,9 +15,11 @@ import eu.darken.butler.explorer.core.SftpPrivateKeyReader
 import eu.darken.butler.explorer.ui.explorer.dialogs.ExplorerDialogState
 import eu.darken.butler.explorer.ui.explorer.dialogs.SftpFormMode
 import eu.darken.butler.explorer.ui.explorer.dialogs.SftpLocationFormInput
-import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.WorkspaceEvent
+import eu.darken.entitlement.Entitlement
+import eu.darken.entitlement.ProBasis
+import eu.darken.entitlement.ProDisplay
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -36,6 +38,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
+import testhelpers.entitlement.TestEntitlement
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -280,17 +283,22 @@ class ExplorerSftpLocationControllerTest : BaseTest() {
         tag = "test",
     )
 
+    /** Pro through grace: the lookup failed, a recent confirmation still counts. */
+    private val graceView = TestEntitlement.proView().copy(
+        entitlement = Entitlement.Pro(ProBasis.Grace(untilMs = Long.MAX_VALUE)),
+    )
+
     private val hints = mutableListOf<SmbUpgradeHint.Reason>()
 
     private fun CoroutineScope.controller(
         dialogs: ExplorerDialogController,
-        upgradeRepo: UpgradeRepo = FakeUpgradeRepo(pro = true),
+        proDisplay: ProDisplay = TestEntitlement.display(pro = true),
     ) = ExplorerSftpLocationController(
         locationManager = locationManager,
         credentialStore = credentialStore,
         connectionTester = tester,
         keyReader = keyReader,
-        upgradeRepo = upgradeRepo,
+        proDisplay = proDisplay,
         showUpgradeHint = { hints.add(it) },
         dialogs = dialogs,
         launchKeyPicker = { pickerId },
@@ -313,7 +321,7 @@ class ExplorerSftpLocationControllerTest : BaseTest() {
     fun `a free user gets the add form`() = runTest {
         val dialogs = dialogs()
 
-        controller(dialogs, FakeUpgradeRepo(pro = false)).showAddForm()
+        controller(dialogs, TestEntitlement.display(pro = false)).showAddForm()
         advanceUntilIdle()
 
         dialogs.form().mode shouldBe SftpFormMode.ADD
@@ -323,7 +331,7 @@ class ExplorerSftpLocationControllerTest : BaseTest() {
     fun `a free user gets the edit form`() = runTest {
         val dialogs = dialogs()
 
-        controller(dialogs, FakeUpgradeRepo(pro = false)).showEditForm(stored.id)
+        controller(dialogs, TestEntitlement.display(pro = false)).showEditForm(stored.id)
         advanceUntilIdle()
 
         dialogs.form().mode shouldBe SftpFormMode.EDIT
@@ -333,7 +341,7 @@ class ExplorerSftpLocationControllerTest : BaseTest() {
     fun `a free user gets the sign-in form`() = runTest {
         val dialogs = dialogs()
 
-        controller(dialogs, FakeUpgradeRepo(pro = false)).promptSignIn(stored.id)
+        controller(dialogs, TestEntitlement.display(pro = false)).promptSignIn(stored.id)
         advanceUntilIdle()
 
         dialogs.form().mode shouldBe SftpFormMode.SIGN_IN
@@ -343,7 +351,7 @@ class ExplorerSftpLocationControllerTest : BaseTest() {
     fun `a free user reviews a changed key in the edit form`() = runTest {
         val dialogs = dialogs()
 
-        controller(dialogs, FakeUpgradeRepo(pro = false)).reviewHostKeyChange(hostKeyChange())
+        controller(dialogs, TestEntitlement.display(pro = false)).reviewHostKeyChange(hostKeyChange())
         advanceUntilIdle()
 
         val form = dialogs.form()
@@ -362,7 +370,7 @@ class ExplorerSftpLocationControllerTest : BaseTest() {
     @Test
     fun `a free user adds a server and gets the upgrade hint`() = runTest {
         val dialogs = dialogs()
-        val controller = controller(dialogs, FakeUpgradeRepo(pro = false))
+        val controller = controller(dialogs, TestEntitlement.display(pro = false))
         controller.showAddForm()
 
         testResults.add(unknown(hostKey(2)))
@@ -378,9 +386,9 @@ class ExplorerSftpLocationControllerTest : BaseTest() {
         hints shouldBe listOf(SmbUpgradeHint.Reason.SAVED)
     }
 
-    private suspend fun kotlinx.coroutines.test.TestScope.saveEdit(upgradeRepo: UpgradeRepo): ExplorerDialogController {
+    private suspend fun kotlinx.coroutines.test.TestScope.saveEdit(proDisplay: ProDisplay): ExplorerDialogController {
         val dialogs = dialogs()
-        val controller = controller(dialogs, upgradeRepo)
+        val controller = controller(dialogs, proDisplay)
         dialogs.show(ExplorerDialogState.SftpLocationForm(mode = SftpFormMode.EDIT, existing = stored))
 
         testResults.add(success())
@@ -394,7 +402,7 @@ class ExplorerSftpLocationControllerTest : BaseTest() {
 
     @Test
     fun `a free user edits a server and gets the upgrade hint`() = runTest {
-        val dialogs = saveEdit(FakeUpgradeRepo(pro = false))
+        val dialogs = saveEdit(TestEntitlement.display(pro = false))
 
         dialogs.current() shouldBe ExplorerDialogState.None
         hints shouldBe listOf(SmbUpgradeHint.Reason.SAVED)
@@ -402,7 +410,7 @@ class ExplorerSftpLocationControllerTest : BaseTest() {
 
     @Test
     fun `a pro user saves a server without the upgrade hint`() = runTest {
-        saveEdit(FakeUpgradeRepo(pro = true))
+        saveEdit(TestEntitlement.display(pro = true))
 
         hints shouldBe emptyList()
     }
@@ -410,14 +418,21 @@ class ExplorerSftpLocationControllerTest : BaseTest() {
     /** A paying user whose billing is still connecting must neither wait for it nor be told to upgrade. */
     @Test
     fun `saving while billing connects refreshes right away and shows no hint`() = runTest {
-        saveEdit(FakeUpgradeRepo(pro = false, settled = false))
+        saveEdit(TestEntitlement.display(TestEntitlement.loadingView()))
+
+        hints shouldBe emptyList()
+    }
+
+    @Test
+    fun `saving while the Pro history is unknown shows no hint`() = runTest {
+        saveEdit(TestEntitlement.display(TestEntitlement.freeView().copy(historyKnown = false)))
 
         hints shouldBe emptyList()
     }
 
     @Test
     fun `saving after a failed lookup within Pro grace shows no hint`() = runTest {
-        saveEdit(FakeUpgradeRepo(pro = true, error = IllegalStateException("billing is down")))
+        saveEdit(TestEntitlement.display(graceView))
 
         hints shouldBe emptyList()
     }
@@ -426,7 +441,7 @@ class ExplorerSftpLocationControllerTest : BaseTest() {
     @Test
     fun `accepting a changed key as a free user shows no hint`() = runTest {
         val dialogs = dialogs()
-        val controller = controller(dialogs, FakeUpgradeRepo(pro = false))
+        val controller = controller(dialogs, TestEntitlement.display(pro = false))
         controller.promptSignIn(stored.id)
         advanceUntilIdle()
         testResults.add(mismatch(expected = hostKey(1), presented = hostKey(2)))
@@ -614,7 +629,7 @@ class ExplorerSftpLocationControllerTest : BaseTest() {
     @Test
     fun `a form dismissed during the pinned test saves nothing`() = runTest {
         val dialogs = dialogs()
-        val controller = controller(dialogs, FakeUpgradeRepo(pro = false))
+        val controller = controller(dialogs, TestEntitlement.display(pro = false))
         dialogs.show(ExplorerDialogState.SftpLocationForm())
 
         testResults.add(unknown(hostKey(2)))

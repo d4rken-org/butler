@@ -17,7 +17,6 @@ import eu.darken.butler.common.review.ReviewTool
 import eu.darken.butler.main.core.motd.MotdApi
 import eu.darken.butler.main.core.motd.MotdRepo
 import eu.darken.butler.main.core.motd.MotdState
-import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.core.OpenInNewTabsUseCase
 import eu.darken.butler.workspace.core.PendingWorkspaceConfirmation
 import eu.darken.butler.workspace.core.Workspace
@@ -59,6 +58,7 @@ import testhelpers.BaseTest
 import testhelpers.TestApplication
 import testhelpers.coroutine.TestDispatcherProvider
 import testhelpers.coroutine.runTest2
+import testhelpers.entitlement.TestEntitlement
 import testhelpers.error.recordingIncidentStore
 import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
@@ -155,12 +155,6 @@ class WorkspacesViewModelReviewCardTest : BaseTest() {
         val sessionManager = mockk<WorkspaceSessionManager>(relaxed = true).apply {
             every { state } returns MutableStateFlow(WorkspaceSessionManager.State.Disabled)
         }
-        val proInfo = mockk<UpgradeRepo.Info>(relaxed = true).apply {
-            every { isPro } returns true
-        }
-        val upgradeRepo = mockk<UpgradeRepo>(relaxed = true).apply {
-            every { upgradeInfo } returns flowOf(proInfo)
-        }
         val motdRepo = mockk<MotdRepo>(relaxed = true).apply {
             every { this@apply.motd } returns flowOf(motd)
         }
@@ -173,7 +167,7 @@ class WorkspacesViewModelReviewCardTest : BaseTest() {
 
         return WorkspacesViewModel(
             dispatchers = TestDispatcherProvider(),
-            upgradeRepo = upgradeRepo,
+            proDisplay = TestEntitlement.display(pro = true),
             workspaceRepo = workspaceRepo,
             workspaceSettings = workspaceSettings,
             savedStateHandle = SavedStateHandle(),

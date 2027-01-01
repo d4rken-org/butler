@@ -38,6 +38,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
+import testhelpers.entitlement.TestEntitlement
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.TimeUnit
@@ -160,7 +161,7 @@ class SmbConnectionPoolTest : BaseTest() {
         locationManager = locationManager,
         credentialStore = credentialStore,
         clientFactory = factory,
-        upgradeRepo = FakeUpgradeRepo(pro = pro),
+        proGate = TestEntitlement.gate(pro),
     )
 
     private fun shareInfo(name: String, type: SmbShareInfo.Type = SmbShareInfo.Type.DISK, special: Boolean = false) =
@@ -557,7 +558,7 @@ class SmbConnectionPoolTest : BaseTest() {
             locationManager = locations,
             credentialStore = credentialStore,
             clientFactory = factory,
-            upgradeRepo = FakeUpgradeRepo(),
+            proGate = TestEntitlement.gate(pro = true),
         )
 
         val beforeEdit = async { pool.acquire(passwordLocation.rootPath) }
@@ -611,7 +612,7 @@ class SmbConnectionPoolTest : BaseTest() {
             locationManager = locations,
             credentialStore = credentialStore,
             clientFactory = factory,
-            upgradeRepo = FakeUpgradeRepo(),
+            proGate = TestEntitlement.gate(pro = true),
         )
 
         val gate = CompletableDeferred<Unit>()

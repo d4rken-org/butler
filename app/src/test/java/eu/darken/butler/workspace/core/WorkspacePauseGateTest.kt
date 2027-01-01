@@ -2,7 +2,6 @@ package eu.darken.butler.workspace.core
 
 import android.os.Parcel
 import eu.darken.butler.common.ca.toCaString
-import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.core.layout.WorkspacePanelMode
 import eu.darken.butler.workspace.core.operations.OperationsManager
 import eu.darken.butler.workspace.core.undo.ClosedWorkspaceStash
@@ -22,6 +21,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
+import testhelpers.entitlement.TestEntitlement
 
 class WorkspacePauseGateTest : BaseTest() {
 
@@ -77,8 +77,6 @@ class WorkspacePauseGateTest : BaseTest() {
     }
 
     private fun TestScope.createRepo(): WorkspaceRepo {
-        val upgradeInfo = mockk<UpgradeRepo.Info>().apply { every { isPro } returns true }
-        val upgradeRepo = mockk<UpgradeRepo>().apply { every { this@apply.upgradeInfo } returns flowOf(upgradeInfo) }
         val workspaceSettings = mockk<WorkspaceSettings>(relaxed = true).apply {
             every { layoutModePortrait.flow } returns flowOf(WorkspacePanelMode.AUTO)
             every { layoutModeLandscape.flow } returns flowOf(WorkspacePanelMode.AUTO)
@@ -91,7 +89,7 @@ class WorkspacePauseGateTest : BaseTest() {
             operationsManager = mockk<OperationsManager>(relaxed = true).apply {
                 every { closeBlockers(any()) } returns emptySet()
             },
-            upgradeRepo = upgradeRepo,
+            proGate = TestEntitlement.gate(pro = true),
             usageRepo = mockk(relaxed = true),
             closedStash = ClosedWorkspaceStash(backgroundScope),
         )

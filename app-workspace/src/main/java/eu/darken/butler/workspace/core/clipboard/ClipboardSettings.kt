@@ -10,8 +10,7 @@ import eu.darken.butler.common.datastore.PreferenceStoreMapper
 import eu.darken.butler.common.datastore.createValue
 import eu.darken.butler.common.datastore.value
 import eu.darken.butler.common.debug.logging.logTag
-import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.hasProAccess
+import eu.darken.entitlement.ProDecision
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -46,18 +45,24 @@ class ClipboardSettings @Inject constructor(
 }
 
 /**
- * Remove-after-paste as it applies right now. Changing it needs Pro, so without Pro it is the free
- * default; the stored value is kept untouched for when Pro comes back.
+ * Remove-after-paste for one paste under [decision]. Changing it needs Pro, so a decided free user
+ * gets the free default; the stored value is kept untouched for when Pro comes back. Null without a
+ * decision: the removal is skipped for this paste, nothing is removed on a guess.
+ *
+ * Granted + stored false -> false, Denied -> true, Unresolved -> null.
  */
-suspend fun ClipboardSettings.effectiveRemoveOnPaste(upgradeRepo: UpgradeRepo): Boolean {
-    val stored = removeOnPaste.value()
-    if (stored == ClipboardSettings.REMOVE_ON_PASTE_FREE_DEFAULT) return stored
-    return if (upgradeRepo.hasProAccess()) stored else ClipboardSettings.REMOVE_ON_PASTE_FREE_DEFAULT
+suspend fun ClipboardSettings.removeOnPasteFor(decision: ProDecision): Boolean? = when (decision) {
+    is ProDecision.Granted -> removeOnPaste.value()
+    is ProDecision.Denied -> ClipboardSettings.REMOVE_ON_PASTE_FREE_DEFAULT
+    is ProDecision.Unresolved -> null
 }
 
-/** The clipboard size as it applies right now, gated like [effectiveRemoveOnPaste]. */
-suspend fun ClipboardSettings.effectiveMaxItems(upgradeRepo: UpgradeRepo): Int {
-    val stored = maxItems.value()
-    if (stored == ClipboardSettings.MAX_ITEMS_FREE_DEFAULT) return stored
-    return if (upgradeRepo.hasProAccess()) stored else ClipboardSettings.MAX_ITEMS_FREE_DEFAULT
+/**
+ * How many clips an add keeps under [decision], gated like [removeOnPasteFor]. Null without a
+ * decision: nothing is trimmed, the next decided add applies the limit.
+ */
+suspend fun ClipboardSettings.maxItemsFor(decision: ProDecision): Int? = when (decision) {
+    is ProDecision.Granted -> maxItems.value()
+    is ProDecision.Denied -> ClipboardSettings.MAX_ITEMS_FREE_DEFAULT
+    is ProDecision.Unresolved -> null
 }

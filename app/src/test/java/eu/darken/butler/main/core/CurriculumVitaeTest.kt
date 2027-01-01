@@ -5,7 +5,6 @@ import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import eu.darken.butler.common.serialization.SerializationAppModule
-import eu.darken.butler.main.core.FakeUpgradeRepo.FakeInfo
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -22,6 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import testhelpers.BaseTest
+import testhelpers.entitlement.TestEntitlement
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -49,11 +49,12 @@ class CurriculumVitaeTest : BaseTest() {
     @Test
     fun `updateAppLaunch does not propagate stats failures`() {
         val purchase = Instant.parse("2023-03-28T17:14:16Z")
+        val proDisplay = TestEntitlement.display(TestEntitlement.proView(upgradedAtMs = purchase.toEpochMilliseconds()))
         val vitae = CurriculumVitae(
             context = brokenPackageInfoContext(),
             appScope = appScope,
             json = SerializationAppModule().json(),
-            upgradeRepo = { FakeUpgradeRepo(infos = listOf(FakeInfo(isPro = true, upgradedAt = purchase))) },
+            proDisplay = { proDisplay },
         )
 
         val job = vitae.updateAppLaunch()

@@ -10,21 +10,31 @@ import eu.darken.butler.common.WebpageTool
 import eu.darken.butler.common.coroutine.DispatcherProvider
 import eu.darken.butler.common.debug.logging.Logging.Priority.INFO
 import eu.darken.butler.common.debug.logging.Logging.Priority.WARN
-import eu.darken.butler.common.debug.logging.asLog
 import eu.darken.butler.common.debug.logging.log
 import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.common.flow.SingleEventFlow
 import eu.darken.butler.common.flow.combine
 import eu.darken.butler.common.ui.ViewModel4
 import eu.darken.butler.main.ui.settings.DestinationSettingsContactForm
-import eu.darken.butler.upgrade.core.OurSku
-import eu.darken.butler.upgrade.core.UpgradeRepoGplay
-import eu.darken.butler.upgrade.core.billing.GplayServiceUnavailableException
+import eu.darken.butler.upgrade.core.ButlerProducts
+import eu.darken.butler.upgrade.core.billing.BillingFailureException
+import eu.darken.butler.upgrade.core.billing.GplayBillingUnavailableException
+import eu.darken.butler.upgrade.core.billing.ItemAlreadyOwnedBillingException
 import eu.darken.butler.upgrade.core.billing.OfferUnavailableBillingException
-import eu.darken.butler.upgrade.core.billing.PendingPurchaseBillingException
-import eu.darken.butler.upgrade.core.billing.Sku
-import eu.darken.butler.upgrade.core.billing.SkuDetails
-import kotlinx.coroutines.CancellationException
+import eu.darken.butler.upgrade.core.billing.toAppError
+import eu.darken.entitlement.Entitlement
+import eu.darken.entitlement.FreeBasis
+import eu.darken.entitlement.Offer
+import eu.darken.entitlement.ProProduct
+import eu.darken.entitlement.ProductType
+import eu.darken.entitlement.play.BillingFailure
+import eu.darken.entitlement.play.BusyState
+import eu.darken.entitlement.play.LaunchResult
+import eu.darken.entitlement.play.OffersResult
+import eu.darken.entitlement.play.PlayBilling
+import eu.darken.entitlement.play.PurchaseCheck
+import eu.darken.entitlement.play.PurchaseOutcome
+import eu.darken.entitlement.play.RestoreResult
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -32,13 +42,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.hours
 
 @HiltViewModel(assistedFactory = UpgradeViewModel.Factory::class)
@@ -46,30 +58,61 @@ class UpgradeViewModel @AssistedInject constructor(
     // Butler binds the route via assisted injection (see UpgradeNavigation), not a SavedStateHandle.
     @Assisted private val manage: Boolean,
     dispatcherProvider: DispatcherProvider,
-    private val upgradeRepo: UpgradeRepoGplay,
+    private val billing: PlayBilling,
+    private val outcomeRelay: PurchaseOutcomeRelay,
     private val webpageTool: WebpageTool,
 ) : ViewModel4(dispatcherProvider, logTag("Upgrade", "Gplay", "ViewModel")) {
 
-    private var hasShownRepoError: Boolean = false
     private var hasShownServiceUnavailableError: Boolean = false
     private var hasShownPartialQueryError: Boolean = false
+    private var hasShownBillingUnavailableError: Boolean = false
     val events = SingleEventFlow<UpgradeEvents>()
 
+    // The purchase this screen started and hasn't heard the end of yet. [id] is the sheet's launch id
+    // once Play opened it. A purchase from the sheet ends it without an outcome: the product then
+    // shows up owned or pending in the view. Not a data class: each launch is its own instance, so a
+    // stale reference can't end a later launch of the same product.
+    private class OwnLaunch(val product: ProProduct, val id: Long? = null)
+
+    private val ownLaunch = MutableStateFlow<OwnLaunch?>(null)
+
     init {
-        // The manage route is the ownership screen — Pro users are its audience, they must not be
+        billing.revalidate()
+        // The manage route is the ownership screen: Pro users are its audience, they must not be
         // bounced out. Only the acquisition route auto-closes once the user becomes Pro.
         if (!manage) {
-            upgradeRepo.upgradeInfo
-                .filter { it.isPro }
+            billing.views
+                .filter { it.entitlement.isPro }
                 .take(1)
                 .onEach { navUp() }
                 .launchInViewModel()
         }
+        kotlinx.coroutines.flow.combine(ownLaunch, billing.views) { own, view -> own to view }
+            .onEach { (own, view) ->
+                if (own?.id == null) return@onEach
+                val productId = own.product.id
+                if (view.owned.any { productId in it.productIds } || view.pending.any { productId in it.productIds }) {
+                    log(tag) { "Sheet ${own.id} ended with a purchase" }
+                    endLaunch(own)
+                }
+            }
+            .launchInViewModel()
+        // Re-claims whenever the launch changes, so an outcome that arrived before SheetShown is picked up.
+        ownLaunch
+            .flatMapLatest { own ->
+                val id = own?.id
+                if (id == null) emptyFlow() else outcomeRelay.claim(id).map { own to it }
+            }
+            .onEach { (own, outcome) ->
+                if (endLaunch(own)) onOutcome(outcome) else log(tag) { "Dropping $outcome of a finished launch" }
+            }
+            .launchInViewModel()
     }
 
-    // ONE arbiter for every entitlement action (both purchase paths and restore). They all talk to
-    // the same Play account state, so two independent guards let a subscription tap and a restore
-    // tap run concurrent Play operations against each other.
+    private fun endLaunch(own: OwnLaunch): Boolean = ownLaunch.compareAndSet(own, null)
+
+    // ONE arbiter for every entitlement action of this screen (both purchase paths and restore).
+    // The library serializes launches process-wide; this keeps a restore from racing a purchase.
     private val activeOp = MutableStateFlow<BusyOp?>(null)
     private val retryTrigger = MutableStateFlow(0)
 
@@ -80,12 +123,14 @@ class UpgradeViewModel @AssistedInject constructor(
     // Re-evaluates the diagnostics threshold when the episode crosses it: all other combined
     // flows are distinct-until-changed and can stay silent across the 24h boundary, which would
     // otherwise leave a long-lived ViewModel stuck on the quiet stage.
-    private val graceTick: Flow<Unit> = upgradeRepo.proUnconfirmedSince
-        .flatMapLatest { stamp ->
+    private val graceTick: Flow<Unit> = billing.views
+        .map { it.graceHintSinceMs }
+        .distinctUntilChanged()
+        .flatMapLatest { since ->
             flow {
                 emit(Unit)
-                if (stamp > 0L) {
-                    val remaining = stamp + GRACE_DIAGNOSTICS_AFTER_MS - clock()
+                if (since != null) {
+                    val remaining = since + GRACE_DIAGNOSTICS_AFTER_MS - clock()
                     if (remaining > 0) {
                         delay(remaining)
                         emit(Unit)
@@ -94,179 +139,138 @@ class UpgradeViewModel @AssistedInject constructor(
             }
         }
 
-    // One aggregate query per retry generation: both SKU lookups run concurrently and land in a
-    // single Done, so the UI can never combine results from two different retry attempts.
-    private sealed interface SkuQueries {
-        data object Pending : SkuQueries
-        data class Done(
-            val iap: Result<Collection<SkuDetails>>,
-            val sub: Result<Collection<SkuDetails>>,
-        ) : SkuQueries
+    private sealed interface Offers {
+        data object Pending : Offers
+        data class Done(val result: OffersResult) : Offers
     }
 
-    private val skuQueries: Flow<SkuQueries> = retryTrigger.flatMapLatest {
+    // One query per retry generation, so the UI never combines results from two attempts.
+    private val offers: Flow<Offers> = retryTrigger.flatMapLatest {
         flow {
-            emit(SkuQueries.Pending)
-            val done = coroutineScope {
-                val iap = async { querySkuDetails(OurSku.Iap.PRO_UPGRADE) }
-                val sub = async { querySkuDetails(OurSku.Sub.PRO_UPGRADE) }
-                SkuQueries.Done(iap = iap.await(), sub = sub.await())
-            }
-            emit(done)
+            emit(Offers.Pending)
+            val result = billing.offers()
+            // Diagnosability: distinguishes "Play withheld the trial offer" from a matching problem
+            // when users report a missing trial.
+            log(tag) { "Offers from Play: $result" }
+            emit(Offers.Done(result))
         }
     }
 
-    private suspend fun querySkuDetails(sku: Sku): Result<Collection<SkuDetails>> = try {
-        val details = withTimeoutOrNull(SKU_QUERY_TIMEOUT_MS) { upgradeRepo.querySkus(sku) }
-            ?: throw GplayServiceUnavailableException(RuntimeException("SKU query timed out for ${sku.id}"))
-        Result.success(details)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        log(tag, WARN) { "querySkuDetails($sku) failed: ${e.asLog()}" }
-        Result.failure(e)
-    }
-
     internal val state: StateFlow<UpgradeUiState> = combine(
-        skuQueries,
-        upgradeRepo.upgradeInfo,
-        upgradeRepo.wasEverPro,
-        upgradeRepo.proUnconfirmedSince,
+        offers,
+        billing.views,
         graceTick,
         activeOp,
-        upgradeRepo.autoRestoreBusy,
-        upgradeRepo.purchaseLaunchSku,
-    ) { queries, current, wasEverPro, proUnconfirmedSince, _, vmOp, isAutoRestoring, launchSku ->
-        val ownership = current.toOwnership()
+        billing.busy,
+    ) { offers, view, _, vmOp, libraryBusy ->
+        val isPro = view.entitlement.isPro
+        val ownership = view.toOwnership()
+        val hasPending = view.toPendingFlag()
         // Pro without any owned purchase == grace. Stage 1 (quiet "still active" line) shows
         // immediately; the diagnostics + restore CTA only once the unconfirmed episode has aged
         // past the threshold, so self-healing Play blips never surface them.
-        val grace = if (current.isPro && !ownership.ownsAnything) {
+        val grace = if (isPro && !ownership.ownsAnything) {
             GraceHint(
-                showDiagnostics = proUnconfirmedSince > 0L &&
-                    clock() - proUnconfirmedSince >= GRACE_DIAGNOSTICS_AFTER_MS,
+                showDiagnostics = view.graceHintSinceMs?.let { clock() - it >= GRACE_DIAGNOSTICS_AFTER_MS } ?: false,
             )
         } else {
             null
         }
         // Owners and grace users don't depend on offer prices: their status and management
         // actions render immediately and price problems are not their problem. A user waiting on a
-        // pending payment is in the same position — the card is their answer, and both offers are
+        // pending payment is in the same position: the card is their answer, and both offers are
         // locked anyway, so a price failure must not replace it with an error screen.
-        val priceIndependent = ownership.ownsAnything || grace != null || current.pendingSkus.isNotEmpty()
+        val priceIndependent = ownership.ownsAnything || grace != null || hasPending
 
-        val done = queries as? SkuQueries.Done
+        val done = (offers as? Offers.Done)?.result
         if (done == null) {
             // A new attempt starts a new error episode.
             hasShownServiceUnavailableError = false
             hasShownPartialQueryError = false
         }
-        // Structural close: entitlement-dependent UI never renders from a pre-reconciliation
-        // Info — even if fast SKU queries finish before the reconciled Info propagates, an
-        // unsettled owner must not be flashed acquisition offers. Carve-out: a Done where BOTH
-        // fresh SKU queries failed is itself a definitive can't-reach-Play outcome and may
-        // resolve to Unavailable/grace without waiting for the connect loop's failure signal
-        // (preserves the ~15s bound from the query timeouts during a total Play hang).
-        val bothQueriesFailed = done != null && done.iap.isFailure && done.sub.isFailure
-        if (!current.isSettled && !bothQueriesFailed) return@combine UpgradeUiState.Loading
-        // Acquisition renders with prices like it always has; owners and grace users render
-        // their status immediately without waiting for prices.
+        // Entitlement-dependent UI never renders from a view Play hasn't answered for yet: fast
+        // offers must not flash acquisition offers at an owner. A failed offers query is itself a
+        // can't-reach-Play outcome and may resolve to Unavailable/grace without waiting.
+        val offersFailed = done is OffersResult.Failed
+        if (!view.settled && !offersFailed) return@combine UpgradeUiState.Loading
+        // Acquisition renders with prices; owners and grace users render their status at once.
         if (done == null && !priceIndependent) return@combine UpgradeUiState.Loading
 
-        val iap = done?.iap?.getOrNull()
-        val sub = done?.sub?.getOrNull()
-
-        if (done != null) {
-            if (iap == null && sub == null) {
-                val iapCause = done.iap.exceptionOrNull()
-                val subCause = done.sub.exceptionOrNull()
-                // Play answered fine and simply has nothing to sell here (region, account
-                // eligibility, pulled product): reporting that as a connectivity failure sends the
-                // user chasing futile advice (clear Play's cache, reboot). Only when BOTH causes
-                // are merchandising — a single connectivity failure can't rule out a real Play
-                // problem, so the conservative "can't reach Play" copy stays correct.
-                val queryError = if (
-                    iapCause is OfferUnavailableBillingException && subCause is OfferUnavailableBillingException
-                ) {
-                    iapCause
-                } else {
-                    GplayServiceUnavailableException(
-                        iapCause ?: RuntimeException("IAP and SUB data request failed.")
-                    )
+        val loaded = done as? OffersResult.Loaded
+        val fullError: Throwable? = when {
+            done is OffersResult.Failed -> done.cause.toAppError()
+            loaded != null && loaded.offers.isEmpty() -> loaded.failure?.toAppError()
+                // Play answered and simply has nothing to sell here (region, account eligibility,
+                // pulled product): merchandising copy, not the connectivity advice.
+                ?: loaded.unavailable.firstOrNull()?.let { OfferUnavailableBillingException(it, null) }
+            else -> null
+        }
+        if (fullError != null) {
+            // Grace users and owners are excluded: during an outage (exactly when grace matters)
+            // they keep the Loaded presentation with their status/grace card.
+            if (!priceIndependent) {
+                // This combine re-runs on every upstream change: emit once per failure episode.
+                if (!hasShownServiceUnavailableError) {
+                    hasShownServiceUnavailableError = true
+                    errorEvents.tryEmit(fullError)
                 }
-                // Grace users and owners are excluded: during an outage (exactly when grace
-                // matters) they must keep the Loaded presentation with their status/grace card,
-                // not an acquisition-style error state or dialog.
-                if (!priceIndependent) {
-                    // This combine re-runs on every upstream change (e.g. restore progress
-                    // toggling) — emit once per failure episode, not once per recombination.
-                    if (!hasShownServiceUnavailableError) {
-                        hasShownServiceUnavailableError = true
-                        errorEvents.tryEmit(queryError)
-                    }
-                    return@combine UpgradeUiState.Unavailable(queryError)
-                }
-            } else {
-                hasShownServiceUnavailableError = false
-
-                // Exactly one product type failed: keep today's behavior — show what's available,
-                // surface the failure once. Not for owners/grace: price errors aren't their problem.
-                val partialError = done.iap.exceptionOrNull() ?: done.sub.exceptionOrNull()
-                if (partialError != null && !priceIndependent) {
-                    if (!hasShownPartialQueryError) {
-                        hasShownPartialQueryError = true
-                        errorEvents.tryEmit(partialError)
-                    }
-                } else if (partialError == null) {
-                    // Only a SUCCESS resets the flag. A priceIndependent user with a failed query
-                    // must leave it untouched: it may already be true from before they became an
-                    // owner, and resetting would re-emit the same episode if ownership lapses
-                    // again. A new query attempt (Pending above) resets it either way.
-                    hasShownPartialQueryError = false
-                }
+                return@combine UpgradeUiState.Unavailable(fullError)
             }
-
-            if (!current.isPro && current.error != null) {
-                if (!hasShownRepoError) {
-                    hasShownRepoError = true
-                    @Suppress("UNNECESSARY_NOT_NULL_ASSERTION")
-                    errorEvents.tryEmit(current.error!!)
+        } else if (loaded != null) {
+            hasShownServiceUnavailableError = false
+            // One product type failed or has nothing to sell: show what's available, surface the
+            // failure once. Not for owners/grace: price errors aren't their problem.
+            val partialError = loaded.failure?.toAppError()
+                ?: loaded.unavailable.firstOrNull()?.let { OfferUnavailableBillingException(it, null) }
+            // Billing-unavailable is reported once below; the failed half would only repeat it.
+            val billingUnavailable = view.entitlement == Entitlement.Free(FreeBasis.Unavailable)
+            if (partialError != null && !priceIndependent && !billingUnavailable) {
+                if (!hasShownPartialQueryError) {
+                    hasShownPartialQueryError = true
+                    errorEvents.tryEmit(partialError)
                 }
-            } else {
-                hasShownRepoError = false
-            }
-
-            // Diagnosability: distinguishes "Play withheld the trial offer" from "offer matching
-            // failed" when users report a missing trial (see the no-trial offer body fallback).
-            sub?.firstOrNull()?.details?.subscriptionOfferDetails?.let { offers ->
-                log(tag) { "Subscription offers from Play: ${offers.map { "${it.basePlanId}/${it.offerId}" }}" }
+            } else if (partialError == null) {
+                // Only a SUCCESS resets the flag: a priceIndependent user with a failed query keeps
+                // it, so the same episode isn't re-emitted if ownership lapses again.
+                hasShownPartialQueryError = false
             }
         }
 
+        // Play said billing can't work on this device or account: tell a free user once, with the fix
+        // action, instead of leaving them at an acquisition screen that can never complete.
+        if (done != null && view.entitlement == Entitlement.Free(FreeBasis.Unavailable)) {
+            if (!hasShownBillingUnavailableError) {
+                hasShownBillingUnavailableError = true
+                errorEvents.tryEmit(GplayBillingUnavailableException(BillingFailureException(BillingFailure.Unavailable)))
+            }
+        } else {
+            hasShownBillingUnavailableError = false
+        }
+
         toLoadedState(
-            iap = iap?.firstOrNull(),
-            sub = sub?.firstOrNull(),
+            offers = loaded?.offers.orEmpty(),
             ownership = ownership,
             grace = grace,
-            wasPreviouslyPro = wasEverPro && !current.isPro,
-            hasPendingPurchase = current.toPendingFlag(),
-            // This ViewModel's own action wins; otherwise a launch started elsewhere (previous VM
-            // instance, e.g. across a rotation — the launch lives on AppScope) or the repo's
-            // invisible already-owned auto-restore still pauses the entitlement actions here.
-            busy = vmOp
-                ?: launchSku?.let { if (it is Sku.Subscription) BusyOp.SUBSCRIPTION else BusyOp.IAP }
-                ?: BusyOp.RESTORE.takeIf { isAutoRestoring },
+            wasPreviouslyPro = view.everProAtMs != null && !isPro,
+            hasPendingPurchase = hasPending,
+            // This screen's own action wins; otherwise a launch started elsewhere (a previous
+            // instance across a rotation) or the library's silent already-owned restore still
+            // pauses the entitlement actions here.
+            busy = vmOp ?: when (libraryBusy) {
+                is BusyState.Launching -> libraryBusy.product.toBusyOp()
+                is BusyState.Restoring -> BusyOp.RESTORE
+                BusyState.Idle -> null
+            },
         )
     }.safeStateIn(
         initialValue = UpgradeUiState.Loading,
-        // Lazily (not WhileSubscribed): keep the billing SKU queries cached for the VM lifetime so
-        // backgrounding >5s and returning doesn't drop the offer cards back to Loading and re-query.
+        // Lazily (not WhileSubscribed): keep the offers cached for the VM lifetime so backgrounding
+        // and returning doesn't drop the offer cards back to Loading and re-query.
         started = SharingStarted.Lazily,
         onError = { error -> UpgradeUiState.Unavailable(error) },
     )
 
-    // Re-runs the SKU queries after a full "Play unavailable" episode — without this, the Lazily
-    // cached failure bricked the screen for the whole ViewModel lifetime.
+    // Re-runs the offers query after a full "Play unavailable" episode.
     fun retrySkuQuery() {
         log(tag) { "retrySkuQuery()" }
         retryTrigger.update { it + 1 }
@@ -274,18 +278,17 @@ class UpgradeViewModel @AssistedInject constructor(
 
     // Returning to the screen is the user's own "try again": a transient Play outage would
     // otherwise leave the retry card up until it's tapped by hand. Only re-queries from the
-    // unavailable state — a loaded or still-loading screen has nothing to retry.
+    // unavailable state; a loaded or still-loading screen has nothing to retry.
     fun onResume() {
         log(tag) { "onResume()" }
         if (state.value is UpgradeUiState.Unavailable) retrySkuQuery()
     }
 
-    // Acquires the single action slot. Rejects while ANY other entitlement action of this ViewModel
-    // runs, and while the repo reports a Play launch in flight (which may belong to another VM
-    // instance — the repo CAS remains the authoritative gate, this only avoids the pointless tap).
+    // Acquires this screen's single action slot. The library's own single-flight covers launches
+    // from other screens; this only avoids the pointless tap.
     private fun acquireOp(op: BusyOp): Boolean {
-        upgradeRepo.purchaseLaunchSku.value?.let {
-            log(tag) { "$op ignored, a billing launch for $it is already in flight" }
+        if (billing.busy.value != BusyState.Idle) {
+            log(tag) { "$op ignored, the purchase flow is busy: ${billing.busy.value}" }
             return false
         }
         if (!activeOp.compareAndSet(expect = null, update = op)) {
@@ -295,136 +298,83 @@ class UpgradeViewModel @AssistedInject constructor(
         return true
     }
 
-    // Outcome of the pre-purchase check with Play. Both purchase paths share it: they buy
-    // alternatives of the same entitlement from the same account, so a check only one of them runs
-    // is exactly how a double charge slips through. [Blocked] means the user was already told why.
-    private sealed interface PurchaseGate {
-        data class Clear(val info: UpgradeRepoGplay.Info) : PurchaseGate
-        data object Blocked : PurchaseGate
-    }
-
-    // Fails closed: no fresh, complete answer from Play (error, timeout) means no purchase. Bounded,
-    // because the repo waits for a healthy connection indefinitely and a tap must not park the
-    // single-flight guard through an outage.
-    private suspend fun runPurchaseGate(): PurchaseGate {
-        val info = try {
-            withTimeoutOrNull(VERIFY_TIMEOUT_MS) { upgradeRepo.verifyPurchaseStateNow() }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            log(tag, WARN) { "Purchase verification errored: ${e.asLog()}" }
-            errorEvents.tryEmit(e)
-            return PurchaseGate.Blocked
-        }
-        if (info == null) {
-            log(tag, WARN) { "Purchase verification timed out" }
-            events.tryEmit(UpgradeEvents.PurchaseCheckFailed)
-            return PurchaseGate.Blocked
-        }
-        if (info.pendingSkus.isNotEmpty()) {
-            // Play rejects a purchase while it is still processing a payment for this account, and
-            // the alternative product would charge twice for the same features.
-            log(tag, INFO) { "Purchase blocked: a payment is still pending" }
-            events.tryEmit(UpgradeEvents.PurchasePending)
-            return PurchaseGate.Blocked
-        }
-        return PurchaseGate.Clear(info)
-    }
-
-    // A launch that failed on a pending payment is not an error the user can act on: it gets the
-    // informational dialog instead of the already-owned copy and its restore tips.
-    private fun onLaunchError(error: Throwable) {
-        if (error is PendingPurchaseBillingException) {
-            events.tryEmit(UpgradeEvents.PurchasePending)
-        } else {
-            errorEvents.tryEmit(error)
-        }
-    }
-
     fun onGoIap(activity: Activity) {
         log(tag) { "onGoIap($activity)" }
-        launch {
-            // Single-flight: repeated taps must not stack verifications or billing launches.
-            if (!acquireOp(BusyOp.IAP)) return@launch
-            try {
-                val gate = runPurchaseGate()
-                if (gate !is PurchaseGate.Clear) return@launch
-                // Hard gate against double-billing, against the FRESH result — the replayed
-                // upgradeInfo can be stale or built from partial results. Asked of the RAW
-                // purchases (see Info.hasAutoRenewingSubscription), never of the mapped upgrades:
-                // a renewing subscription with an unknown or legacy product ID must block the
-                // one-time purchase too, or the user pays for Pro twice.
-                if (gate.info.hasAutoRenewingSubscription) {
-                    log(tag, INFO) { "IAP purchase blocked: subscription is still set to renew" }
-                    events.tryEmit(UpgradeEvents.SubscriptionStillRenewing)
-                    return@launch
-                }
-                // Suspends until the Play sheet launch resolved, so the single-flight guard covers
-                // the whole tap-to-sheet window, not just the verification.
-                upgradeRepo.launchBillingFlowNow(
-                    activity,
-                    OurSku.Iap.PRO_UPGRADE,
-                    null,
-                    onError = ::onLaunchError,
-                )
-            } finally {
-                activeOp.value = null
-            }
-        }
+        startPurchase(activity, BusyOp.IAP, ButlerProducts.IAP, null)
     }
 
     fun onGoSubscription(activity: Activity) {
         log(tag) { "onGoSubscription($activity)" }
-        startSubPurchase(activity, OurSku.Sub.PRO_UPGRADE.BASE_OFFER)
+        startPurchase(activity, BusyOp.SUBSCRIPTION, ButlerProducts.SUBSCRIPTION, ButlerProducts.SUB_BASE_OFFER)
     }
 
     fun onGoSubscriptionTrial(activity: Activity) {
         log(tag) { "onGoSubscriptionTrial($activity)" }
-        startSubPurchase(activity, OurSku.Sub.PRO_UPGRADE.TRIAL_OFFER)
+        startPurchase(activity, BusyOp.SUBSCRIPTION, ButlerProducts.SUBSCRIPTION, ButlerProducts.SUB_TRIAL_OFFER)
     }
 
-    private fun startSubPurchase(activity: Activity, offer: Sku.Subscription.Offer) {
-        launch {
-            if (!acquireOp(BusyOp.SUBSCRIPTION)) return@launch
-            try {
-                // Same fresh check as the one-time path: a pending payment (for either product)
-                // must block this launch too — Play would reject it, or bill it on top.
-                val gate = runPurchaseGate()
-                if (gate !is PurchaseGate.Clear) return@launch
-                // The reactive UI can be stale (the purchase was made on another device), and Play
-                // happily sells the subscription alongside an owned one-time purchase — the user
-                // would pay for Pro twice. The strict refresh already committed into the shared
-                // billing data, so the screen re-renders to the ownership state, and the
-                // restore-success toast explains why nothing launched. Deliberately the MAPPED
-                // upgrades, not isPro: grace users (mapped upgrades empty) may legitimately
-                // re-purchase.
-                if (gate.info.upgrades.isNotEmpty()) {
-                    log(tag, INFO) { "Subscription purchase blocked: fresh check found an owned upgrade" }
-                    events.tryEmit(UpgradeEvents.RestoreSucceeded)
-                    return@launch
-                }
-                // Same breadth as the one-time path's renewal guard: an auto-renewing subscription
-                // with an unknown or legacy product ID (which maps to zero upgrades, so the block
-                // above passed) must still block a new subscription — two renewing subscriptions
-                // for the same features is the same double-billing. Reuses the existing
-                // manage-subscription dialog.
-                if (gate.info.hasAutoRenewingSubscription) {
-                    log(tag, INFO) { "Subscription purchase blocked: another subscription is still set to renew" }
-                    events.tryEmit(UpgradeEvents.SubscriptionStillRenewing)
-                    return@launch
-                }
-                // launchBillingFlowNow suspends until the launch resolved, so the guard covers the
-                // whole tap-to-sheet window. The flow itself still runs on AppScope, so closing the
-                // screen mid-launch doesn't abort the purchase.
-                upgradeRepo.launchBillingFlowNow(
-                    activity,
-                    OurSku.Sub.PRO_UPGRADE,
-                    offer,
-                    onError = ::onLaunchError,
-                )
-            } finally {
-                activeOp.value = null
+    // The library runs the purchase check (fresh lookup, pending payments, renewing subscriptions,
+    // ownership) inside launch() and opens the sheet only when it is clear.
+    private fun startPurchase(activity: Activity, op: BusyOp, product: ProProduct, offer: Offer?) = launch {
+        if (!acquireOp(op)) return@launch
+        val own = OwnLaunch(product = product)
+        ownLaunch.value = own
+        try {
+            val result = billing.launch(activity, product, offer)
+            if (result is LaunchResult.SheetShown) {
+                ownLaunch.compareAndSet(own, OwnLaunch(product, result.launchId))
+            } else {
+                endLaunch(own)
             }
+            onLaunchResult(result)
+        } catch (e: Throwable) {
+            endLaunch(own)
+            throw e
+        } finally {
+            activeOp.value = null
+        }
+    }
+
+    private fun onLaunchResult(result: LaunchResult) {
+        log(tag, INFO) { "Launch: $result" }
+        when (result) {
+            is LaunchResult.SheetShown -> {}
+            LaunchResult.AlreadyBusy, LaunchResult.Cancelled -> {}
+            is LaunchResult.Blocked -> onBlocked(result.check)
+            // Play said already owned and the silent restore found it: the screen re-renders (or
+            // closes) on the view, nothing to say.
+            is LaunchResult.AlreadyOwnedRestored -> {}
+            // Play refuses to re-sell while a payment is processing; restoring can't help.
+            LaunchResult.AlreadyOwnedPending -> events.tryEmit(UpgradeEvents.PurchasePending)
+            // Couldn't reconcile (account mismatch, Play quirk): the already-owned dialog with its restore tips.
+            is LaunchResult.AlreadyOwnedUnreconciled ->
+                errorEvents.tryEmit(ItemAlreadyOwnedBillingException(BillingFailureException(result.cause)))
+            is LaunchResult.Failed -> errorEvents.tryEmit(result.cause.toAppError())
+        }
+    }
+
+    private fun onBlocked(check: PurchaseCheck) {
+        when (check) {
+            // The fresh check found an owned upgrade: the screen re-renders to the ownership state
+            // and the restore-success toast explains why nothing launched.
+            is PurchaseCheck.AlreadyPro -> events.tryEmit(UpgradeEvents.RestoreSucceeded)
+            PurchaseCheck.RenewingSubscription -> events.tryEmit(UpgradeEvents.SubscriptionStillRenewing)
+            PurchaseCheck.PaymentPending -> events.tryEmit(UpgradeEvents.PurchasePending)
+            is PurchaseCheck.CouldNotVerify -> when (check.cause) {
+                BillingFailure.Timeout -> events.tryEmit(UpgradeEvents.PurchaseCheckFailed)
+                else -> errorEvents.tryEmit(check.cause.toAppError())
+            }
+            PurchaseCheck.Clear -> {}
+        }
+    }
+
+    private fun onOutcome(outcome: PurchaseOutcome) {
+        log(tag, INFO) { "Sheet ended: $outcome" }
+        when (val kind = outcome.kind) {
+            PurchaseOutcome.Kind.Cancelled -> {}
+            // The library reconciles it with a silent lookup; the view follows.
+            PurchaseOutcome.Kind.AlreadyOwned -> {}
+            is PurchaseOutcome.Kind.Failed -> errorEvents.tryEmit(kind.cause.toAppError())
         }
     }
 
@@ -441,78 +391,42 @@ class UpgradeViewModel @AssistedInject constructor(
     }
 
     fun restorePurchase() = launch {
-        // Single-flight: repeated taps while a restore is running (worst case bounded by
-        // RESTORE_TIMEOUT_MS) must not stack concurrent restores and duplicate result dialogs —
-        // and a restore must not run alongside a purchase either.
+        // Single-flight: repeated taps must not stack restores and duplicate result dialogs, and a
+        // restore must not run alongside a purchase either.
         if (!acquireOp(BusyOp.RESTORE)) return@launch
         log(tag) { "restorePurchase()" }
 
         try {
             // Minimum visible duration, not a fixed add-on: the pad runs CONCURRENTLY with the
             // real Play query, so a fast check gets stretched to a believable length while a slow
-            // one gains nothing. A sub-second round-trip reads as "nothing was checked" and
-            // undermines the result — the check is real, this only makes its duration perceptible.
-            // Manual restores only; the repo's invisible auto-restore must stay fast.
+            // one gains nothing. A sub-second round-trip reads as "nothing was checked".
             val restored = coroutineScope {
                 val minVisible = async { delay(RESTORE_MIN_VISIBLE_MS) }
-                val result = withTimeoutOrNull(RESTORE_TIMEOUT_MS) { upgradeRepo.restorePurchaseNow() }
+                val result = billing.restore(RESTORE_TIMEOUT_MS)
                 minVisible.await()
                 result
             }
-            when {
-                restored == null -> {
-                    // Budget covers connecting, the refresh mutex AND both queries, so a query may
-                    // well have started. All we know is the check didn't finish -- not that Play
-                    // said no. Reporting this as a completed check would send an owner chasing the
-                    // multi-account explanation for what is really a slow or unreachable Play.
-                    log(tag, WARN) { "Restore purchase timed out" }
-                    events.tryEmit(UpgradeEvents.RestoreInconclusive)
-                }
-
-                restored is UpgradeRepoGplay.RestoreOutcome.Inconclusive -> {
-                    // Play errored and grace kept Pro alive. Same non-answer as a timeout, and the
-                    // user is by definition a recent owner -- the last person to tell that we
-                    // checked and found nothing.
-                    log(tag, WARN) { "Restore purchase inconclusive: ${restored.cause.asLog()}" }
-                    events.tryEmit(UpgradeEvents.RestoreInconclusive)
-                }
-
-                restored.info.upgrades.isNotEmpty() -> {
-                    log(tag, INFO) { "Restored purchase :))" }
-                    // Explicit feedback: on the ownership screen a successful restore changes
-                    // nothing visible (the user already is Pro), so silence reads as "broken".
-                    events.tryEmit(UpgradeEvents.RestoreSucceeded)
-                }
-
-                restored.info.pendingSkus.isNotEmpty() -> {
-                    // Play answered and found the purchase — it just hasn't been paid for yet.
-                    // RestoreFailed would send this user chasing account and support advice for
-                    // something that resolves itself.
-                    log(tag, INFO) { "Restore found a purchase with a pending payment" }
-                    events.tryEmit(UpgradeEvents.PurchasePending)
-                }
-
-                !restored.info.isLookupComplete -> {
-                    // One product type failed and the other found nothing of ours: Play only half
-                    // answered, so this is not a check that came back empty.
-                    log(tag, WARN) { "Restore purchase lookup was incomplete" }
-                    events.tryEmit(UpgradeEvents.RestoreInconclusive)
-                }
-
-                else -> {
-                    // Play answered for both product types and had nothing: the check really did
-                    // complete, so troubleshooting and escalation are warranted.
-                    log(tag, WARN) { "Restore purchase found no purchases (isPro=${restored.info.isPro})" }
-                    events.tryEmit(UpgradeEvents.RestoreFailed)
+            when (restored) {
+                // Explicit feedback: on the ownership screen a successful restore changes nothing
+                // visible (the user already is Pro), so silence reads as "broken".
+                is RestoreResult.Restored -> events.tryEmit(UpgradeEvents.RestoreSucceeded)
+                // Play found the purchase, it just hasn't been paid for yet.
+                is RestoreResult.PaymentPending -> events.tryEmit(UpgradeEvents.PurchasePending)
+                // Play answered for both product types and had nothing: troubleshooting applies.
+                is RestoreResult.NothingFound -> events.tryEmit(UpgradeEvents.RestoreFailed)
+                is RestoreResult.Inconclusive -> {
+                    log(tag, WARN) { "Restore inconclusive: ${restored.cause}" }
+                    when {
+                        // Ownership is unknown, not absent: a recent owner in grace, a check that
+                        // didn't finish in time, or one that only half answered.
+                        restored.view.entitlement.isPro ||
+                            restored.cause == BillingFailure.Timeout ||
+                            restored.partial -> events.tryEmit(UpgradeEvents.RestoreInconclusive)
+                        // Play failed entirely for a user without Pro: the classified error, with its fix action.
+                        else -> errorEvents.tryEmit(restored.cause.toAppError())
+                    }
                 }
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // Play/billing error (e.g. service unavailable): surface the proper error dialog instead
-            // of the generic "restore failed" message, so the user can tell the two cases apart.
-            log(tag, WARN) { "Restore purchase errored: ${e.asLog()}" }
-            errorEvents.tryEmit(e)
         } finally {
             // Reset only after result handling, so the single-flight guard covers the whole action.
             activeOp.value = null
@@ -530,13 +444,8 @@ class UpgradeViewModel @AssistedInject constructor(
         // Floor for how long a manual restore visibly runs (spinner up, result held back). Long
         // enough that the user believes a round-trip to Play happened, short enough not to drag.
         internal const val RESTORE_MIN_VISIBLE_MS = 1_500L
-        private const val VERIFY_TIMEOUT_MS = 10_000L
 
-        // The very first billing query after Play sign-in can take >8s (measured 8.5s) while Play
-        // warms up — 5s produced false "Play unavailable" dialogs on slow-but-healthy stores.
-        private const val SKU_QUERY_TIMEOUT_MS = 15_000L
-
-        // How long a fresh-data-confirmed grace episode must last before the grace card shows its
+        // How long an unconfirmed grace episode must last before the grace card shows its
         // diagnostics: long enough that self-healing Play blips stay invisible, short enough to
         // leave most of the 7-day subscription grace for the user to act in.
         internal val GRACE_DIAGNOSTICS_AFTER_MS = 24.hours.inWholeMilliseconds
@@ -545,6 +454,11 @@ class UpgradeViewModel @AssistedInject constructor(
         // sub on the account (Play falls back to the general subscription list).
         internal val PLAY_SUBSCRIPTION_SITE =
             "https://play.google.com/store/account/subscriptions" +
-                "?sku=${OurSku.Sub.PRO_UPGRADE.id}&package=${BuildConfigWrap.APPLICATION_ID}"
+                "?sku=${ButlerProducts.SUBSCRIPTION.id}&package=${BuildConfigWrap.APPLICATION_ID}"
+
+        private fun ProProduct.toBusyOp(): BusyOp = when (type) {
+            ProductType.SUBSCRIPTION -> BusyOp.SUBSCRIPTION
+            ProductType.ONE_TIME -> BusyOp.IAP
+        }
     }
 }

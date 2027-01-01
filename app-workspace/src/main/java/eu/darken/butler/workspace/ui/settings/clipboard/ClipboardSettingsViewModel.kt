@@ -8,8 +8,8 @@ import eu.darken.butler.common.flow.combine
 import eu.darken.butler.common.navigation.Nav
 import eu.darken.butler.common.navigation.upgrade
 import eu.darken.butler.common.ui.ViewModel4
-import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.hasProAccess
+import eu.darken.entitlement.ProDisplay
+import eu.darken.entitlement.ProGate
 import eu.darken.butler.workspace.core.clipboard.ClipboardSettings
 import javax.inject.Inject
 
@@ -17,15 +17,16 @@ import javax.inject.Inject
 class ClipboardSettingsViewModel @Inject constructor(
     dispatcherProvider: DispatcherProvider,
     private val clipboardSettings: ClipboardSettings,
-    private val upgradeRepo: UpgradeRepo,
+    proDisplay: ProDisplay,
+    private val proGate: ProGate,
 ) : ViewModel4(dispatcherProvider, logTag("Clipboard", "Settings", "Screen", "VM")) {
 
     val state = combine(
         clipboardSettings.removeOnPaste.flow,
         clipboardSettings.maxItems.flow,
-        upgradeRepo.upgradeInfo,
-    ) { removeOnPaste, maxItems, upgradeInfo ->
-        val pro = upgradeInfo.isPro
+        proDisplay.views,
+    ) { removeOnPaste, maxItems, proView ->
+        val pro = proView.entitlement.isPro
         // Locked rows show what the clipboard actually does: without Pro that is the free default.
         State(
             removeOnPaste = if (pro) removeOnPaste else ClipboardSettings.REMOVE_ON_PASTE_FREE_DEFAULT,
@@ -36,12 +37,12 @@ class ClipboardSettingsViewModel @Inject constructor(
 
     // A tap from a frame drawn before Pro lapsed must not overwrite what a resubscriber gets back.
     fun setRemoveOnPaste(enabled: Boolean) = launch {
-        if (!upgradeRepo.hasProAccess()) return@launch
+        if (!proGate.allows()) return@launch
         clipboardSettings.removeOnPaste.value(enabled)
     }
 
     fun setMaxItems(count: Int) = launch {
-        if (!upgradeRepo.hasProAccess()) return@launch
+        if (!proGate.allows()) return@launch
         clipboardSettings.maxItems.value(count)
     }
 

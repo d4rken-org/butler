@@ -3,7 +3,8 @@ package eu.darken.butler.explorer.ui.explorer
 import eu.darken.butler.common.files.APath
 import eu.darken.butler.common.files.LocalPath
 import eu.darken.butler.explorer.core.hidden.ExplorerHiddenPathsRepo
-import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.entitlement.ProDecision
+import eu.darken.entitlement.ProGate
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.Runs
@@ -12,12 +13,16 @@ import io.mockk.coVerify
 import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
+import testhelpers.entitlement.TestEntitlement
 import java.io.File
 import kotlin.time.Duration.Companion.seconds
 
@@ -32,17 +37,28 @@ class ExplorerHiddenPathsControllerTest : BaseTest() {
         coEvery { unhideAll(any()) } just Runs
     }
 
+    /** Suspends every decision until [answer], like a gate still waiting for the store. */
+    private class PendingProGate : ProGate {
+        private val decision = MutableStateFlow<ProDecision?>(null)
+
+        override suspend fun decide(): ProDecision = decision.filterNotNull().first()
+
+        fun answer(pro: Boolean) {
+            decision.value = TestEntitlement.decision(pro)
+        }
+    }
+
     private var upgradeScreens = 0
     private var stopShowingHiddenCalls = 0
 
     private fun CoroutineScope.controller(
         repo: ExplorerHiddenPathsRepo = mockRepo(),
-        upgradeRepo: UpgradeRepo = FakeUpgradeRepo(pro = true),
+        proGate: ProGate = TestEntitlement.gate(pro = true),
         isPickerActive: () -> Boolean = { false },
         isShowingHidden: () -> Boolean = { false },
     ) = ExplorerHiddenPathsController(
         hiddenPathsRepo = repo,
-        upgradeRepo = upgradeRepo,
+        proGate = proGate,
         scope = this,
         doLaunch = { block -> launch { block() } },
         isPickerActive = isPickerActive,
@@ -56,7 +72,7 @@ class ExplorerHiddenPathsControllerTest : BaseTest() {
     fun `a free user is sent to the upgrade screen and nothing is stored`() = runTest {
         val repo = mockRepo()
         var hidden = false
-        val controller = controller(repo = repo, upgradeRepo = FakeUpgradeRepo(pro = false))
+        val controller = controller(repo = repo, proGate = TestEntitlement.gate(pro = false))
 
         controller.hide(listOf(path("a")), onHidden = { hidden = true })
         runCurrent()
@@ -70,14 +86,14 @@ class ExplorerHiddenPathsControllerTest : BaseTest() {
     @Test
     fun `repeated taps while the upgrade state has not answered open the upgrade screen once`() = runTest {
         val repo = mockRepo()
-        val upgradeRepo = FakeUpgradeRepo(pending = true)
-        val controller = controller(repo = repo, upgradeRepo = upgradeRepo)
+        val proGate = PendingProGate()
+        val controller = controller(repo = repo, proGate = proGate)
 
         controller.hide(listOf(path("a")))
         runCurrent()
         controller.hide(listOf(path("a")))
         runCurrent()
-        upgradeRepo.set(pro = false)
+        proGate.answer(pro = false)
         runCurrent()
 
         upgradeScreens shouldBe 1
@@ -189,7 +205,7 @@ class ExplorerHiddenPathsControllerTest : BaseTest() {
     @Test
     fun `a free user can unhide and nothing is added`() = runTest {
         val repo = mockRepo()
-        val controller = controller(repo = repo, upgradeRepo = FakeUpgradeRepo(pro = false))
+        val controller = controller(repo = repo, proGate = TestEntitlement.gate(pro = false))
 
         controller.unhide(listOf(path("a")))
         runCurrent()

@@ -34,7 +34,6 @@ import eu.darken.butler.explorer.core.SftpPrivateKeyReader
 import eu.darken.butler.explorer.ui.explorer.ExplorerDialogController
 import eu.darken.butler.explorer.ui.explorer.ExplorerSftpLocationController
 import eu.darken.butler.explorer.ui.explorer.ExplorerWorkspaceViewModel
-import eu.darken.butler.explorer.ui.explorer.FakeUpgradeRepo
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.WorkspaceEvent
 import eu.darken.butler.workspace.ui.modal.PaneLayerHost
@@ -55,6 +54,7 @@ import org.junit.Test
 import org.robolectric.annotation.Config
 import testhelpers.ComposeTest
 import testhelpers.TestApplication
+import testhelpers.entitlement.TestEntitlement
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -161,7 +161,7 @@ class SftpLocationFormConnectionTestTest : ComposeTest() {
         credentialStore = mockk(),
         connectionTester = tester,
         keyReader = keyReader,
-        upgradeRepo = FakeUpgradeRepo(pro = true),
+        proDisplay = TestEntitlement.display(pro = true),
         showUpgradeHint = {},
         dialogs = dialogs,
         launchKeyPicker = { pickerId },

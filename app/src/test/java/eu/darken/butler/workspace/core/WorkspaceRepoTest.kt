@@ -6,7 +6,6 @@ import eu.darken.butler.common.ca.CaString
 import eu.darken.butler.common.ca.toCaString
 import eu.darken.butler.common.files.APath
 import eu.darken.butler.common.files.LocalPath
-import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.contracts.viewer.ViewerArguments
 import eu.darken.butler.workspace.core.layout.WorkspacePanelMode
 import eu.darken.butler.workspace.core.undo.ClosedWorkspaceStash
@@ -20,12 +19,9 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
-import io.mockk.Runs
 import io.mockk.clearMocks
-import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
-import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -46,6 +42,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
+import testhelpers.entitlement.TestEntitlement
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -203,17 +200,6 @@ class WorkspaceRepoTest : BaseTest() {
 
     private fun TestScope.createRepo(isPro: Boolean = false): WorkspaceRepo {
         closedStash = ClosedWorkspaceStash(backgroundScope)
-        val upgradeInfo = mockk<UpgradeRepo.Info>().apply {
-            every { this@apply.isPro } returns isPro
-            every { isSettled } returns true
-            every { error } returns null
-        }
-        // Mirrors the real repo: a hot flow that never completes. The settled-aware upgrade gates
-        // suspend on it, and a finite flow would end that wait and trip their fail-open path.
-        val upgradeRepo = mockk<UpgradeRepo>().apply {
-            every { this@apply.upgradeInfo } returns MutableStateFlow(upgradeInfo)
-            coEvery { refresh() } just Runs
-        }
         // Layout flows must actually emit: WorkspaceRepo.state combines them, so a relaxed mock
         // would leave the state flow silent and every read of it would hang.
         val workspaceSettings = mockk<WorkspaceSettings>(relaxed = true).apply {
@@ -226,7 +212,7 @@ class WorkspaceRepoTest : BaseTest() {
             factoryMap = Workspace.Type.entries.associateWith { FakeFactory() },
             workspaceSettings = workspaceSettings,
             operationsManager = operationsManager,
-            upgradeRepo = upgradeRepo,
+            proGate = TestEntitlement.gate(pro = isPro),
             usageRepo = usageRepo,
             closedStash = closedStash,
         )

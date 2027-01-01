@@ -27,10 +27,9 @@ import eu.darken.butler.explorer.ui.explorer.dialogs.WebDavFormMode
 import eu.darken.butler.explorer.ui.explorer.dialogs.WebDavLocationFormInput
 import eu.darken.butler.explorer.ui.explorer.dialogs.WebDavRetrustConfirmation
 import eu.darken.butler.explorer.ui.explorer.dialogs.keepsCredentialFor
-import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.entitlement.ProDisplay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.first
 import kotlin.uuid.Uuid
 
 /**
@@ -46,7 +45,7 @@ class ExplorerWebDavLocationController(
     private val locationManager: WebDavLocationManager,
     private val credentialStore: WebDavCredentialStore,
     private val connectionTester: WebDavConnectionTester,
-    private val upgradeRepo: UpgradeRepo,
+    private val proDisplay: ProDisplay,
     private val showUpgradeHint: (SmbUpgradeHint.Reason) -> Unit,
     private val dialogs: ExplorerDialogController,
     private val workspace: suspend () -> ExplorerWorkspace,
@@ -309,8 +308,8 @@ class ExplorerWebDavLocationController(
         clearSelection()
         refreshUnlessLive()
         // Not while the first answer is still loading; a user in grace already reads as Pro.
-        val upgrade = upgradeRepo.upgradeInfo.first()
-        if (upgrade.isSettled && !upgrade.isPro) {
+        val upgrade = proDisplay.snapshot()
+        if (upgrade.settled && upgrade.historyKnown && !upgrade.entitlement.isPro) {
             showUpgradeHint(SmbUpgradeHint.Reason.SAVED)
         }
     }

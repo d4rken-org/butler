@@ -31,8 +31,7 @@ import eu.darken.butler.explorer.core.engine.ExplorerLocation
 import eu.darken.butler.explorer.core.engine.TrashItemReference
 import eu.darken.butler.explorer.core.favorites.ExplorerFavoritesRepo
 import eu.darken.butler.explorer.ui.explorer.dialogs.ExplorerDialogState
-import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.hasProAccess
+import eu.darken.entitlement.ProGate
 import eu.darken.butler.workspace.contracts.viewer.ViewerSupport
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.WorkspaceEvent
@@ -63,7 +62,7 @@ class ExplorerNavigationController(
     private val gatewaySwitch: GatewaySwitch,
     private val dialogs: ExplorerDialogController,
     private val favoritesRepo: ExplorerFavoritesRepo,
-    private val upgradeRepo: UpgradeRepo,
+    private val proGate: ProGate,
     private val onNetworkLocked: () -> Unit,
     private val promptSftpSignIn: (SftpLocation, ExplorerNavigation.Target) -> Unit,
     private val showWebDavLocationForm: (WebDavLocation) -> Unit,
@@ -190,7 +189,7 @@ class ExplorerNavigationController(
             is ExplorerItem.Storage -> when {
                 // Browsing network storage is Pro. The rows stay listed either way - that is where
                 // the offer is - but opening one means a session, sign-in prompt included.
-                item is ExplorerItem.Storage.Network && !upgradeRepo.hasProAccess() -> {
+                item is ExplorerItem.Storage.Network && !proGate.allows() -> {
                     log(tag, INFO) { "Browsing network storage is Pro-only, showing the upgrade hint" }
                     onNetworkLocked()
                 }
