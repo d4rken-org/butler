@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug-only pose capture for tools/mascot-hats/capture.sh; DUMP lets adb shell start it, not other apps -->
+        <activity
+            android:name="eu.darken.butler.common.compose.MascotCaptureActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+    </application>
+</manifest>

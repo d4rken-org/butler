@@ -213,7 +213,7 @@ fun mascotDefaultSuitColor(): Color =
 
 /** Butler's own clips, repainted for the dark theme. SD Maid's cameo is not his palette. */
 @Composable
-private fun rememberButlerComposition(
+internal fun rememberButlerComposition(
     @androidx.annotation.RawRes resId: Int,
     hat: MascotHat?,
 ): LottieComposition? {
