@@ -112,6 +112,9 @@ open class App : Application(), Configuration.Provider, SingletonImageLoader.Fac
     private val logCatLogger = LogCatLogger()
 
     override fun onCreate() {
+        // Debug builds log to logcat from the first line, including whatever injection logs; the
+        // combine block below removes it once the debug setting loads as off.
+        if (BuildConfigWrap.DEBUG) Logging.install(logCatLogger)
         super.onCreate()
         // Always-on, before anything else: retains recent log lines in memory so a crash or
         // Bugs.report can attach the trail leading up to it, even in release builds.
@@ -122,8 +125,6 @@ open class App : Application(), Configuration.Provider, SingletonImageLoader.Fac
         MascotCameo.roll()
 
         if (BuildConfigWrap.DEBUG) {
-            // LogCatLogger is installed by the reactive combine block below (the single owner);
-            // installing it here too would double up logcat output on debug cold start.
             log(TAG) { "BuildConfigWrap.DEBUG=true" }
             workspaceRegistryValidator.validate()
         }
@@ -151,7 +152,7 @@ open class App : Application(), Configuration.Provider, SingletonImageLoader.Fac
             log(TAG) { "isDebug=$isDebug, isTrace=$isTrace, isRecording=${recorderState.isRecording}" }
 
             if (isDebug) {
-                Logging.install(logCatLogger)
+                if (logCatLogger !in Logging.loggers) Logging.install(logCatLogger)
             } else {
                 Logging.remove(logCatLogger)
             }

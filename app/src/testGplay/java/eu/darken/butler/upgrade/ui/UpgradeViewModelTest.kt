@@ -39,6 +39,7 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -195,6 +196,328 @@ class UpgradeViewModelTest : BaseTest() {
         advanceUntilIdle()
 
         billing.offersCalls shouldBe 1
+    }
+
+    @Test
+    fun `a resume retry that fails again doesn't show the same dialog twice`(): Unit = runTest2(
+        context = testDispatcher,
+    ) {
+        val billing = FakePlayBilling().apply {
+            offersAnswer = { OffersResult.Failed(BillingFailure.Unavailable) }
+        }
+        val vm = buildVm(billing)
+
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+        val states = mutableListOf<UpgradeUiState>()
+        val stateCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { states.add(it) } }
+        advanceUntilIdle()
+        errors shouldHaveSize 1
+        states.clear()
+
+        vm.onResume()
+        advanceUntilIdle()
+
+        billing.offersCalls shouldBe 2
+        errors shouldHaveSize 1
+        // The error card stays up while the retry runs instead of dropping back to Loading.
+        states.none { it is UpgradeUiState.Loading }.shouldBeTrue()
+        vm.state.value.shouldBeInstanceOf<UpgradeUiState.Unavailable>()
+        errorCollector.cancel()
+        stateCollector.cancel()
+    }
+
+    @Test
+    fun `a quiet retry that half recovers doesn't repeat the dialog either`(): Unit = runTest2(
+        context = testDispatcher,
+    ) {
+        val billing = FakePlayBilling().apply {
+            offersAnswer = {
+                when (offersCalls) {
+                    2 -> OffersResult.Loaded(listOf(subOffer), listOf(ButlerProducts.IAP), BillingFailure.ServiceUnavailable)
+                    else -> OffersResult.Failed(BillingFailure.ServiceUnavailable)
+                }
+            }
+        }
+        val vm = buildVm(billing)
+
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+        val stateCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { } }
+        advanceUntilIdle()
+
+        vm.onResume()
+        advanceUntilIdle()
+        vm.state.value.shouldBeInstanceOf<UpgradeUiState.Loaded>().subscriptionPrice shouldBe subOffer.formattedPrice
+
+        vm.onResume()
+        advanceUntilIdle()
+
+        billing.offersCalls shouldBe 3
+        vm.state.value.shouldBeInstanceOf<UpgradeUiState.Unavailable>()
+        errors.single().shouldBeInstanceOf<GplayServiceUnavailableException>()
+        errorCollector.cancel()
+        stateCollector.cancel()
+    }
+
+    @Test
+    fun `billing unavailable after a dismissed service dialog isn't shown again by a quiet retry`(): Unit = runTest2(
+        context = testDispatcher,
+    ) {
+        // Both open the same dialog.
+        val billing = FakePlayBilling(TestEntitlement.freeView().copy(entitlement = Entitlement.Free(FreeBasis.Unavailable))).apply {
+            offersAnswer = {
+                if (offersCalls == 1) {
+                    OffersResult.Failed(BillingFailure.ServiceUnavailable)
+                } else {
+                    OffersResult.Loaded(listOf(iapOffer, subOffer), emptyList())
+                }
+            }
+        }
+        val vm = buildVm(billing)
+
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+        val stateCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { } }
+        advanceUntilIdle()
+        errors.single().shouldBeInstanceOf<GplayServiceUnavailableException>()
+
+        vm.onResume()
+        advanceUntilIdle()
+
+        billing.offersCalls shouldBe 2
+        errors shouldHaveSize 1
+        errorCollector.cancel()
+        stateCollector.cancel()
+    }
+
+    @Test
+    fun `a resume right after Retry keeps Retry's new episode`(): Unit = runTest2(
+        context = testDispatcher,
+    ) {
+        val billing = FakePlayBilling().apply {
+            offersAnswer = { OffersResult.Failed(BillingFailure.ServiceUnavailable) }
+        }
+        val vm = buildVm(billing)
+
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+        val stateCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { } }
+        advanceUntilIdle()
+
+        vm.retrySkuQuery()
+        vm.onResume()
+        advanceUntilIdle()
+
+        billing.offersCalls shouldBe 2
+        errors shouldHaveSize 2
+        errorCollector.cancel()
+        stateCollector.cancel()
+    }
+
+    @Test
+    fun `a resume doesn't restart a lookup that is still running`(): Unit = runTest2(
+        context = testDispatcher,
+    ) {
+        val second = CompletableDeferred<OffersResult>()
+        val billing = FakePlayBilling().apply {
+            offersAnswer = {
+                if (offersCalls == 1) OffersResult.Failed(BillingFailure.ServiceUnavailable) else second.await()
+            }
+        }
+        val vm = buildVm(billing)
+
+        val stateCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { } }
+        advanceUntilIdle()
+        vm.onResume()
+        advanceUntilIdle()
+        billing.offersCalls shouldBe 2
+
+        vm.onResume()
+        vm.onResume()
+        advanceUntilIdle()
+        billing.offersCalls shouldBe 2
+
+        second.complete(OffersResult.Loaded(listOf(iapOffer, subOffer), emptyList()))
+        advanceUntilIdle()
+        vm.state.value.shouldBeInstanceOf<UpgradeUiState.Loaded>().iapPrice shouldBe iapOffer.formattedPrice
+
+        // A clean answer leaves nothing to retry.
+        vm.onResume()
+        advanceUntilIdle()
+        billing.offersCalls shouldBe 2
+        stateCollector.cancel()
+    }
+
+    @Test
+    fun `onResume retries an owner's failed price lookup without leaving the ownership view`(): Unit = runTest2(
+        context = testDispatcher,
+    ) {
+        val broken = BillingFailure.Internal(6, "IAP details broken")
+        val second = CompletableDeferred<OffersResult>()
+        val billing = FakePlayBilling(proInfo(owned(ButlerProducts.SUBSCRIPTION, autoRenewing = true))).apply {
+            offersAnswer = {
+                if (offersCalls == 1) OffersResult.Loaded(listOf(subOffer), emptyList(), broken) else second.await()
+            }
+        }
+        val vm = buildVm(billing, manage = true)
+
+        val stateCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { } }
+        advanceUntilIdle()
+        vm.state.value.shouldBeInstanceOf<UpgradeUiState.Loaded>().iapPrice shouldBe null
+
+        vm.onResume()
+        advanceUntilIdle()
+
+        // While Play is asked again, the screen keeps the price it has.
+        billing.offersCalls shouldBe 2
+        vm.state.value.shouldBeInstanceOf<UpgradeUiState.Loaded>().subscriptionPrice shouldBe subOffer.formattedPrice
+
+        second.complete(OffersResult.Loaded(listOf(iapOffer, subOffer), emptyList()))
+        advanceUntilIdle()
+        vm.state.value.shouldBeInstanceOf<UpgradeUiState.Loaded>().iapPrice shouldBe iapOffer.formattedPrice
+        stateCollector.cancel()
+    }
+
+    @Test
+    fun `a failure withheld from an owner is looked up again, not shown, once Pro ends`(): Unit = runTest2(
+        context = testDispatcher,
+    ) {
+        val billing = FakePlayBilling(proInfo(owned(ButlerProducts.SUBSCRIPTION, autoRenewing = true))).apply {
+            offersAnswer = {
+                if (offersCalls == 1) {
+                    OffersResult.Failed(BillingFailure.Unavailable)
+                } else {
+                    OffersResult.Loaded(listOf(iapOffer, subOffer), emptyList())
+                }
+            }
+        }
+        val vm = buildVm(billing, manage = true)
+
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+        val states = mutableListOf<UpgradeUiState>()
+        val stateCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { states.add(it) } }
+        advanceUntilIdle()
+        vm.state.value.shouldBeInstanceOf<UpgradeUiState.Loaded>()
+        errors.shouldBeEmpty()
+        states.clear()
+
+        // The subscription paused: the user is free again and now needs the prices.
+        billing.viewState.value = TestEntitlement.freeView().copy(everProAtMs = 1234L)
+        advanceUntilIdle()
+
+        errors.shouldBeEmpty()
+        billing.offersCalls shouldBe 2
+        states.none { it is UpgradeUiState.Unavailable }.shouldBeTrue()
+        val loaded = vm.state.value.shouldBeInstanceOf<UpgradeUiState.Loaded>()
+        loaded.iapPrice shouldBe iapOffer.formattedPrice
+        loaded.subscriptionPrice shouldBe subOffer.formattedPrice
+        errorCollector.cancel()
+        stateCollector.cancel()
+    }
+
+    @Test
+    fun `a half-failed lookup withheld from an owner is looked up again once Pro ends`(): Unit = runTest2(
+        context = testDispatcher,
+    ) {
+        val broken = BillingFailure.Internal(6, "IAP details broken")
+        val billing = FakePlayBilling(proInfo(owned(ButlerProducts.SUBSCRIPTION, autoRenewing = true))).apply {
+            offersAnswer = {
+                if (offersCalls == 1) {
+                    OffersResult.Loaded(listOf(subOffer), emptyList(), broken)
+                } else {
+                    OffersResult.Loaded(listOf(iapOffer, subOffer), emptyList())
+                }
+            }
+        }
+        val vm = buildVm(billing, manage = true)
+
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+        val stateCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { } }
+        advanceUntilIdle()
+
+        billing.viewState.value = TestEntitlement.freeView().copy(everProAtMs = 1234L)
+        advanceUntilIdle()
+
+        errors.shouldBeEmpty()
+        billing.offersCalls shouldBe 2
+        val loaded = vm.state.value.shouldBeInstanceOf<UpgradeUiState.Loaded>()
+        loaded.iapPrice shouldBe iapOffer.formattedPrice
+        loaded.subscriptionPrice shouldBe subOffer.formattedPrice
+        errorCollector.cancel()
+        stateCollector.cancel()
+    }
+
+    @Test
+    fun `Pro ending while a resume lookup runs waits for that lookup`(): Unit = runTest2(
+        context = testDispatcher,
+    ) {
+        val second = CompletableDeferred<OffersResult>()
+        val billing = FakePlayBilling(proInfo(owned(ButlerProducts.SUBSCRIPTION, autoRenewing = true))).apply {
+            offersAnswer = {
+                if (offersCalls == 1) OffersResult.Failed(BillingFailure.ServiceUnavailable) else second.await()
+            }
+        }
+        val vm = buildVm(billing, manage = true)
+
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+        val stateCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { } }
+        advanceUntilIdle()
+        vm.onResume()
+        advanceUntilIdle()
+        billing.offersCalls shouldBe 2
+
+        billing.viewState.value = TestEntitlement.freeView()
+        advanceUntilIdle()
+        vm.onResume()
+        advanceUntilIdle()
+
+        vm.state.value shouldBe UpgradeUiState.Loading
+        errors.shouldBeEmpty()
+        billing.offersCalls shouldBe 2
+
+        second.complete(OffersResult.Loaded(listOf(iapOffer, subOffer), emptyList()))
+        advanceUntilIdle()
+
+        errors.shouldBeEmpty()
+        vm.state.value.shouldBeInstanceOf<UpgradeUiState.Loaded>().iapPrice shouldBe iapOffer.formattedPrice
+        errorCollector.cancel()
+        stateCollector.cancel()
+    }
+
+    @Test
+    fun `a failure withheld from an owner that persists after Pro ends is shown once`(): Unit = runTest2(
+        context = testDispatcher,
+    ) {
+        // Different failures, so the test can tell the fresh answer's error from the withheld one.
+        val billing = FakePlayBilling(proInfo(owned(ButlerProducts.SUBSCRIPTION, autoRenewing = true))).apply {
+            offersAnswer = {
+                if (offersCalls == 1) {
+                    OffersResult.Failed(BillingFailure.Network)
+                } else {
+                    OffersResult.Failed(BillingFailure.ServiceUnavailable)
+                }
+            }
+        }
+        val vm = buildVm(billing, manage = true)
+
+        val errors = mutableListOf<Throwable>()
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+        val stateCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.state.collect { } }
+        advanceUntilIdle()
+        errors.shouldBeEmpty()
+
+        billing.viewState.value = TestEntitlement.freeView()
+        advanceUntilIdle()
+
+        billing.offersCalls shouldBe 2
+        errors.single().shouldBeInstanceOf<GplayServiceUnavailableException>()
+        vm.state.value.shouldBeInstanceOf<UpgradeUiState.Unavailable>()
+        errorCollector.cancel()
+        stateCollector.cancel()
     }
 
     @Test
@@ -1296,6 +1619,31 @@ class UpgradeViewModelTest : BaseTest() {
         events.shouldBeEmpty()
         errors.shouldBeEmpty()
         // Both were claimed by the screen, not left for another one.
+        unclaimed(relay, launchId = 1L).shouldBeEmpty()
+        eventCollector.cancel()
+        errorCollector.cancel()
+    }
+
+    @Test
+    fun `a declined payment says nothing, Play already showed its own sheet`(): Unit = runTest2(
+        context = testDispatcher,
+    ) {
+        val billing = FakePlayBilling()
+        val relay = PurchaseOutcomeRelay(backgroundScope, billing)
+        val vm = buildVm(billing, relay = relay)
+
+        val events = mutableListOf<UpgradeEvents>()
+        val errors = mutableListOf<Throwable>()
+        val eventCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.events.collect { events.add(it) } }
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+
+        vm.onGoSubscription(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+        deliver(billing, PurchaseOutcome(1L, PurchaseOutcome.Kind.PaymentDeclined))
+
+        events.shouldBeEmpty()
+        errors.shouldBeEmpty()
+        // Claimed by the screen, not left for another one.
         unclaimed(relay, launchId = 1L).shouldBeEmpty()
         eventCollector.cancel()
         errorCollector.cancel()
