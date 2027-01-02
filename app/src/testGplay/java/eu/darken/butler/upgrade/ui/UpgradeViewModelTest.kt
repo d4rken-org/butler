@@ -1624,6 +1624,31 @@ class UpgradeViewModelTest : BaseTest() {
         errorCollector.cancel()
     }
 
+    @Test
+    fun `a declined payment says nothing, Play already showed its own sheet`(): Unit = runTest2(
+        context = testDispatcher,
+    ) {
+        val billing = FakePlayBilling()
+        val relay = PurchaseOutcomeRelay(backgroundScope, billing)
+        val vm = buildVm(billing, relay = relay)
+
+        val events = mutableListOf<UpgradeEvents>()
+        val errors = mutableListOf<Throwable>()
+        val eventCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.events.collect { events.add(it) } }
+        val errorCollector = launch(start = CoroutineStart.UNDISPATCHED) { vm.errorEvents.collect { errors.add(it) } }
+
+        vm.onGoSubscription(mockk<Activity>(relaxed = true))
+        advanceUntilIdle()
+        deliver(billing, PurchaseOutcome(1L, PurchaseOutcome.Kind.PaymentDeclined))
+
+        events.shouldBeEmpty()
+        errors.shouldBeEmpty()
+        // Claimed by the screen, not left for another one.
+        unclaimed(relay, launchId = 1L).shouldBeEmpty()
+        eventCollector.cancel()
+        errorCollector.cancel()
+    }
+
     // What is still held for [launchId], claimed here on behalf of nobody in particular.
     private fun TestScope.unclaimed(relay: PurchaseOutcomeRelay, launchId: Long): List<PurchaseOutcome> {
         val held = mutableListOf<PurchaseOutcome>()

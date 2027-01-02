@@ -21,7 +21,7 @@ import javax.inject.Singleton
  * an outcome can arrive before the screen that launched learns its launch id, so outcomes are held for whoever claims
  * that id, the oldest dropped past [KEPT].
  *
- * An outcome without a launch id is dropped: in entitlement 0.1.0-rc.4 that means no sheet had opened in this process
+ * An outcome without a launch id is dropped: in entitlement 0.1.0-rc.5 that means no sheet had opened in this process
  * yet, so it can't be the ending of a purchase a screen started.
  */
 @Singleton

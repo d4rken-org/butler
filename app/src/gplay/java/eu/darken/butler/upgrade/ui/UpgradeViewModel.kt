@@ -402,6 +402,8 @@ class UpgradeViewModel @AssistedInject constructor(
             PurchaseOutcome.Kind.Cancelled -> {}
             // The library reconciles it with a silent lookup; the view follows.
             PurchaseOutcome.Kind.AlreadyOwned -> {}
+            // Play showed its own "Declined" sheet; a dialog on top would only repeat it.
+            PurchaseOutcome.Kind.PaymentDeclined -> {}
             is PurchaseOutcome.Kind.Failed -> errorEvents.tryEmit(kind.cause.toAppError())
         }
     }
