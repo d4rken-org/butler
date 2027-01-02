@@ -22,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
 import testhelpers.coroutine.TestDispatcherProvider
+import testhelpers.entitlement.TestEntitlement
 
 /**
  * Picking a template whose singleton is already open focuses the existing tab - that selection must
@@ -56,7 +57,7 @@ class TemplatesWorkspaceViewModelCreateTest : BaseTest() {
             id = workspaceId,
             dispatchers = TestDispatcherProvider(),
             workspaceRemote = remote,
-            upgradeRepo = mockk(relaxed = true),
+            proDisplay = TestEntitlement.display(pro = false),
             workspaceTemplates = emptySet(),
         )
     }

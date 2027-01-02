@@ -93,7 +93,6 @@ class MainViewModelArrivalTest : BaseTest() {
     private fun createViewModel() = MainViewModel(
         context = mockk(relaxed = true),
         dispatcherProvider = TestDispatcherProvider(),
-        upgradeRepo = mockk(relaxed = true),
         generalSettings = generalSettings,
         appTheme = mockk<AppTheme> { every { state } returns MutableStateFlow(ThemeState()) },
         workspaceRemote = workspaceRemote,

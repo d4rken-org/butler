@@ -12,8 +12,7 @@ import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.common.datastore.value
 import eu.darken.butler.common.flow.replayingShare
 import eu.darken.butler.common.flow.setupCommonEventHandlers
-import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.hasProAccess
+import eu.darken.entitlement.ProGate
 import eu.darken.butler.workspace.core.operations.OperationsManager
 import eu.darken.butler.workspace.core.undo.ClosedWorkspaceHolder
 import eu.darken.butler.workspace.core.undo.ClosedWorkspaceMember
@@ -50,7 +49,7 @@ class WorkspaceRepo @Inject constructor(
     private val factoryMap: Map<Workspace.Type, @JvmSuppressWildcards WorkspaceFactory<*>>,
     private val workspaceSettings: WorkspaceSettings,
     private val operationsManager: OperationsManager,
-    private val upgradeRepo: UpgradeRepo,
+    private val proGate: ProGate,
     private val usageRepo: WorkspaceUsageRepo,
     private val closedStash: ClosedWorkspaceStash,
 ) : WorkspaceProvider, WorkspaceRemote {
@@ -527,10 +526,10 @@ class WorkspaceRepo @Inject constructor(
     }
 
     override suspend fun execute(action: WorkspaceAction): WorkspaceAction.Result {
-        // Read outside the lock: hasProAccess() suspends on the upgrade info flow and must not stall the repo.
+        // Read outside the lock: allows() may wait for the entitlement decision and must not stall the repo.
         val isPro = when (action) {
-            is WorkspaceAction.Create -> action.needsLimitCheck && upgradeRepo.hasProAccess()
-            is WorkspaceAction.CreateBatch -> upgradeRepo.hasProAccess()
+            is WorkspaceAction.Create -> action.needsLimitCheck && proGate.allows()
+            is WorkspaceAction.CreateBatch -> proGate.allows()
             else -> false
         }
         // Same reason: reading the setting suspends on DataStore. A close that never asks to be

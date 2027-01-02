@@ -42,8 +42,8 @@ import eu.darken.butler.common.R
 import eu.darken.butler.common.navigation.LocalNavigationController
 import eu.darken.butler.common.navigation.Nav
 import eu.darken.butler.common.navigation.upgrade
-import eu.darken.butler.upgrade.CurrentUpgradeInfo
-import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.entitlement.EntitlementView
+import eu.darken.entitlement.ProDisplay
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -173,35 +173,34 @@ private const val SCRIM_ALPHA = 0.6f
 
 private val BLUR_RADIUS: Dp = 16.dp
 
-/** Whether an upgrade state should render as Pro. Nothing read yet (null) is not Pro. */
-fun UpgradeRepo.Info?.rendersAsPro(): Boolean = this?.isPro ?: false
-
+/** Whether an entitlement view should render as Pro. Still loading is not Pro. */
+fun EntitlementView.rendersAsPro(): Boolean = entitlement.isPro
 
 /** The app's current Pro state, for UI that routes between a gated and an ungated presentation. */
 @Composable
 fun rememberIsPro(): Boolean {
     val context = LocalContext.current
-    // Starts from the process-wide current answer, so an owner doesn't get a frame of the free
+    // Starts from the process-wide current view, so an owner doesn't get a frame of the free
     // presentation on every screen open.
-    val current: StateFlow<UpgradeRepo.Info?>? = remember(context) {
+    val views: StateFlow<EntitlementView>? = remember(context) {
         runCatching {
             EntryPointAccessors
                 .fromApplication(context.applicationContext, ProGateEntryPoint::class.java)
-                .currentUpgradeInfo()
-                .state
+                .proDisplay()
+                .views
         }.getOrNull()
     }
     // Without a Hilt graph (previews, Robolectric) there is no entitlement to read: show the content.
-    if (current == null) return true
+    if (views == null) return true
 
-    val info by current.collectAsState()
-    return info.rendersAsPro()
+    val view by views.collectAsState()
+    return view.rendersAsPro()
 }
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 internal interface ProGateEntryPoint {
-    fun currentUpgradeInfo(): CurrentUpgradeInfo
+    fun proDisplay(): ProDisplay
 }
 
 @Preview2

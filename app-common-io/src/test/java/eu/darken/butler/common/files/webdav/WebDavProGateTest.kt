@@ -5,7 +5,6 @@ import eu.darken.butler.common.files.Existence
 import eu.darken.butler.common.files.LookupOptions
 import eu.darken.butler.common.files.WebDavPath
 import eu.darken.butler.common.files.errors.ReadException
-import eu.darken.butler.common.files.smb.FakeUpgradeRepo
 import eu.darken.butler.common.files.webdav.credentials.WebDavCredentialStore
 import eu.darken.butler.common.files.webdav.location.WebDavLocationManager
 import io.kotest.assertions.throwables.shouldThrow
@@ -23,6 +22,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import testhelpers.BaseTest
 import testhelpers.coroutine.TestDispatcherProvider
+import testhelpers.entitlement.TestEntitlement
 import java.io.File
 import kotlin.uuid.Uuid
 
@@ -52,7 +52,7 @@ class WebDavProGateTest : BaseTest() {
         locationManager = locationManager,
         credentialStore = credentialStore,
         connectorFactory = connectorFactory,
-        upgradeRepo = FakeUpgradeRepo(pro = false),
+        proGate = TestEntitlement.gate(pro = false),
     )
 
     private fun ops(pool: WebDavClientPool = pool()) =

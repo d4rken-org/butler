@@ -46,10 +46,10 @@ accompanist = "0.37.3"
 room = "2.8.4"
 work = "2.11.2"
 # App-specific
-billing = "8.3.0"
 play-review = "2.0.2"
 vico = "2.2.0"
 porter = "0.9.0"
+entitlement = "0.1.0-rc.4"
 semver = "3.0.0"
 reorderable = "3.1.0"
 # Testing (versions used by buildSrc addTesting())
@@ -177,13 +177,13 @@ navigation3-ui-android = { module = "androidx.navigation3:navigation3-ui-android
 adaptive-navigation3 = { module = "androidx.compose.material3.adaptive:adaptive-navigation3" }
 adaptive-navigation3-android = { module = "androidx.compose.material3.adaptive:adaptive-navigation3-android" }
 # App-specific
-billing-core = { module = "com.android.billingclient:billing", version.ref = "billing" }
-billing-ktx = { module = "com.android.billingclient:billing-ktx", version.ref = "billing" }
 play-review-core = { module = "com.google.android.play:review", version.ref = "play-review" }
 play-review-ktx = { module = "com.google.android.play:review-ktx", version.ref = "play-review" }
 vico-compose-m3 = { module = "com.patrykandpatrick.vico:compose-m3", version.ref = "vico" }
 porter-sdk = { module = "com.github.d4rken-org.porter-api:sdk", version.ref = "porter" }
 porter-shizuku-compat = { module = "com.github.d4rken-org.porter-api:shizuku-compat", version.ref = "porter" }
+entitlement-core = { module = "com.github.d4rken-org.entitlement:entitlement-core", version.ref = "entitlement" }
+entitlement-play = { module = "com.github.d4rken-org.entitlement:entitlement-play", version.ref = "entitlement" }
 semver = { module = "io.github.z4kn4fein:semver", version.ref = "semver" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
 screenshot-validation-api = { module = "com.android.tools.screenshot:screenshot-validation-api", version.ref = "screenshot" }

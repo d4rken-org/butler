@@ -11,8 +11,7 @@ import eu.darken.butler.common.files.SftpPath
 import eu.darken.butler.common.files.sftp.credentials.SftpCredentialStore
 import eu.darken.butler.common.files.sftp.location.SftpLocation
 import eu.darken.butler.common.files.sftp.location.SftpLocationManager
-import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.hasProAccess
+import eu.darken.entitlement.ProGate
 import eu.darken.ssh.HostKeyPolicy
 import eu.darken.ssh.SftpEndpoint
 import eu.darken.ssh.SftpSession
@@ -47,7 +46,7 @@ class SftpConnectionPool @Inject constructor(
     private val locationManager: SftpLocationManager,
     private val credentialStore: SftpCredentialStore,
     private val clientFactory: SftpClientFactory,
-    private val upgradeRepo: UpgradeRepo,
+    private val proGate: ProGate,
 ) {
 
     /**
@@ -56,7 +55,7 @@ class SftpConnectionPool @Inject constructor(
      * overriding, and the streams and file handles a lease outlives.
      */
     private suspend fun requirePro() {
-        if (!upgradeRepo.hasProAccess()) throw SftpProRequiredException()
+        if (!proGate.allows()) throw SftpProRequiredException()
     }
 
     /** A live session plus the lease keeping it alive. Closing it twice is a no-op. */

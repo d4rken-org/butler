@@ -1,7 +1,6 @@
 package eu.darken.butler.common.upgrade.core
 
 import eu.darken.butler.common.datastore.DataStoreValue
-import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.upgrade.core.FossCache
 import eu.darken.butler.upgrade.core.FossUpgrade
 import eu.darken.butler.upgrade.core.UpgradeRepoFoss
@@ -66,7 +65,6 @@ class UpgradeRepoFossTest : BaseTest() {
             isPro = false,
             upgradedAt = null,
         ).apply {
-            type shouldBe UpgradeRepo.Type.FOSS
             isPro shouldBe false
         }
 
@@ -86,8 +84,6 @@ class UpgradeRepoFossTest : BaseTest() {
                     // Type and message: a bare non-null check would also pass on a swallow-and-wrap.
                     error.shouldBeInstanceOf<IOException>().message shouldBe "cache broken"
                     isPro shouldBe false
-                    // The UI must be able to render this: an unsettled error is an endless spinner.
-                    isSettled shouldBe true
                 }
             }
         } finally {
@@ -134,7 +130,7 @@ class UpgradeRepoFossTest : BaseTest() {
             })
             val repo = createRepo(scope, upgradeValue)
 
-            val received = Channel<UpgradeRepo.Info>(Channel.UNLIMITED)
+            val received = Channel<UpgradeRepoFoss.Info>(Channel.UNLIMITED)
             scope.launch { repo.upgradeInfo.collect { received.send(it) } }
 
             withTimeout(10_000) {

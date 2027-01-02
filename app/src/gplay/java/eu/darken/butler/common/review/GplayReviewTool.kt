@@ -15,7 +15,7 @@ import eu.darken.butler.common.debug.logging.log
 import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.common.flow.replayingShare
 import eu.darken.butler.common.flow.throttleLatest
-import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.entitlement.ProDisplay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -47,7 +47,7 @@ class GplayReviewTool @Inject constructor(
     @AppScope private val appScope: CoroutineScope,
     private val settings: ReviewSettings,
     private val manager: ReviewManager,
-    upgradeRepo: UpgradeRepo,
+    proDisplay: ProDisplay,
 ) : ReviewTool {
 
     // Test seam: the probe backoff runs on AppScope (a real dispatcher), so a virtual-time test
@@ -76,12 +76,12 @@ class GplayReviewTool @Inject constructor(
     private val isLocallyEligible: Flow<Boolean> = combine(
         settings.lastDismissed.flow,
         settings.reviewedAt.flow,
-        upgradeRepo.upgradeInfo,
-    ) { lastDismissed, reviewedAt, upgradeInfo ->
+        proDisplay.views,
+    ) { lastDismissed, reviewedAt, proView ->
         EligibilityInputs(
             lastDismissed = lastDismissed,
             reviewedAt = reviewedAt,
-            upgradedAt = upgradeInfo.upgradedAt,
+            upgradedAt = proView.upgradedAtMs?.let { Instant.fromEpochMilliseconds(it) },
         )
     }
         // Eligibility depends on time, not just on the inputs: a snooze that runs out while the

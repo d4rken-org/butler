@@ -26,8 +26,8 @@ import eu.darken.butler.main.core.effectiveTheme
 import eu.darken.butler.main.core.themeState
 import eu.darken.butler.main.core.motd.MotdSettings
 import eu.darken.butler.provider.documents.core.DocumentsProviderSettings
-import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.hasProAccess
+import eu.darken.entitlement.ProDisplay
+import eu.darken.entitlement.ProGate
 import kotlinx.coroutines.flow.flowOf
 import javax.inject.Inject
 
@@ -42,7 +42,8 @@ constructor(
     private val motdSettings: MotdSettings,
     private val documentsProviderSettings: DocumentsProviderSettings,
     private val mediaIndexSettings: MediaIndexSettings,
-    private val upgradeRepo: UpgradeRepo,
+    proDisplay: ProDisplay,
+    private val proGate: ProGate,
 ) : ViewModel4(dispatcherProvider, logTag("Settings", "General", "ViewModel")) {
 
     val state = combine(
@@ -54,11 +55,11 @@ constructor(
         generalSettings.isDisplayCutoutAvoided.flow,
         documentsProviderSettings.isEnabled.flow,
         mediaIndexSettings.isEnabled.flow,
-        upgradeRepo.upgradeInfo,
-    ) { themeState, languageSwitcher, updateCheckEnabled, motdEnabled, confirmExitEnabled, avoidDisplayCutout, isDocumentsProviderEnabled, isMediaIndexEnabled, upgradeInfo ->
+        proDisplay.views,
+    ) { themeState, languageSwitcher, updateCheckEnabled, motdEnabled, confirmExitEnabled, avoidDisplayCutout, isDocumentsProviderEnabled, isMediaIndexEnabled, proView ->
         State(
             // Locked rows show the theme the app actually uses.
-            themeState = effectiveTheme(themeState, upgradeInfo.isPro),
+            themeState = effectiveTheme(themeState, proView.entitlement.isPro),
             showLanguageSwitcher = languageSwitcher,
             updateCheckEnabled = updateCheckEnabled,
             motdEnabled = motdEnabled,
@@ -66,7 +67,7 @@ constructor(
             avoidDisplayCutout = avoidDisplayCutout,
             isDocumentsProviderEnabled = isDocumentsProviderEnabled,
             isMediaIndexEnabled = isMediaIndexEnabled,
-            isUpgraded = upgradeInfo.isPro,
+            isUpgraded = proView.entitlement.isPro,
         )
     }
         .asStateFlow()
@@ -83,32 +84,32 @@ constructor(
 
     fun updateThemeMode(mode: ThemeMode) = launch {
         log(tag) { "updateThemeMode($mode)" }
-        if (!upgradeRepo.hasProAccess()) return@launch
+        if (!proGate.allows()) return@launch
         generalSettings.themeMode.value(mode)
     }
 
     fun updateThemeStyle(style: ThemeStyle) = launch {
         log(tag) { "updateThemeStyle($style)" }
-        if (!upgradeRepo.hasProAccess()) return@launch
+        if (!proGate.allows()) return@launch
         generalSettings.themeStyle.value(style)
     }
 
     fun updateThemeColor(color: ThemeColor) = launch {
         log(tag) { "updateThemeColor($color)" }
-        if (!upgradeRepo.hasProAccess()) return@launch
+        if (!proGate.allows()) return@launch
         generalSettings.themeColor.value(color)
     }
 
     fun updateThemeCustom(seed: Int?, palette: ThemePalette) = launch {
         log(tag) { "updateThemeCustom($seed, $palette)" }
-        if (!upgradeRepo.hasProAccess()) return@launch
+        if (!proGate.allows()) return@launch
         generalSettings.themeCustomSeed.value(seed)
         generalSettings.themeCustomPalette.value(palette)
     }
 
     fun onSuitColorSelected(color: Int?) = launch {
         log(tag) { "onSuitColorSelected($color)" }
-        if (!upgradeRepo.hasProAccess()) return@launch
+        if (!proGate.allows()) return@launch
         generalSettings.mascotSuitColor.value(color)
     }
 

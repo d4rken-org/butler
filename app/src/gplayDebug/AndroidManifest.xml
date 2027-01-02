@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lets Play Billing Lab's response simulator override billing answers; debug builds only. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <meta-data
+            android:name="com.google.android.play.billingclient.enableBillingOverridesTesting"
+            android:value="true" />
+    </application>
+</manifest>

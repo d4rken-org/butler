@@ -11,8 +11,7 @@ import eu.darken.butler.common.files.WebDavPath
 import eu.darken.butler.common.files.webdav.credentials.WebDavCredentialStore
 import eu.darken.butler.common.files.webdav.location.WebDavLocation
 import eu.darken.butler.common.files.webdav.location.WebDavLocationManager
-import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.hasProAccess
+import eu.darken.entitlement.ProGate
 import eu.darken.webdav.CertificatePolicy
 import eu.darken.webdav.WebDavCredentials
 import eu.darken.webdav.WebDavSession
@@ -46,7 +45,7 @@ class WebDavClientPool @Inject constructor(
     private val locationManager: WebDavLocationManager,
     private val credentialStore: WebDavCredentialStore,
     private val connectorFactory: WebDavConnectorFactory,
-    private val upgradeRepo: UpgradeRepo,
+    private val proGate: ProGate,
 ) {
 
     /**
@@ -55,7 +54,7 @@ class WebDavClientPool @Inject constructor(
      * than overriding, and the streams and file handles a lease outlives.
      */
     private suspend fun requirePro() {
-        if (!upgradeRepo.hasProAccess()) throw WebDavProRequiredException()
+        if (!proGate.allows()) throw WebDavProRequiredException()
     }
 
     /** A live session plus the lease keeping it alive. Closing it twice is a no-op. */

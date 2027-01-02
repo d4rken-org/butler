@@ -3,16 +3,11 @@ package eu.darken.butler.workspace.core.clipboard
 import eu.darken.butler.common.debug.logging.Logging.Priority.*
 import eu.darken.butler.common.debug.logging.log
 import eu.darken.butler.common.debug.logging.logTag
-import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.common.coroutine.AppScope
-import kotlinx.coroutines.CoroutineScope
+import eu.darken.entitlement.ProDecision
+import eu.darken.entitlement.ProGate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -22,8 +17,8 @@ import kotlin.uuid.Uuid
 @Singleton
 class ClipboardRepo @Inject constructor(
     private val clipboardSettings: ClipboardSettings,
-    private val upgradeRepo: UpgradeRepo,
-    @AppScope appScope: CoroutineScope,
+    private val proGate: ProGate,
+    visibleLimit: ClipboardVisibleLimit,
 ) {
 
     private val lock = Mutex()
@@ -32,27 +27,23 @@ class ClipboardRepo @Inject constructor(
     /** Every clip held, including the ones [state] hides. For tracking what is in use, not for display. */
     val held: Flow<State> = _state
 
-    // Shared, so a new subscriber starts from the current answer. Before the first one the free
-    // size applies; the clipboard starts empty, so nothing visible is lost.
-    private val isPro: StateFlow<Boolean> = upgradeRepo.upgradeInfo
-        .map { it.isPro }
-        .stateIn(appScope, SharingStarted.Eagerly, false)
-
-    private val effectiveMaxItems: Flow<Int> = combine(clipboardSettings.maxItems.flow, isPro) { stored, pro ->
-        if (pro) stored else ClipboardSettings.MAX_ITEMS_FREE_DEFAULT
-    }
-
     /** Clips beyond the size that applies right now are hidden, not dropped. */
-    val state: Flow<State> = combine(_state, effectiveMaxItems) { state, maxItems ->
+    val state: Flow<State> = combine(_state, visibleLimit.maxItems) { state, maxItems ->
         state.copy(entries = state.entries.take(maxItems))
     }
 
+    /**
+     * Trims [held] to the size the decision allows. Without a decision nothing is trimmed: a clip
+     * that may belong to a paying user is not destroyed on a guess, the next decided add trims.
+     */
     suspend fun add(clip: ClipboardClip) {
-        val maxItems = clipboardSettings.effectiveMaxItems(upgradeRepo)
+        val decision = proGate.decide()
+        val maxItems = clipboardSettings.maxItemsFor(decision)
         lock.withLock {
-            log(TAG, INFO) { "Adding entry $clip" }
+            log(TAG, INFO) { "Adding entry $clip (maxItems=$maxItems, decision=${decision.label()})" }
+            val entries = listOf(clip) + _state.value.entries
             _state.value = _state.value.copy(
-                entries = (listOf(clip) + _state.value.entries.toMutableList()).take(maxItems)
+                entries = if (maxItems != null) entries.take(maxItems) else entries
             )
         }
     }
@@ -66,11 +57,16 @@ class ClipboardRepo @Inject constructor(
 
     /**
      * After a successful paste of [clip]: removes it when remove-after-paste applies. A cut clip
-     * is left alone; the caller removes it once the move it stands for has happened.
+     * is left alone; the caller removes it once the move it stands for has happened. Without a
+     * decision the removal is skipped for this paste.
      */
     suspend fun consumeAfterPaste(clip: ClipboardClip) {
         if (clip is ClipboardClip.Paths && clip.mode == ClipboardClip.Paths.Mode.CUT) return
-        if (clipboardSettings.effectiveRemoveOnPaste(upgradeRepo)) remove(clip.id)
+        when (clipboardSettings.removeOnPasteFor(proGate.decide())) {
+            true -> remove(clip.id)
+            false -> {}
+            null -> log(TAG, INFO) { "consumeAfterPaste(): no entitlement decision, keeping ${clip.id}" }
+        }
     }
 
     suspend fun clear() = lock.withLock {
@@ -84,5 +80,12 @@ class ClipboardRepo @Inject constructor(
 
     companion object {
         private val TAG = logTag("Workspace", "Clipboard", "Repo")
+
+        // Spelled out: class names are renamed in obfuscated builds.
+        private fun ProDecision.label(): String = when (this) {
+            is ProDecision.Granted -> "granted"
+            is ProDecision.Denied -> "denied"
+            is ProDecision.Unresolved -> "unresolved"
+        }
     }
 }

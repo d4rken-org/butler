@@ -7,7 +7,6 @@ import eu.darken.butler.common.files.errors.ReadException
 import eu.darken.butler.common.files.sftp.credentials.SftpCredentialStore
 import eu.darken.butler.common.files.sftp.location.SftpLocation
 import eu.darken.butler.common.files.sftp.location.SftpLocationManager
-import eu.darken.butler.common.files.smb.FakeUpgradeRepo
 import eu.darken.ssh.HostKeyPolicy
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -23,6 +22,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
 import testhelpers.coroutine.TestDispatcherProvider
+import testhelpers.entitlement.TestEntitlement
 import kotlin.uuid.Uuid
 
 /**
@@ -48,7 +48,7 @@ class SftpProGateTest : BaseTest() {
         locationManager = locationManager,
         credentialStore = credentialStore,
         clientFactory = clientFactory,
-        upgradeRepo = FakeUpgradeRepo(pro = pro),
+        proGate = TestEntitlement.gate(pro),
     )
 
     private fun assertNothingWasContacted() {

@@ -11,8 +11,7 @@ import eu.darken.butler.common.files.SmbPath
 import eu.darken.butler.common.files.smb.credentials.SmbCredentialStore
 import eu.darken.butler.common.files.smb.location.SmbLocation
 import eu.darken.butler.common.files.smb.location.SmbLocationManager
-import eu.darken.butler.upgrade.UpgradeRepo
-import eu.darken.butler.upgrade.hasProAccess
+import eu.darken.entitlement.ProGate
 import eu.darken.smb.SmbCredentials
 import eu.darken.smb.SmbEndpoint
 import eu.darken.smb.SmbServer
@@ -48,7 +47,7 @@ class SmbConnectionPool @Inject constructor(
     private val locationManager: SmbLocationManager,
     private val credentialStore: SmbCredentialStore,
     private val clientFactory: SmbClientFactory,
-    private val upgradeRepo: UpgradeRepo,
+    private val proGate: ProGate,
 ) {
 
     /**
@@ -57,7 +56,7 @@ class SmbConnectionPool @Inject constructor(
      * overriding, and the streams and file handles a lease outlives.
      */
     internal suspend fun requirePro() {
-        if (!upgradeRepo.hasProAccess()) throw SmbProRequiredException()
+        if (!proGate.allows()) throw SmbProRequiredException()
     }
 
     /** A live share plus the lease keeping it alive. Closing it twice is a no-op. */

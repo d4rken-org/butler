@@ -13,7 +13,9 @@ import eu.darken.butler.explorer.core.ExplorerNavigation
 import eu.darken.butler.explorer.core.ExplorerWorkspace
 import eu.darken.butler.explorer.ui.explorer.dialogs.ExplorerDialogState
 import eu.darken.butler.explorer.ui.explorer.dialogs.SmbLocationFormInput
-import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.entitlement.Entitlement
+import eu.darken.entitlement.ProBasis
+import eu.darken.entitlement.ProDisplay
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -32,6 +34,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
+import testhelpers.entitlement.TestEntitlement
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -61,6 +64,11 @@ class ExplorerSmbLocationControllerTest : BaseTest() {
         tag = "test",
     )
 
+    /** Pro through grace: the lookup failed, a recent confirmation still counts. */
+    private val graceView = TestEntitlement.proView().copy(
+        entitlement = Entitlement.Pro(ProBasis.Grace(untilMs = Long.MAX_VALUE)),
+    )
+
     private var upgrades = 0
     private val workspace = mockk<ExplorerWorkspace>().apply { coEvery { navigate(any()) } just Runs }
 
@@ -68,14 +76,14 @@ class ExplorerSmbLocationControllerTest : BaseTest() {
         locationManager: SmbLocationManager,
         dialogs: ExplorerDialogController,
         credentialStore: SmbCredentialStore = mockk(relaxed = true),
-        upgradeRepo: UpgradeRepo = FakeUpgradeRepo(pro = true),
+        proDisplay: ProDisplay = TestEntitlement.display(pro = true),
         connectionTester: SmbConnectionTester = mockk(relaxed = true),
         upgradeHintTimeout: Duration = ExplorerSmbLocationController.UPGRADE_HINT_TIMEOUT,
     ) = ExplorerSmbLocationController(
         locationManager = locationManager,
         credentialStore = credentialStore,
         connectionTester = connectionTester,
-        upgradeRepo = upgradeRepo,
+        proDisplay = proDisplay,
         navToUpgrade = { upgrades++ },
         dialogs = dialogs,
         workspace = { workspace },
@@ -109,7 +117,7 @@ class ExplorerSmbLocationControllerTest : BaseTest() {
     fun `a free user gets the add form`() = runTest {
         val dialogs = dialogs()
 
-        controller(mockk(), dialogs, upgradeRepo = FakeUpgradeRepo(pro = false)).showAddForm()
+        controller(mockk(), dialogs, proDisplay = TestEntitlement.display(pro = false)).showAddForm()
         advanceUntilIdle()
 
         upgrades shouldBe 0
@@ -123,7 +131,7 @@ class ExplorerSmbLocationControllerTest : BaseTest() {
         }
         val dialogs = dialogs()
 
-        controller(locationManager, dialogs, upgradeRepo = FakeUpgradeRepo(pro = false)).showEditForm(locationId)
+        controller(locationManager, dialogs, proDisplay = TestEntitlement.display(pro = false)).showEditForm(locationId)
         advanceUntilIdle()
 
         upgrades shouldBe 0
@@ -135,7 +143,7 @@ class ExplorerSmbLocationControllerTest : BaseTest() {
     fun `a free user saves a location and gets the upgrade hint`() = runTest {
         val locationManager = savingLocationManager()
         val dialogs = dialogs()
-        val controller = controller(locationManager, dialogs, upgradeRepo = FakeUpgradeRepo(pro = false))
+        val controller = controller(locationManager, dialogs, proDisplay = TestEntitlement.display(pro = false))
         controller.showAddForm()
 
         controller.onFormSubmit(guestInput)
@@ -170,8 +178,8 @@ class ExplorerSmbLocationControllerTest : BaseTest() {
     /** A paying user whose billing is still connecting must neither wait for it nor be told to upgrade. */
     @Test
     fun `saving while billing connects refreshes right away and shows no hint`() = runTest {
-        val upgradeRepo = FakeUpgradeRepo(pro = false, settled = false)
-        val controller = controller(savingLocationManager(), dialogs(), upgradeRepo = upgradeRepo)
+        val proDisplay = TestEntitlement.display(TestEntitlement.loadingView())
+        val controller = controller(savingLocationManager(), dialogs(), proDisplay = proDisplay)
         controller.showAddForm()
 
         controller.onFormSubmit(guestInput)
@@ -181,10 +189,23 @@ class ExplorerSmbLocationControllerTest : BaseTest() {
         controller.upgradeHint.value shouldBe null
     }
 
+    /** Answered but with an unreadable history (e.g. a FOSS record that failed to read): not a decided free user. */
+    @Test
+    fun `saving while the Pro history is unknown shows no hint`() = runTest {
+        val proDisplay = TestEntitlement.display(TestEntitlement.freeView().copy(historyKnown = false))
+        val controller = controller(savingLocationManager(), dialogs(), proDisplay = proDisplay)
+        controller.showAddForm()
+
+        controller.onFormSubmit(guestInput)
+        runCurrent()
+
+        controller.upgradeHint.value shouldBe null
+    }
+
     @Test
     fun `saving after a failed lookup within Pro grace shows no hint`() = runTest {
-        val upgradeRepo = FakeUpgradeRepo(pro = true, error = IllegalStateException("billing is down"))
-        val controller = controller(savingLocationManager(), dialogs(), upgradeRepo = upgradeRepo)
+        val proDisplay = TestEntitlement.display(graceView)
+        val controller = controller(savingLocationManager(), dialogs(), proDisplay = proDisplay)
         controller.showAddForm()
 
         controller.onFormSubmit(guestInput)
@@ -195,7 +216,7 @@ class ExplorerSmbLocationControllerTest : BaseTest() {
 
     @Test
     fun `the upgrade hint goes away on its own`() = runTest {
-        val controller = controller(mockk(), dialogs(), upgradeRepo = FakeUpgradeRepo(pro = false))
+        val controller = controller(mockk(), dialogs(), proDisplay = TestEntitlement.display(pro = false))
 
         controller.showUpgradeHint(SmbUpgradeHint.Reason.LOCKED)
         advanceTimeBy(ExplorerSmbLocationController.UPGRADE_HINT_TIMEOUT + 1.seconds)
@@ -227,7 +248,7 @@ class ExplorerSmbLocationControllerTest : BaseTest() {
 
     @Test
     fun `upgrading from the hint closes it and opens the upgrade screen`() = runTest {
-        val controller = controller(mockk(), dialogs(), upgradeRepo = FakeUpgradeRepo(pro = false))
+        val controller = controller(mockk(), dialogs(), proDisplay = TestEntitlement.display(pro = false))
         controller.showUpgradeHint(SmbUpgradeHint.Reason.LOCKED)
 
         controller.onUpgradeHintAction()
@@ -433,7 +454,7 @@ class ExplorerSmbLocationControllerTest : BaseTest() {
             dialogs,
             credentialStore = store,
             connectionTester = tester,
-            upgradeRepo = FakeUpgradeRepo(pro = false),
+            proDisplay = TestEntitlement.display(pro = false),
         )
 
         controller.onFormSubmitAsNew(passwordInput.copy(label = " Photos ", share = "photos", basePath = "2024"))

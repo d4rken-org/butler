@@ -22,6 +22,8 @@ import eu.darken.butler.workspace.core.WorkspaceProvider
 import eu.darken.butler.workspace.core.WorkspaceRemote
 import eu.darken.butler.workspace.core.operations.OperationFocusRequest
 import eu.darken.butler.workspace.ui.operations.OperationsDisplayState
+import eu.darken.entitlement.ProDecision
+import eu.darken.entitlement.ProGate
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -29,12 +31,16 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
 import testhelpers.coroutine.TestDispatcherProvider
+import testhelpers.entitlement.TestEntitlement
 
 /**
  * A batch confirm dialog captures the selection it was raised for. Nothing in the controller knows
@@ -69,8 +75,19 @@ class AppDetailsWorkspaceComponentConfirmTest : BaseTest() {
 
     private lateinit var workspace: AppDetailsWorkspace
 
+    /** Suspends every decision until [answer], like a gate still waiting for the store. */
+    private class PendingProGate : ProGate {
+        private val decision = MutableStateFlow<ProDecision?>(null)
+
+        override suspend fun decide(): ProDecision = decision.filterNotNull().first()
+
+        fun answer(pro: Boolean) {
+            decision.value = TestEntitlement.decision(pro)
+        }
+    }
+
     private fun createVM(
-        upgradeRepo: FakeUpgradeRepo = FakeUpgradeRepo(),
+        proGate: ProGate = TestEntitlement.gate(pro = true),
         toggleState: ComponentToggleState = ComponentToggleState.AVAILABLE,
     ): AppDetailsWorkspaceViewModel {
         val loader = mockk<AppComponentsLoader>()
@@ -107,7 +124,7 @@ class AppDetailsWorkspaceComponentConfirmTest : BaseTest() {
                 }
             },
             operationFocusRequest = OperationFocusRequest(),
-            upgradeRepo = upgradeRepo,
+            proGate = proGate,
         )
     }
 
@@ -156,7 +173,7 @@ class AppDetailsWorkspaceComponentConfirmTest : BaseTest() {
 
     @Test
     fun `a free user is sent to the upgrade screen instead of the disable confirmation`() {
-        val vm = createVM(FakeUpgradeRepo(pro = false))
+        val vm = createVM(TestEntitlement.gate(pro = false))
         val events = collectNavEvents(vm)
         vm.onComponentSelectionChanged(setOf(activity.key))
 
@@ -168,7 +185,7 @@ class AppDetailsWorkspaceComponentConfirmTest : BaseTest() {
 
     @Test
     fun `a free user still reaches the enable confirmation`() {
-        val vm = createVM(FakeUpgradeRepo(pro = false))
+        val vm = createVM(TestEntitlement.gate(pro = false))
         vm.onComponentSelectionChanged(setOf(activity.key))
 
         vm.onComponentAction(ComponentsActionBarItem.Enable(listOf(activity)))
@@ -178,7 +195,7 @@ class AppDetailsWorkspaceComponentConfirmTest : BaseTest() {
 
     @Test
     fun `a free user cannot disable a single component from the sheet`() {
-        val vm = createVM(FakeUpgradeRepo(pro = false))
+        val vm = createVM(TestEntitlement.gate(pro = false))
         val events = collectNavEvents(vm)
 
         vm.onSetComponentEnabled(activity, enabled = false)
@@ -189,7 +206,7 @@ class AppDetailsWorkspaceComponentConfirmTest : BaseTest() {
 
     @Test
     fun `a free user re-enables a single component from the sheet`() {
-        val vm = createVM(FakeUpgradeRepo(pro = false))
+        val vm = createVM(TestEntitlement.gate(pro = false))
 
         vm.onSetComponentEnabled(activity, enabled = true)
 
@@ -200,14 +217,14 @@ class AppDetailsWorkspaceComponentConfirmTest : BaseTest() {
 
     @Test
     fun `a selection change while the disable gate waits drops the request`() {
-        val upgradeRepo = FakeUpgradeRepo(pending = true)
-        val vm = createVM(upgradeRepo)
+        val proGate = PendingProGate()
+        val vm = createVM(proGate)
         val events = collectNavEvents(vm)
         vm.onComponentSelectionChanged(setOf(activity.key))
 
         vm.onComponentAction(ComponentsActionBarItem.Disable(listOf(activity)))
         vm.onComponentSelectionChanged(setOf(service.key))
-        upgradeRepo.set(pro = true)
+        proGate.answer(pro = true)
 
         vm.componentConfirm.value shouldBe null
         // Resolved as Pro, so it was the selection check that dropped the request.
@@ -216,14 +233,14 @@ class AppDetailsWorkspaceComponentConfirmTest : BaseTest() {
 
     @Test
     fun `confirming a disable re-checks the entitlement`() {
-        val upgradeRepo = FakeUpgradeRepo(pro = true)
-        val vm = createVM(upgradeRepo)
+        val proGate = TestEntitlement.gate(pro = true)
+        val vm = createVM(proGate)
         val events = collectNavEvents(vm)
         vm.onComponentSelectionChanged(setOf(activity.key))
         vm.onComponentAction(ComponentsActionBarItem.Disable(listOf(activity)))
         val request = vm.componentConfirm.value!!
 
-        upgradeRepo.set(pro = false)
+        proGate.decision = TestEntitlement.denied()
         vm.onComponentConfirm(request)
 
         coVerify(exactly = 0) { workspace.submit(any()) }
@@ -232,20 +249,20 @@ class AppDetailsWorkspaceComponentConfirmTest : BaseTest() {
 
     @Test
     fun `repeated disable taps while the upgrade state has not answered open the upgrade screen once`() {
-        val upgradeRepo = FakeUpgradeRepo(pending = true)
-        val vm = createVM(upgradeRepo)
+        val proGate = PendingProGate()
+        val vm = createVM(proGate)
         val events = collectNavEvents(vm)
         vm.onComponentSelectionChanged(setOf(activity.key))
 
         repeat(3) { vm.onComponentAction(ComponentsActionBarItem.Disable(listOf(activity))) }
-        upgradeRepo.set(pro = false)
+        proGate.answer(pro = false)
 
         events shouldBe listOf(NavEvent.GoTo(DestinationUpgrade))
     }
 
     @Test
     fun `a finished disable gate does not block the next tap`() {
-        val vm = createVM(FakeUpgradeRepo(pro = false))
+        val vm = createVM(TestEntitlement.gate(pro = false))
         val events = collectNavEvents(vm)
         vm.onComponentSelectionChanged(setOf(activity.key))
 
@@ -257,7 +274,7 @@ class AppDetailsWorkspaceComponentConfirmTest : BaseTest() {
 
     @Test
     fun `a free user without elevated access is sent to the upgrade screen, not to setup`() {
-        val vm = createVM(FakeUpgradeRepo(pro = false), ComponentToggleState.NEEDS_SETUP)
+        val vm = createVM(TestEntitlement.gate(pro = false), ComponentToggleState.NEEDS_SETUP)
         val events = collectNavEvents(vm)
 
         vm.onSetComponentEnabled(activity, enabled = false)
@@ -268,7 +285,7 @@ class AppDetailsWorkspaceComponentConfirmTest : BaseTest() {
 
     @Test
     fun `a pro user without elevated access is sent to setup instead of disabling`() {
-        val vm = createVM(FakeUpgradeRepo(pro = true), ComponentToggleState.NEEDS_SETUP)
+        val vm = createVM(TestEntitlement.gate(pro = true), ComponentToggleState.NEEDS_SETUP)
         val events = collectNavEvents(vm)
 
         vm.onSetComponentEnabled(activity, enabled = false)
@@ -279,12 +296,12 @@ class AppDetailsWorkspaceComponentConfirmTest : BaseTest() {
 
     @Test
     fun `an upgrade state that answers Pro sends a disable without elevated access to setup`() {
-        val upgradeRepo = FakeUpgradeRepo(pending = true)
-        val vm = createVM(upgradeRepo, ComponentToggleState.NEEDS_SETUP)
+        val proGate = PendingProGate()
+        val vm = createVM(proGate, ComponentToggleState.NEEDS_SETUP)
         val events = collectNavEvents(vm)
 
         vm.onSetComponentEnabled(activity, enabled = false)
-        upgradeRepo.set(pro = true)
+        proGate.answer(pro = true)
 
         coVerify(exactly = 0) { workspace.submit(any()) }
         events shouldBe listOf(NavEvent.GoTo(setupDestination))
@@ -292,7 +309,7 @@ class AppDetailsWorkspaceComponentConfirmTest : BaseTest() {
 
     @Test
     fun `a free user without elevated access is sent to setup to re-enable`() {
-        val vm = createVM(FakeUpgradeRepo(pro = false), ComponentToggleState.NEEDS_SETUP)
+        val vm = createVM(TestEntitlement.gate(pro = false), ComponentToggleState.NEEDS_SETUP)
         val events = collectNavEvents(vm)
 
         vm.onSetComponentEnabled(activity, enabled = true)

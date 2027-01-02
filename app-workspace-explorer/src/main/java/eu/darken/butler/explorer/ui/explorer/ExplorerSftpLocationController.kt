@@ -30,12 +30,11 @@ import eu.darken.butler.explorer.ui.explorer.dialogs.SftpRetrustConfirmation
 import eu.darken.butler.explorer.ui.explorer.dialogs.canReuseCredentialFor
 import eu.darken.butler.explorer.ui.explorer.dialogs.keepsCredentialFor
 import eu.darken.butler.explorer.ui.explorer.dialogs.sftpEndpointLabel
-import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.entitlement.ProDisplay
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.WorkspaceEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.first
 import kotlin.uuid.Uuid
 
 /**
@@ -53,7 +52,7 @@ class ExplorerSftpLocationController(
     private val credentialStore: SftpCredentialStore,
     private val connectionTester: SftpConnectionTester,
     private val keyReader: SftpPrivateKeyReader,
-    private val upgradeRepo: UpgradeRepo,
+    private val proDisplay: ProDisplay,
     private val showUpgradeHint: (SmbUpgradeHint.Reason) -> Unit,
     private val dialogs: ExplorerDialogController,
     /** Opens a file picker whose result arrives in [onKeyPickerResult]; null if none opened. */
@@ -587,8 +586,8 @@ class ExplorerSftpLocationController(
         clearSelection()
         refreshUnlessLive()
         // Not while the first answer is still loading; a user in grace already reads as Pro.
-        val upgrade = upgradeRepo.upgradeInfo.first()
-        if (upgrade.isSettled && !upgrade.isPro) {
+        val upgrade = proDisplay.snapshot()
+        if (upgrade.settled && upgrade.historyKnown && !upgrade.entitlement.isPro) {
             showUpgradeHint(SmbUpgradeHint.Reason.SAVED)
         }
     }

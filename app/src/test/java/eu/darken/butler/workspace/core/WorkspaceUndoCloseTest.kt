@@ -4,7 +4,6 @@ import android.os.Parcel
 import eu.darken.butler.common.ca.toCaString
 import eu.darken.butler.common.files.APath
 import eu.darken.butler.common.files.LocalPath
-import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.core.layout.WorkspacePanelMode
 import eu.darken.butler.workspace.core.operations.OperationsManager
 import eu.darken.butler.workspace.core.undo.ClosedWorkspaceStash
@@ -17,10 +16,8 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.every
-import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -35,6 +32,7 @@ import kotlinx.serialization.json.JsonNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
+import testhelpers.entitlement.TestEntitlement
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 
@@ -149,21 +147,12 @@ class WorkspaceUndoCloseTest : BaseTest() {
             every { closeBlockers(any()) } returns emptySet()
         }
 
-        val upgradeInfo = mockk<UpgradeRepo.Info>().apply {
-            every { isPro } returns false
-            every { isSettled } returns true
-            every { error } returns null
-        }
-        val upgradeRepo = mockk<UpgradeRepo>().apply {
-            every { this@apply.upgradeInfo } returns MutableStateFlow(upgradeInfo)
-            coEvery { refresh() } just Runs
-        }
         repo = WorkspaceRepo(
             appScope = scope,
             factoryMap = Workspace.Type.entries.associateWith { FakeFactory() },
             workspaceSettings = workspaceSettings,
             operationsManager = operationsManager,
-            upgradeRepo = upgradeRepo,
+            proGate = TestEntitlement.gate(pro = false),
             usageRepo = mockk(relaxed = true),
             closedStash = stash,
         )

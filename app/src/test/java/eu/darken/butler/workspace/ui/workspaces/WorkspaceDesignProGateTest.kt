@@ -2,16 +2,19 @@ package eu.darken.butler.workspace.ui.workspaces
 
 import eu.darken.butler.common.compose.PreviewWrapper
 import eu.darken.butler.common.compose.rendersAsPro
-import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.core.WorkspaceRemote
 import eu.darken.butler.workspace.core.layout.WorkspacePanelMode
 import eu.darken.butler.workspace.ui.manager.WorkspaceDesign
+import eu.darken.entitlement.Entitlement
+import eu.darken.entitlement.EntitlementView
+import eu.darken.entitlement.FreeBasis
+import eu.darken.entitlement.Source
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import org.junit.Test
 import org.robolectric.annotation.Config
 import testhelpers.ComposeTest
-import kotlin.time.Instant
+import testhelpers.entitlement.TestEntitlement
 
 /**
  * A window is recommended one pane here (412dp wide), so a pinned dual split is above the free tier
@@ -24,17 +27,14 @@ import kotlin.time.Instant
 @Config(qualifiers = "w412dp-h915dp-port")
 class WorkspaceDesignProGateTest : ComposeTest() {
 
-    private fun info(
-        isPro: Boolean,
-        isSettled: Boolean = true,
-        error: Throwable? = null,
-    ) = object : UpgradeRepo.Info {
-        override val type = UpgradeRepo.Type.GPLAY
-        override val isPro = isPro
-        override val isSettled = isSettled
-        override val upgradedAt: Instant? = null
-        override val error = error
-    }
+    private fun info(isPro: Boolean) = TestEntitlement.view(isPro)
+
+    private fun failedInfo() = EntitlementView(
+        entitlement = Entitlement.Free(FreeBasis.Unavailable),
+        settled = true,
+        historyKnown = true,
+        source = Source.PLAY,
+    )
 
     private fun state(mode: WorkspacePanelMode) = WorkspacesViewModel.State(
         state = WorkspaceRemote.State(portraitPanelMode = mode, landscapePanelMode = mode),
@@ -43,7 +43,7 @@ class WorkspaceDesignProGateTest : ComposeTest() {
         isUpgraded = false,
     )
 
-    private fun design(mode: WorkspacePanelMode, info: UpgradeRepo.Info?): WorkspaceDesign {
+    private fun design(mode: WorkspacePanelMode, info: EntitlementView): WorkspaceDesign {
         lateinit var captured: WorkspaceDesign
         composeTestRule.setContent {
             PreviewWrapper {
@@ -75,20 +75,20 @@ class WorkspaceDesignProGateTest : ComposeTest() {
         design(WorkspacePanelMode.DUAL_HORIZONTAL, info(isPro = false)).hasNavigationRail shouldBe true
     }
 
-    /** A paying user waiting on billing is in the repo's grace, which reports isPro. */
+    /** A paying user waiting on billing is in grace, which is Pro. */
     @Test
-    fun `an unsettled state the repo reports as not Pro falls back like a free user`() {
+    fun `a still-loading state falls back like a free user`() {
         design(
             WorkspacePanelMode.DUAL_HORIZONTAL,
-            info(isPro = false, isSettled = false),
+            TestEntitlement.loadingView(),
         ).layout shouldNotBe WorkspaceDesign.Layout.DUAL_HORIZONTAL
     }
 
     @Test
-    fun `a failed state the repo reports as not Pro falls back like a free user`() {
+    fun `a failed state reported as not Pro falls back like a free user`() {
         design(
             WorkspacePanelMode.DUAL_HORIZONTAL,
-            info(isPro = false, error = IllegalStateException("billing is down")),
+            failedInfo(),
         ).layout shouldNotBe WorkspaceDesign.Layout.DUAL_HORIZONTAL
     }
 

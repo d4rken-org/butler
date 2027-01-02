@@ -11,7 +11,6 @@ import eu.darken.butler.common.error.ErrorReportTool
 import eu.darken.butler.common.error.LocalizedErrorContext
 import eu.darken.butler.common.review.ReviewTool
 import eu.darken.butler.main.core.motd.MotdRepo
-import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.core.OpenInNewTabsUseCase
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.WorkspaceRemote
@@ -49,6 +48,7 @@ import testhelpers.BaseTest
 import testhelpers.TestApplication
 import testhelpers.coroutine.TestDispatcherProvider
 import testhelpers.coroutine.runTest2
+import testhelpers.entitlement.TestEntitlement
 import testhelpers.error.recordingIncidentStore
 
 /**
@@ -95,12 +95,6 @@ class WorkspacesViewModelErrorIncidentTest : BaseTest() {
         val sessionManager = mockk<WorkspaceSessionManager>(relaxed = true).apply {
             every { state } returns sessionState
         }
-        val proInfo = mockk<UpgradeRepo.Info>(relaxed = true).apply {
-            every { isPro } returns true
-        }
-        val upgradeRepo = mockk<UpgradeRepo>(relaxed = true).apply {
-            every { upgradeInfo } returns flowOf(proInfo)
-        }
         val motdRepo = mockk<MotdRepo>(relaxed = true).apply {
             every { motd } returns flowOf(null)
         }
@@ -116,7 +110,7 @@ class WorkspacesViewModelErrorIncidentTest : BaseTest() {
 
         return WorkspacesViewModel(
             dispatchers = TestDispatcherProvider(),
-            upgradeRepo = upgradeRepo,
+            proDisplay = TestEntitlement.display(pro = true),
             workspaceRepo = workspaceRepo,
             workspaceSettings = workspaceSettings,
             savedStateHandle = SavedStateHandle(),

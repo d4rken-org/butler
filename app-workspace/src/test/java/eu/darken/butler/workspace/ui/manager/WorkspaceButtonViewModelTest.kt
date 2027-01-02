@@ -8,7 +8,6 @@ import eu.darken.butler.common.ca.toCaString
 import eu.darken.butler.common.datastore.DataStoreValue
 import eu.darken.butler.common.navigation.DestinationUpgrade
 import eu.darken.butler.common.navigation.NavEvent
-import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.WorkspaceAction
 import eu.darken.butler.workspace.core.WorkspaceEvent
@@ -20,6 +19,8 @@ import eu.darken.butler.workspace.core.usage.WorkspaceUsageRepo
 import eu.darken.butler.workspace.ui.WorkspacePageManager
 import eu.darken.butler.workspace.ui.template.QuickCreateItem
 import eu.darken.butler.workspace.ui.template.WorkspaceTemplate
+import eu.darken.entitlement.ProDecision
+import eu.darken.entitlement.ProGate
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -42,7 +43,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
 import testhelpers.coroutine.TestDispatcherProvider
-import kotlin.time.Instant
+import testhelpers.entitlement.TestEntitlement
 
 class WorkspaceButtonViewModelTest : BaseTest() {
 
@@ -70,31 +71,18 @@ class WorkspaceButtonViewModelTest : BaseTest() {
         override val arguments: Workspace.Arguments = type.defaultArguments!!
     }
 
-    private class FakeInfo(
-        override val isPro: Boolean,
-        override val isSettled: Boolean,
-    ) : UpgradeRepo.Info {
-        override val type = UpgradeRepo.Type.FOSS
-        override val upgradedAt: Instant? = null
-        override val error: Throwable? = null
-    }
-
-    private fun upgradeRepo(pro: Boolean, settled: Boolean = true) = mockk<UpgradeRepo>().apply {
-        every { upgradeInfo } returns MutableStateFlow(FakeInfo(pro, settled))
-    }
-
     private fun createVM(
         templates: Set<WorkspaceTemplate> = emptySet(),
         ranked: Flow<List<Workspace.Type>> = flowOf(emptyList()),
         dispatcher: CoroutineDispatcher? = null,
         workspaceSettings: WorkspaceSettings = mockk(relaxed = true),
-        upgradeRepo: UpgradeRepo = upgradeRepo(pro = true),
+        proGate: ProGate = TestEntitlement.gate(pro = true),
     ) = WorkspaceButtonViewModel(
         dispatchers = TestDispatcherProvider(dispatcher),
         workspaceRemote = workspaceRemote,
         workspacePageManager = pageManager,
         workspaceSettings = workspaceSettings,
-        upgradeRepo = upgradeRepo,
+        proGate = proGate,
         workspaceTemplates = templates,
         usageRepo = mockk<WorkspaceUsageRepo>().apply {
             every { rankedTypes } returns ranked
@@ -381,7 +369,7 @@ class WorkspaceButtonViewModelTest : BaseTest() {
             val vm = createVM(
                 dispatcher = UnconfinedTestDispatcher(testScheduler),
                 workspaceSettings = settings.settings,
-                upgradeRepo = upgradeRepo(pro = false),
+                proGate = TestEntitlement.gate(pro = false),
             )
             val events = mutableListOf<NavEvent>()
             vm.navEvents.onEach { events += it }.launchIn(backgroundScope)
@@ -393,13 +381,13 @@ class WorkspaceButtonViewModelTest : BaseTest() {
         }
 
     @Test
-    fun `setPanelMode routes to the upgrade when the upgrade state never answers`() =
+    fun `setPanelMode routes to the upgrade when the Pro decision stays unresolved`() =
         runTest(UnconfinedTestDispatcher()) {
             val settings = PanelModeSettings()
             val vm = createVM(
                 dispatcher = UnconfinedTestDispatcher(testScheduler),
                 workspaceSettings = settings.settings,
-                upgradeRepo = mockk<UpgradeRepo>().apply { every { upgradeInfo } returns MutableSharedFlow() },
+                proGate = TestEntitlement.gate(TestEntitlement.unresolved()),
             )
             val events = mutableListOf<NavEvent>()
             vm.navEvents.onEach { events += it }.launchIn(backgroundScope)
@@ -418,7 +406,7 @@ class WorkspaceButtonViewModelTest : BaseTest() {
             val vm = createVM(
                 dispatcher = UnconfinedTestDispatcher(testScheduler),
                 workspaceSettings = settings.settings,
-                upgradeRepo = upgradeRepo(pro = false),
+                proGate = TestEntitlement.gate(pro = false),
             )
 
             vm.setPanelMode(landscape = false, mode = WorkspacePanelMode.SINGLE_RAIL, recommendedPaneCount = 1)
@@ -426,15 +414,15 @@ class WorkspaceButtonViewModelTest : BaseTest() {
             coVerify { settings.portrait.update(any()) }
         }
 
-    /** A paying user waiting on billing is covered by the repo's grace, which reports isPro. */
+    /** A paying user waiting on billing is covered by the entitlement's grace, which decides Granted. */
     @Test
-    fun `setPanelMode routes an unsettled state the repo reports as not Pro to the upgrade`() =
+    fun `setPanelMode routes an unsettled state the gate does not grant to the upgrade`() =
         runTest(UnconfinedTestDispatcher()) {
             val settings = PanelModeSettings()
             val vm = createVM(
                 dispatcher = UnconfinedTestDispatcher(testScheduler),
                 workspaceSettings = settings.settings,
-                upgradeRepo = upgradeRepo(pro = false, settled = false),
+                proGate = TestEntitlement.gate(ProDecision.Unresolved(TestEntitlement.freeView(settled = false))),
             )
 
             vm.setPanelMode(landscape = false, mode = WorkspacePanelMode.QUAD_GRID, recommendedPaneCount = 1)

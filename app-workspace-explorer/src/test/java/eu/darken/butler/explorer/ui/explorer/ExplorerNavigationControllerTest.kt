@@ -25,11 +25,14 @@ import eu.darken.butler.explorer.core.engine.ExplorerLocation
 import eu.darken.butler.explorer.core.favorites.ExplorerFavoritesRepo
 import eu.darken.butler.explorer.ui.explorer.dialogs.ExplorerDialogState
 import eu.darken.butler.explorer.ui.explorer.preview.MockDataProvider
-import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.contracts.explorer.PickerConfig
 import eu.darken.butler.workspace.core.Workspace
 import eu.darken.butler.workspace.core.WorkspaceEvent
 import eu.darken.butler.workspace.core.WorkspaceRemote
+import eu.darken.entitlement.Entitlement
+import eu.darken.entitlement.FreeBasis
+import eu.darken.entitlement.ProDecision
+import eu.darken.entitlement.ProGate
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.Runs
@@ -50,6 +53,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.testTimeSource
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
+import testhelpers.entitlement.TestEntitlement
 import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
@@ -167,7 +171,7 @@ class ExplorerNavigationControllerTest : BaseTest() {
         selectedItems: () -> Set<ExplorerItem> = { emptySet() },
         clearSelection: () -> Unit = {},
         state: ExplorerWorkspaceViewModel.State = ExplorerWorkspaceViewModel.State(),
-        upgradeRepo: UpgradeRepo = FakeUpgradeRepo(pro = true),
+        proGate: ProGate = TestEntitlement.gate(pro = true),
         workspaceRemote: WorkspaceRemote = mockk(),
         gatewaySwitch: GatewaySwitch = mockk(),
         openOnTap: Boolean = false,
@@ -181,7 +185,7 @@ class ExplorerNavigationControllerTest : BaseTest() {
         gatewaySwitch = gatewaySwitch,
         dialogs = dialogs,
         favoritesRepo = favoritesRepo,
-        upgradeRepo = upgradeRepo,
+        proGate = proGate,
         onNetworkLocked = { lockedHints++ },
         promptSftpSignIn = { location, target -> sftpSignIns.add(location to target) },
         showWebDavLocationForm = { webDavForms.add(it) },
@@ -206,7 +210,7 @@ class ExplorerNavigationControllerTest : BaseTest() {
     @Test
     fun `a free user tapping a network location gets the upgrade hint`() = runTest {
         val workspace = mockWorkspace()
-        val controller = controller(workspace = workspace, upgradeRepo = FakeUpgradeRepo(pro = false))
+        val controller = controller(workspace = workspace, proGate = TestEntitlement.gate(pro = false))
 
         controller.navigate(networkItem() as ExplorerItem)
         runCurrent()
@@ -219,7 +223,7 @@ class ExplorerNavigationControllerTest : BaseTest() {
     @Test
     fun `a free user tapping a sign-in required location gets the upgrade hint, not the form`() = runTest {
         val dialogs = dialogs()
-        val controller = controller(dialogs = dialogs, upgradeRepo = FakeUpgradeRepo(pro = false))
+        val controller = controller(dialogs = dialogs, proGate = TestEntitlement.gate(pro = false))
         val item = networkItem(ExplorerItem.Storage.Network.Status.SIGN_IN_REQUIRED)
 
         controller.navigate(item as ExplorerItem)
@@ -246,7 +250,7 @@ class ExplorerNavigationControllerTest : BaseTest() {
     @Test
     fun `a free user tapping an SFTP location gets the upgrade hint`() = runTest {
         val workspace = mockWorkspace()
-        val controller = controller(workspace = workspace, upgradeRepo = FakeUpgradeRepo(pro = false))
+        val controller = controller(workspace = workspace, proGate = TestEntitlement.gate(pro = false))
 
         controller.navigate(MockDataProvider.createMockStorageSftp() as ExplorerItem)
         runCurrent()
@@ -259,7 +263,7 @@ class ExplorerNavigationControllerTest : BaseTest() {
     @Test
     fun `a free user tapping a sign-in required SFTP location gets the upgrade hint, not the form`() = runTest {
         val dialogs = dialogs()
-        val controller = controller(dialogs = dialogs, upgradeRepo = FakeUpgradeRepo(pro = false))
+        val controller = controller(dialogs = dialogs, proGate = TestEntitlement.gate(pro = false))
         val item = MockDataProvider.createMockStorageSftp(status = ExplorerItem.Storage.Network.Status.SIGN_IN_REQUIRED)
 
         controller.navigate(item as ExplorerItem)
@@ -289,7 +293,7 @@ class ExplorerNavigationControllerTest : BaseTest() {
     @Test
     fun `a free user tapping a sign-in required WebDAV location gets the upgrade hint, not the form`() = runTest {
         val dialogs = dialogs()
-        val controller = controller(dialogs = dialogs, upgradeRepo = FakeUpgradeRepo(pro = false))
+        val controller = controller(dialogs = dialogs, proGate = TestEntitlement.gate(pro = false))
         val item = MockDataProvider.createMockStorageWebDav(status = ExplorerItem.Storage.Network.Status.SIGN_IN_REQUIRED)
 
         controller.navigate(item as ExplorerItem)
@@ -346,14 +350,18 @@ class ExplorerNavigationControllerTest : BaseTest() {
     }
 
     @Test
-    fun `an unsettled or failed lookup the repo reports as not Pro gets the upgrade hint`() = runTest {
-        for (upgradeRepo in listOf(
-            FakeUpgradeRepo(pro = false, settled = false),
-            FakeUpgradeRepo(pro = false, error = IllegalStateException("billing is down")),
+    fun `an unsettled or failed lookup the gate does not grant gets the upgrade hint`() = runTest {
+        for (proGate in listOf(
+            TestEntitlement.gate(TestEntitlement.unresolved()),
+            TestEntitlement.gate(
+                ProDecision.Denied(
+                    TestEntitlement.freeView().copy(entitlement = Entitlement.Free(FreeBasis.Unavailable)),
+                ),
+            ),
         )) {
             lockedHints = 0
             val workspace = mockWorkspace()
-            val controller = controller(workspace = workspace, upgradeRepo = upgradeRepo)
+            val controller = controller(workspace = workspace, proGate = proGate)
 
             controller.navigate(networkItem() as ExplorerItem)
             runCurrent()
@@ -379,7 +387,7 @@ class ExplorerNavigationControllerTest : BaseTest() {
     @Test
     fun `a free user tapping local storage navigates into it`() = runTest {
         val workspace = mockWorkspace()
-        val controller = controller(workspace = workspace, upgradeRepo = FakeUpgradeRepo(pro = false))
+        val controller = controller(workspace = workspace, proGate = TestEntitlement.gate(pro = false))
         val item = localItem()
 
         controller.navigate(item as ExplorerItem)

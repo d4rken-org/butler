@@ -18,15 +18,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
-import com.android.billingclient.api.ProductDetails
 import eu.darken.butler.R
 import eu.darken.butler.common.R as CommonR
 import eu.darken.butler.common.compose.PreviewWrapper
-import eu.darken.butler.upgrade.core.OurSku
-import eu.darken.butler.upgrade.core.billing.SkuDetails
+import eu.darken.butler.upgrade.core.ButlerProducts
+import eu.darken.entitlement.play.ProductOffer
 import io.kotest.matchers.shouldBe
-import io.mockk.every
-import io.mockk.mockk
 import org.junit.Test
 import testhelpers.ComposeTest
 
@@ -381,21 +378,13 @@ class UpgradeScreenTest : ComposeTest() {
         // toLoadedState computes the enabled flags: any busy op (a restore -- manual or the
         // invisible already-owned recovery -- or a purchase launch) must gate them even when offers
         // are available; a buy tap would just race the other operation into ITEM_ALREADY_OWNED.
-        val iapOffer = mockk<ProductDetails.OneTimePurchaseOfferDetails>(relaxed = true)
-        val iapDetails = mockk<ProductDetails>(relaxed = true).apply {
-            every { oneTimePurchaseOfferDetails } returns iapOffer
-        }
-        val subOffer = mockk<ProductDetails.SubscriptionOfferDetails>(relaxed = true).apply {
-            every { basePlanId } returns OurSku.Sub.PRO_UPGRADE.BASE_OFFER.basePlanId
-            every { offerId } returns null
-        }
-        val subDetails = mockk<ProductDetails>(relaxed = true).apply {
-            every { subscriptionOfferDetails } returns listOf(subOffer)
-        }
+        val offers = listOf(
+            ProductOffer(ButlerProducts.IAP, null, "€9.99", null, freeTrial = false),
+            ProductOffer(ButlerProducts.SUBSCRIPTION, ButlerProducts.SUB_BASE_OFFER, "€1.99", "P1M", freeTrial = false),
+        )
 
         val loaded = toLoadedState(
-            iap = SkuDetails(OurSku.Iap.PRO_UPGRADE, iapDetails),
-            sub = SkuDetails(OurSku.Sub.PRO_UPGRADE, subDetails),
+            offers = offers,
             ownership = Ownership(),
             busy = BusyOp.RESTORE,
         )
@@ -405,8 +394,7 @@ class UpgradeScreenTest : ComposeTest() {
 
         // Same offers without a running restore: both buys are available.
         val idle = toLoadedState(
-            iap = SkuDetails(OurSku.Iap.PRO_UPGRADE, iapDetails),
-            sub = SkuDetails(OurSku.Sub.PRO_UPGRADE, subDetails),
+            offers = offers,
             ownership = Ownership(),
             busy = null,
         )
@@ -416,8 +404,7 @@ class UpgradeScreenTest : ComposeTest() {
         // A pending payment locks BOTH, whichever product it belongs to: Play rejects a second
         // purchase of the pending product, and the alternative would charge twice for Pro.
         val pending = toLoadedState(
-            iap = SkuDetails(OurSku.Iap.PRO_UPGRADE, iapDetails),
-            sub = SkuDetails(OurSku.Sub.PRO_UPGRADE, subDetails),
+            offers = offers,
             ownership = Ownership(),
             hasPendingPurchase = true,
         )

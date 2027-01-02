@@ -127,13 +127,14 @@ import eu.darken.butler.explorer.ui.explorer.util.ItemInfoCalculator
 import eu.darken.butler.explorer.ui.picker.ExplorerPickerHelper
 import eu.darken.butler.permissions.core.PathRequirements
 import eu.darken.butler.permissions.core.SAFPickerGrant
-import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.contracts.dnd.WorkspaceDragPayload
 import eu.darken.butler.workspace.contracts.editor.EditorArguments
 import eu.darken.butler.workspace.contracts.explorer.ExplorerArguments
 import eu.darken.butler.workspace.contracts.explorer.PickerConfig
 import eu.darken.butler.workspace.contracts.viewer.ViewerArguments
 import eu.darken.butler.workspace.core.NoAppForFileException
+import eu.darken.entitlement.ProDisplay
+import eu.darken.entitlement.ProGate
 import eu.darken.butler.workspace.core.OpenInNewTabsUseCase
 import eu.darken.butler.workspace.core.OpenSelectionMode
 import eu.darken.butler.workspace.core.ShareIntentUseCase
@@ -203,9 +204,10 @@ class ExplorerWorkspaceViewModel @AssistedInject constructor(
     private val fileIntentHelper: FileIntentHelper,
     private val explorerSettings: ExplorerSettings,
     itemSorterFactory: ExplorerItemSorter.Factory,
-    private val upgradeRepo: UpgradeRepo,
     private val filenameValidator: FilenameValidator,
     private val gatewaySwitch: GatewaySwitch,
+    private val proGate: ProGate,
+    private val proDisplay: ProDisplay,
     internal val safLocationManager: SAFLocationManager,
     private val safPickerIntentBuilder: SAFPickerIntentBuilder,
     private val storageProviderSuggester: StorageProviderSuggester,
@@ -265,7 +267,7 @@ class ExplorerWorkspaceViewModel @AssistedInject constructor(
     )
     private val hiddenController = ExplorerHiddenPathsController(
         hiddenPathsRepo = hiddenPathsRepo,
-        upgradeRepo = upgradeRepo,
+        proGate = proGate,
         scope = vmScope,
         doLaunch = doLaunch,
         isPickerActive = { cachedPickerConfig != null },
@@ -305,7 +307,7 @@ class ExplorerWorkspaceViewModel @AssistedInject constructor(
         locationManager = smbLocationManager,
         credentialStore = smbCredentialStore,
         connectionTester = smbConnectionTester,
-        upgradeRepo = upgradeRepo,
+        proDisplay = proDisplay,
         navToUpgrade = ::navToUpgrade,
         dialogs = dialogs,
         workspace = ::getWorkspace,
@@ -320,7 +322,7 @@ class ExplorerWorkspaceViewModel @AssistedInject constructor(
         credentialStore = sftpCredentialStore,
         connectionTester = sftpConnectionTester,
         keyReader = sftpPrivateKeyReader,
-        upgradeRepo = upgradeRepo,
+        proDisplay = proDisplay,
         showUpgradeHint = { smbLocations.showUpgradeHint(it) },
         dialogs = dialogs,
         launchKeyPicker = {
@@ -340,7 +342,7 @@ class ExplorerWorkspaceViewModel @AssistedInject constructor(
         locationManager = webDavLocationManager,
         credentialStore = webDavCredentialStore,
         connectionTester = webDavConnectionTester,
-        upgradeRepo = upgradeRepo,
+        proDisplay = proDisplay,
         showUpgradeHint = { smbLocations.showUpgradeHint(it) },
         dialogs = dialogs,
         workspace = ::getWorkspace,
@@ -388,7 +390,7 @@ class ExplorerWorkspaceViewModel @AssistedInject constructor(
         gatewaySwitch = gatewaySwitch,
         dialogs = dialogs,
         favoritesRepo = favoritesRepo,
-        upgradeRepo = upgradeRepo,
+        proGate = proGate,
         onNetworkLocked = { smbLocations.showUpgradeHint(SmbUpgradeHint.Reason.LOCKED) },
         promptSftpSignIn = { location, target -> sftpLocations.promptSignIn(location.id, target) },
         showWebDavLocationForm = { location -> webDavLocations.promptSignIn(location.id) },

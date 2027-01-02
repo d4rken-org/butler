@@ -27,6 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import testhelpers.coroutine.TestDispatcherProvider
+import testhelpers.entitlement.TestEntitlement
 
 /**
  * Clearing data has no undo and no system dialog in front of it, and an elevated uninstall skips
@@ -74,7 +75,7 @@ class AppDetailsWorkspaceViewModelConfirmTest {
                 }
             },
             operationFocusRequest = OperationFocusRequest(),
-            upgradeRepo = FakeUpgradeRepo(),
+            proGate = TestEntitlement.gate(pro = true),
         )
     }
 

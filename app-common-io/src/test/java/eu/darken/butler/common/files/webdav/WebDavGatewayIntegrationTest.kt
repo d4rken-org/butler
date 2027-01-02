@@ -30,7 +30,6 @@ import eu.darken.butler.common.files.local.routing.RouteDecision
 import eu.darken.butler.common.files.metadata.FileSystem
 import eu.darken.butler.common.files.metadata.FileType
 import eu.darken.butler.common.files.operations.TransferStrategy
-import eu.darken.butler.common.files.smb.FakeUpgradeRepo
 import eu.darken.butler.common.files.webdav.credentials.WebDavCredential
 import eu.darken.butler.common.files.webdav.credentials.WebDavCredentialStore
 import eu.darken.butler.common.files.webdav.location.TrustedCertificate
@@ -70,6 +69,7 @@ import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 import testhelpers.BaseTest
 import testhelpers.coroutine.TestDispatcherProvider
+import testhelpers.entitlement.TestEntitlement
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
@@ -165,7 +165,7 @@ class WebDavGatewayIntegrationTest : BaseTest() {
             locationManager = FakeWebDavLocationManager(locations.toList()),
             credentialStore = credentialStore,
             connectorFactory = WebDavConnectorFactoryModule.connectorFactory(),
-            upgradeRepo = FakeUpgradeRepo(pro = pro),
+            proGate = TestEntitlement.gate(pro),
         )
         val ops = WebDavFileSystemOps(pool, dispatchers, spool)
         val switch = GatewaySwitch(

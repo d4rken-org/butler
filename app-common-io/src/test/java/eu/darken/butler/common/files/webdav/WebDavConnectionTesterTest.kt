@@ -1,6 +1,5 @@
 package eu.darken.butler.common.files.webdav
 
-import eu.darken.butler.common.files.smb.FakeUpgradeRepo
 import eu.darken.butler.common.files.webdav.credentials.WebDavCredentialStore
 import eu.darken.butler.common.files.webdav.location.TrustedCertificate
 import eu.darken.butler.common.files.webdav.location.WebDavLocation
@@ -24,6 +23,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import testhelpers.BaseTest
+import testhelpers.entitlement.TestEntitlement
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.uuid.Uuid
 
@@ -207,7 +207,7 @@ class WebDavConnectionTesterTest : BaseTest() {
                 every { evictions } returns MutableSharedFlow()
             },
             connectorFactory = connectorFactory,
-            upgradeRepo = FakeUpgradeRepo(pro = false),
+            proGate = TestEntitlement.gate(pro = false),
         )
 
         shouldThrow<WebDavProRequiredException> { pool.acquire(location.id) }

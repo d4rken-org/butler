@@ -9,7 +9,6 @@ import eu.darken.butler.common.files.sftp.credentials.SftpKeyPassphraseRequiredE
 import eu.darken.butler.common.files.sftp.credentials.db.SftpCredentialEntity
 import eu.darken.butler.common.files.sftp.credentials.db.SftpCredentialsDao
 import eu.darken.butler.common.files.sftp.location.SftpLocation
-import eu.darken.butler.common.files.smb.FakeUpgradeRepo
 import eu.darken.ssh.HostKeyPolicy
 import eu.darken.ssh.SftpEndpoint
 import eu.darken.ssh.SftpSession
@@ -36,6 +35,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
+import testhelpers.entitlement.TestEntitlement
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.TimeUnit
 import kotlin.uuid.Uuid
@@ -110,7 +110,7 @@ class SftpConnectionPoolTest : BaseTest() {
         locationManager = locations,
         credentialStore = credentialStore,
         clientFactory = factory,
-        upgradeRepo = FakeUpgradeRepo(),
+        proGate = TestEntitlement.gate(pro = true),
     )
 
     @Test
@@ -196,7 +196,9 @@ class SftpConnectionPoolTest : BaseTest() {
                 override fun close() = Unit
             }
         }
-        val pool = SftpConnectionPool(TestScope(), locations, credentialStore(), factory, FakeUpgradeRepo())
+        val pool = SftpConnectionPool(
+            TestScope(), locations, credentialStore(), factory, TestEntitlement.gate(pro = true),
+        )
 
         val error = shouldThrow<Exception> { pool.acquire(locationA.id) }
 
@@ -475,7 +477,7 @@ class SftpConnectionPoolTest : BaseTest() {
             locationManager = FakeSftpLocationManager(listOf(locationA)),
             credentialStore = credentialStore(evictions),
             clientFactory = factory,
-            upgradeRepo = FakeUpgradeRepo(),
+            proGate = TestEntitlement.gate(pro = true),
         )
         pool.acquire(locationA.id).close()
         scope.runCurrent()

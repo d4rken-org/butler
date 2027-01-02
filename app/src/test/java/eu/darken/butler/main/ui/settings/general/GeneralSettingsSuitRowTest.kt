@@ -22,7 +22,6 @@ import eu.darken.butler.common.theming.ThemeStyle
 import eu.darken.butler.main.core.GeneralSettings
 import eu.darken.butler.main.core.motd.MotdSettings
 import eu.darken.butler.provider.documents.core.DocumentsProviderSettings
-import eu.darken.butler.upgrade.UpgradeRepo
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -30,11 +29,11 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import org.junit.Test
 import org.robolectric.annotation.Config
 import testhelpers.ComposeTest
 import testhelpers.coroutine.TestDispatcherProvider
+import testhelpers.entitlement.TestEntitlement
 import eu.darken.butler.common.R as CommonR
 
 /**
@@ -163,7 +162,6 @@ class GeneralSettingsSuitRowTest : ComposeTest() {
     }
 
     private fun createViewModel(suitColorValue: DataStoreValue<Int?>): GeneralSettingsViewModel {
-        val info: UpgradeRepo.Info = mockk { every { isPro } returns true }
         val generalSettings: GeneralSettings = mockk {
             every { themeMode } returns mockk { every { flow } returns MutableStateFlow(ThemeMode.SYSTEM) }
             every { themeStyle } returns mockk { every { flow } returns MutableStateFlow(ThemeStyle.DEFAULT) }
@@ -189,7 +187,8 @@ class GeneralSettingsSuitRowTest : ComposeTest() {
             mediaIndexSettings = mockk<MediaIndexSettings> {
                 every { isEnabled } returns mockk { every { flow } returns MutableStateFlow(true) }
             },
-            upgradeRepo = mockk { every { upgradeInfo } returns flowOf(info) },
+            proDisplay = TestEntitlement.display(pro = true),
+            proGate = TestEntitlement.gate(pro = true),
         )
     }
 }

@@ -10,7 +10,8 @@ import eu.darken.butler.common.debug.logging.log
 import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.common.developer.DeveloperSettings
 import eu.darken.butler.common.ui.ViewModel4
-import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.entitlement.ProDisplay
+import eu.darken.entitlement.Source
 import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
 
@@ -18,18 +19,18 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     dispatcherProvider: DispatcherProvider,
     private val webpageTool: WebpageTool,
-    private val upgradeRepo: UpgradeRepo,
+    proDisplay: ProDisplay,
     private val developerSettings: DeveloperSettings,
 ) : ViewModel4(dispatcherProvider, logTag("Settings", "ViewModel")) {
 
     val state = combine(
-        upgradeRepo.upgradeInfo,
+        proDisplay.views,
         developerSettings.isDeveloperModeUnlocked.flow,
-    ) { upgradeInfo, isDeveloperUnlocked ->
+    ) { proView, isDeveloperUnlocked ->
         State(
             versionText = BuildConfigWrap.VERSION_DESCRIPTION,
-            isUpgraded = upgradeInfo.isPro,
-            upgradeType = upgradeInfo.type,
+            isUpgraded = proView.entitlement.isPro,
+            upgradeType = proView.source,
             isDeveloperModeUnlocked = isDeveloperUnlocked,
             canUnlockDeveloperMode = !isDeveloperUnlocked,
         )
@@ -48,7 +49,7 @@ class SettingsViewModel @Inject constructor(
     data class State(
         val versionText: String = BuildConfigWrap.VERSION_DESCRIPTION,
         val isUpgraded: Boolean = false,
-        val upgradeType: UpgradeRepo.Type = UpgradeRepo.Type.GPLAY,
+        val upgradeType: Source = Source.PLAY,
         val isDeveloperModeUnlocked: Boolean = false,
         val canUnlockDeveloperMode: Boolean = false,
     )

@@ -11,7 +11,8 @@ import eu.darken.butler.common.theming.ThemeStyle
 import eu.darken.butler.main.core.GeneralSettings
 import eu.darken.butler.main.core.motd.MotdSettings
 import eu.darken.butler.provider.documents.core.DocumentsProviderSettings
-import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.entitlement.ProDisplay
+import eu.darken.entitlement.ProGate
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -21,12 +22,12 @@ import io.mockk.slot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
 import testhelpers.coroutine.TestDispatcherProvider
+import testhelpers.entitlement.TestEntitlement
 
 /**
  * The screen state is combined from a row of booleans, so a positional slip compiles cleanly and
@@ -60,18 +61,21 @@ class GeneralSettingsViewModelTest : BaseTest() {
 
     private val localeManager: LocaleManager = mockk(relaxed = true)
     private val guidedTourController: GuidedTourController = mockk(relaxed = true)
-    private lateinit var upgradeRepo: UpgradeRepo
+    private lateinit var proDisplay: ProDisplay
+    private lateinit var proGate: ProGate
 
     private lateinit var themeModeValue: DataStoreValue<ThemeMode>
     private lateinit var themeStyleValue: DataStoreValue<ThemeStyle>
     private lateinit var themeColorValue: DataStoreValue<ThemeColor>
 
-    /** [pro] null is a lookup without an answer, which the repo reports as not Pro. */
+    /** [pro] null is no answer yet: the display is loading and a decision is unresolved. */
     private fun setPro(pro: Boolean?) {
-        val info: UpgradeRepo.Info = mockk {
-            every { isPro } returns (pro == true)
-        }
-        upgradeRepo = mockk { every { upgradeInfo } returns flowOf(info) }
+        proDisplay = TestEntitlement.display(
+            if (pro == null) TestEntitlement.loadingView() else TestEntitlement.view(pro),
+        )
+        proGate = TestEntitlement.gate(
+            if (pro == null) TestEntitlement.unresolved() else TestEntitlement.decision(pro),
+        )
     }
 
     private fun <T> writable(stored: T): DataStoreValue<T> = mockk {
@@ -146,7 +150,8 @@ class GeneralSettingsViewModelTest : BaseTest() {
         motdSettings = motdSettings,
         documentsProviderSettings = documentsProviderSettings,
         mediaIndexSettings = mediaIndexSettings,
-        upgradeRepo = upgradeRepo,
+        proDisplay = proDisplay,
+        proGate = proGate,
     )
 
     @Test

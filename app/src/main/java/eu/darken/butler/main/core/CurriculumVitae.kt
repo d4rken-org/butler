@@ -21,7 +21,8 @@ import eu.darken.butler.common.debug.logging.asLog
 import eu.darken.butler.common.debug.logging.log
 import eu.darken.butler.common.debug.logging.logTag
 import eu.darken.butler.common.getPackageInfo
-import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.entitlement.EntitlementView
+import eu.darken.entitlement.ProDisplay
 import io.github.z4kn4fein.semver.Version
 import io.github.z4kn4fein.semver.VersionFormatException
 import kotlinx.coroutines.CancellationException
@@ -46,8 +47,8 @@ class CurriculumVitae @Inject constructor(
     @ApplicationContext private val context: Context,
     @AppScope private val appScope: CoroutineScope,
     json: Json,
-    // Lazy: dependency cycle, counterpart UpgradeRepoGplay.
-    private val upgradeRepo: Lazy<UpgradeRepo>,
+    // Lazy: dependency cycle, counterpart GplayEntitlementHooks.
+    private val proDisplay: Lazy<ProDisplay>,
 ) {
 
     private val Context.dataStore by preferencesDataStore(name = "curriculum_vitae")
@@ -82,7 +83,7 @@ class CurriculumVitae @Inject constructor(
         // Own coroutine and last, so no launch stat waits for Play to answer.
         launch {
             try {
-                val purchasedAt = purchasedAt(upgradeRepo.get().upgradeInfo, PURCHASE_LOOKUP_TIMEOUT)
+                val purchasedAt = purchasedAt(proDisplay.get().views, PURCHASE_LOOKUP_TIMEOUT)
                 if (purchasedAt != null) updateInstalledAt(purchasedAt)
             } catch (e: CancellationException) {
                 throw e
@@ -185,8 +186,8 @@ class CurriculumVitae @Inject constructor(
     }
 
     // Lifetime Pro-state history: how often the billing grace period had to save this install, and
-    // whether/when Pro was actually lost. Written by the gplay UpgradeRepo from FRESH Play data
-    // only; surfaced in every debug log recording so billing complaints arrive with context.
+    // whether/when Pro was actually lost. Written from the entitlement library's Pro-state hook
+    // (gplay); surfaced in every debug log recording so billing complaints arrive with context.
     // Raw preference keys (not DataStoreValues): a transition must update state, counter, and
     // timestamp in ONE transaction.
     private val proStateLastKey = stringPreferencesKey("stats.pro.state.last")
@@ -257,10 +258,12 @@ class CurriculumVitae @Inject constructor(
                 .filter { it > EPOCH }
                 .minOrNull()
 
-        // Waits for a settled answer, an unsettled Info can report non-Pro for a paying user (see
-        // UpgradeRepo.Info.isSettled). Null when Play doesn't answer in time; the next launch retries.
-        internal suspend fun purchasedAt(upgradeInfo: Flow<UpgradeRepo.Info>, timeout: Duration): Instant? =
-            withTimeoutOrNull(timeout) { upgradeInfo.first { it.isSettled } }?.upgradedAt
+        // Waits for a settled view: before the store first answers, a paying user can read as free.
+        // Null when the store doesn't answer in time; the next launch retries.
+        internal suspend fun purchasedAt(views: Flow<EntitlementView>, timeout: Duration): Instant? =
+            withTimeoutOrNull(timeout) { views.first { it.settled } }
+                ?.upgradedAtMs
+                ?.let { Instant.fromEpochMilliseconds(it) }
 
         // Tolerant of blank/corrupt/future enum names: an unknown stored value must behave like a
         // fresh baseline, not kill the update job or the recorder's history read.

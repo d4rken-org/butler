@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
 import testhelpers.coroutine.TestDispatcherProvider
+import testhelpers.entitlement.TestEntitlement
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -56,7 +57,7 @@ class SmbFileSystemOpsMoveTest : BaseTest() {
             locationManager = locationManager,
             credentialStore = credentialStore,
             clientFactory = clientFactory,
-            upgradeRepo = FakeUpgradeRepo(pro = true),
+            proGate = TestEntitlement.gate(pro = true),
         ),
         locationManager,
         TestDispatcherProvider(),

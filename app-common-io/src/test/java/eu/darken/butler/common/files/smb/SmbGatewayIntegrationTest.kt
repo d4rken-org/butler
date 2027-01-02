@@ -61,6 +61,7 @@ import org.testcontainers.containers.GenericContainer
 import org.testcontainers.containers.wait.strategy.Wait
 import testhelpers.BaseTest
 import testhelpers.coroutine.TestDispatcherProvider
+import testhelpers.entitlement.TestEntitlement
 import java.io.File
 import java.nio.file.Files
 import kotlin.time.Instant
@@ -190,7 +191,7 @@ class SmbGatewayIntegrationTest : BaseTest() {
             locationManager = locationManager,
             credentialStore = credentialStore,
             clientFactory = SmbClientFactoryModule.clientFactory(),
-            upgradeRepo = FakeUpgradeRepo(),
+            proGate = TestEntitlement.gate(pro = true),
         )
         return Rig(SmbFileSystemOps(pool, locationManager, TestDispatcherProvider()), pool, credentialStore, location)
     }

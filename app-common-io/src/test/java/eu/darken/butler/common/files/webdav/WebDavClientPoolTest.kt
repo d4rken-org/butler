@@ -1,7 +1,6 @@
 package eu.darken.butler.common.files.webdav
 
 import eu.darken.butler.common.files.WebDavPath
-import eu.darken.butler.common.files.smb.FakeUpgradeRepo
 import eu.darken.butler.common.files.webdav.credentials.WebDavCredential
 import eu.darken.butler.common.files.webdav.credentials.WebDavCredentialStore
 import eu.darken.butler.common.files.webdav.credentials.WebDavCredentialUnavailableException
@@ -33,6 +32,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
+import testhelpers.entitlement.TestEntitlement
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.TimeUnit
 import kotlin.uuid.Uuid
@@ -97,7 +97,7 @@ class WebDavClientPoolTest : BaseTest() {
         locationManager = locations,
         credentialStore = credentialStore,
         connectorFactory = factory,
-        upgradeRepo = FakeUpgradeRepo(),
+        proGate = TestEntitlement.gate(pro = true),
     )
 
     @Test

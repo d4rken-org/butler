@@ -25,7 +25,7 @@ import eu.darken.butler.common.review.ReviewTool
 import eu.darken.butler.common.ui.ViewModel4
 import eu.darken.butler.main.core.motd.MotdRepo
 import eu.darken.butler.main.core.motd.MotdState
-import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.entitlement.ProDisplay
 import eu.darken.butler.workspace.contracts.bugreport.BugReportArguments
 import eu.darken.butler.workspace.contracts.explorer.ExplorerArguments
 import eu.darken.butler.workspace.contracts.viewer.ViewerArguments
@@ -79,7 +79,7 @@ import kotlin.uuid.Uuid
 @HiltViewModel
 class WorkspacesViewModel @Inject constructor(
     dispatchers: DispatcherProvider,
-    upgradeRepo: UpgradeRepo,
+    proDisplay: ProDisplay,
     private val workspaceRepo: WorkspaceRepo,
     private val workspaceSettings: WorkspaceSettings,
     private val savedStateHandle: SavedStateHandle,
@@ -396,7 +396,7 @@ class WorkspacesViewModel @Inject constructor(
 
     val state = combine(
         workspaceRepo.state,
-        upgradeRepo.upgradeInfo,
+        proDisplay.views,
         workspaceSettings.swipeGesturesEnabled.flow,
         workspaceSettings.onDemandWorkspaceCreation.flow,
         workspaceSettings.paneClickToFocus.flow,
@@ -409,13 +409,13 @@ class WorkspacesViewModel @Inject constructor(
         guidedTourController.session,
         workspaceSettings.defaultNewTabType.flow,
         workspaceTemplates.availableTemplates(),
-    ) { repoState, upgradeInfo, swipeGesturesEnabled, onDemandWorkspaceCreation, paneClickToFocus, railButtonPlacement, uiState, motd, restorationState, dialogs, review, tourSession, defaultNewTabType, templates ->
+    ) { repoState, proView, swipeGesturesEnabled, onDemandWorkspaceCreation, paneClickToFocus, railButtonPlacement, uiState, motd, restorationState, dialogs, review, tourSession, defaultNewTabType, templates ->
         val base = State(
             state = repoState,
             focusedWorkspace = uiState.focusedWorkspaceId,
             selectedWorkspaces = uiState.selectedWorkspaces,
             visiblePaneSelections = uiState.visiblePaneAssignments,
-            isUpgraded = upgradeInfo.isPro,
+            isUpgraded = proView.entitlement.isPro,
             swipeGesturesEnabled = swipeGesturesEnabled,
             onDemandWorkspaceCreation = swipeGesturesEnabled && onDemandWorkspaceCreation,
             paneClickToFocus = paneClickToFocus,

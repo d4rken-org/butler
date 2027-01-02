@@ -24,7 +24,6 @@ import eu.darken.butler.main.core.external.ViewTarget
 import eu.darken.butler.main.core.external.SourceRef
 import eu.darken.butler.main.core.external.computeExternalOpenOptions
 import eu.darken.butler.saver.core.ContentUriHelper
-import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.contracts.editor.EditorArguments
 import eu.darken.butler.workspace.contracts.explorer.ExplorerArguments
 import eu.darken.butler.workspace.contracts.saver.SaverArguments
@@ -55,7 +54,6 @@ import kotlin.uuid.Uuid
 class MainViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val dispatcherProvider: DispatcherProvider,
-    private val upgradeRepo: UpgradeRepo,
     private val generalSettings: GeneralSettings,
     appTheme: AppTheme,
     private val workspaceRemote: WorkspaceRemote,
@@ -83,11 +81,6 @@ class MainViewModel @Inject constructor(
     }
         .onEach { log(tag, VERBOSE) { "New state: $it" } }
         .asStateFlow()
-
-    fun checkUpgrades() = launch {
-        log(tag) { "checkUpgrades()" }
-        upgradeRepo.refresh()
-    }
 
     /**
      * Notification tap → focus the owning workspace; if an [operationId] is supplied (a "tap to

@@ -6,16 +6,15 @@ import eu.darken.butler.common.theming.ThemeMode
 import eu.darken.butler.common.theming.ThemePalette
 import eu.darken.butler.common.theming.ThemeState
 import eu.darken.butler.common.theming.ThemeStyle
-import eu.darken.butler.upgrade.UpgradeRepo
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
+import testhelpers.entitlement.TestEntitlement
 
 class AppThemeTest : BaseTest() {
 
@@ -49,30 +48,25 @@ class AppThemeTest : BaseTest() {
         every { themeCustomPalette } returns value(stored.customPalette)
     }
 
-    private fun info(pro: Boolean): UpgradeRepo.Info = mockk { every { isPro } returns pro }
-
-    private fun repoOf(upgradeInfo: MutableSharedFlow<UpgradeRepo.Info>) =
-        mockk<UpgradeRepo> { every { this@mockk.upgradeInfo } returns upgradeInfo }
-
     @Test
     fun `an owner's first activity already gets the stored theme`() = runTest {
-        val upgradeInfo = MutableSharedFlow<UpgradeRepo.Info>(replay = 1).apply { tryEmit(info(pro = true)) }
+        val proDisplay = TestEntitlement.display(pro = true)
 
-        AppTheme(backgroundScope, generalSettings, repoOf(upgradeInfo)).current shouldBe stored
+        AppTheme(backgroundScope, generalSettings, proDisplay).current shouldBe stored
     }
 
     @Test
     fun `without an answer the app starts free, then follows Pro`() = runTest {
-        val upgradeInfo = MutableSharedFlow<UpgradeRepo.Info>(replay = 1)
-        val appTheme = AppTheme(backgroundScope, generalSettings, repoOf(upgradeInfo))
+        val proDisplay = TestEntitlement.display(TestEntitlement.loadingView())
+        val appTheme = AppTheme(backgroundScope, generalSettings, proDisplay)
 
         appTheme.current shouldBe ThemeState()
 
-        upgradeInfo.emit(info(pro = true))
+        proDisplay.view = TestEntitlement.proView()
         runCurrent()
         appTheme.current shouldBe stored
 
-        upgradeInfo.emit(info(pro = false))
+        proDisplay.view = TestEntitlement.freeView()
         runCurrent()
         appTheme.current shouldBe ThemeState()
     }

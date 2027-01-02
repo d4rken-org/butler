@@ -14,7 +14,7 @@ import eu.darken.butler.explorer.ui.explorer.dialogs.ExplorerDialogState
 import eu.darken.butler.explorer.ui.explorer.dialogs.WebDavFormMode
 import eu.darken.butler.explorer.ui.explorer.dialogs.WebDavLocationFormInput
 import eu.darken.butler.explorer.ui.explorer.preview.MockDataProvider
-import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.entitlement.ProDisplay
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -32,6 +32,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
+import testhelpers.entitlement.TestEntitlement
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -181,12 +182,12 @@ class ExplorerWebDavLocationControllerTest : BaseTest() {
 
     private fun CoroutineScope.controller(
         dialogs: ExplorerDialogController,
-        upgradeRepo: UpgradeRepo = FakeUpgradeRepo(pro = true),
+        proDisplay: ProDisplay = TestEntitlement.display(pro = true),
     ) = ExplorerWebDavLocationController(
         locationManager = locationManager,
         credentialStore = credentialStore,
         connectionTester = tester,
-        upgradeRepo = upgradeRepo,
+        proDisplay = proDisplay,
         showUpgradeHint = { hints.add(it) },
         dialogs = dialogs,
         workspace = { workspace },
@@ -214,7 +215,7 @@ class ExplorerWebDavLocationControllerTest : BaseTest() {
     @Test
     fun `a free user gets the add, edit and sign-in forms`() = runTest {
         val dialogs = dialogs()
-        val controller = controller(dialogs, FakeUpgradeRepo(pro = false))
+        val controller = controller(dialogs, TestEntitlement.display(pro = false))
 
         controller.showAddForm()
         dialogs.form().mode shouldBe WebDavFormMode.ADD
@@ -233,7 +234,7 @@ class ExplorerWebDavLocationControllerTest : BaseTest() {
     @Test
     fun `a free user adds a server and gets the upgrade hint`() = runTest {
         val dialogs = dialogs()
-        val controller = controller(dialogs, FakeUpgradeRepo(pro = false))
+        val controller = controller(dialogs, TestEntitlement.display(pro = false))
         controller.showAddForm()
 
         testResults.add(WebDavConnectionTester.Result.Success)
@@ -248,7 +249,7 @@ class ExplorerWebDavLocationControllerTest : BaseTest() {
     @Test
     fun `a pro user saves a server without the upgrade hint`() = runTest {
         val dialogs = dialogs()
-        val controller = controller(dialogs, FakeUpgradeRepo(pro = true))
+        val controller = controller(dialogs, TestEntitlement.display(pro = true))
         controller.showAddForm()
 
         testResults.add(WebDavConnectionTester.Result.Success)
@@ -262,7 +263,21 @@ class ExplorerWebDavLocationControllerTest : BaseTest() {
     @Test
     fun `saving while billing connects shows no hint`() = runTest {
         val dialogs = dialogs()
-        val controller = controller(dialogs, FakeUpgradeRepo(pro = false, settled = false))
+        val controller = controller(dialogs, TestEntitlement.display(TestEntitlement.loadingView()))
+        controller.showAddForm()
+
+        testResults.add(WebDavConnectionTester.Result.Success)
+        controller.onFormSubmit(input())
+        advanceUntilIdle()
+
+        saved.size shouldBe 1
+        hints.shouldBeEmpty()
+    }
+
+    @Test
+    fun `saving while the Pro history is unknown shows no hint`() = runTest {
+        val dialogs = dialogs()
+        val controller = controller(dialogs, TestEntitlement.display(TestEntitlement.freeView().copy(historyKnown = false)))
         controller.showAddForm()
 
         testResults.add(WebDavConnectionTester.Result.Success)
@@ -832,7 +847,8 @@ class ExplorerWebDavLocationControllerTest : BaseTest() {
     fun `reviewing a changed certificate asks before anything is replaced`() = runTest {
         val dialogs = dialogs()
 
-        controller(dialogs, FakeUpgradeRepo(pro = false)).reviewCertificateProblem(certificateProblem(stored = 1))
+        controller(dialogs, TestEntitlement.display(pro = false))
+            .reviewCertificateProblem(certificateProblem(stored = 1))
         advanceUntilIdle()
 
         val form = dialogs.form()

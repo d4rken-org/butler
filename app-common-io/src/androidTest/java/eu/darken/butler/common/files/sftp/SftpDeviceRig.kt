@@ -11,18 +11,20 @@ import eu.darken.butler.common.files.sftp.location.SftpLocation
 import eu.darken.butler.common.files.sftp.location.SftpLocationManagerImpl
 import eu.darken.butler.common.files.sftp.location.TrustedHostKey
 import eu.darken.butler.common.files.sftp.location.db.SftpLocationDatabase
-import eu.darken.butler.upgrade.UpgradeRepo
+import eu.darken.entitlement.Entitlement
+import eu.darken.entitlement.EntitlementView
+import eu.darken.entitlement.ProBasis
+import eu.darken.entitlement.ProDecision
+import eu.darken.entitlement.Source
+import eu.darken.entitlement.testing.FakeProGate
 import eu.darken.ssh.HostKey
 import eu.darken.ssh.SftpEndpoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assume.assumeTrue
 import java.util.Base64
-import kotlin.time.Instant
 
 /**
  * The SFTP test server (tools/sftp-test-server.sh) as the `sftpHost`/`sftpPort` instrumentation
@@ -62,12 +64,23 @@ internal class SftpDeviceRig(private val endpoint: SftpEndpoint) {
     private val credentialStore = SftpCredentialStore(credentialDb.sftpCredentials(), KeystoreSftpCredentialCipher())
     val locations = SftpLocationManagerImpl(scope, locationDb.sftpLocations(), credentialStore)
 
+    private val grantedGate = FakeProGate(
+        ProDecision.Granted(
+            EntitlementView(
+                entitlement = Entitlement.Pro(ProBasis.Unlocked),
+                settled = true,
+                historyKnown = true,
+                source = Source.FOSS,
+            ),
+        ),
+    )
+
     val pool = SftpConnectionPool(
         appScope = scope,
         locationManager = locations,
         credentialStore = credentialStore,
         clientFactory = SftpClientFactoryModule.clientFactory(),
-        upgradeRepo = ProUpgradeRepo,
+        proGate = grantedGate,
     )
     val gateway = SftpGateway(scope, dispatchers, SftpFileSystemOps(pool, dispatchers), pool)
 
@@ -117,23 +130,6 @@ internal class SftpDeviceRig(private val endpoint: SftpEndpoint) {
         scope.cancel()
         locationDb.close()
         credentialDb.close()
-    }
-
-    private object ProUpgradeRepo : UpgradeRepo {
-        private object Info : UpgradeRepo.Info {
-            override val type = UpgradeRepo.Type.FOSS
-            override val isPro = true
-            override val isSettled = true
-            override val upgradedAt: Instant? = null
-            override val error: Throwable? = null
-        }
-
-        override val storeSite = ""
-        override val upgradeSite = ""
-        override val betaSite = ""
-        override val upgradeInfo: Flow<UpgradeRepo.Info> = MutableStateFlow(Info)
-
-        override suspend fun refresh() = Unit
     }
 
     companion object {

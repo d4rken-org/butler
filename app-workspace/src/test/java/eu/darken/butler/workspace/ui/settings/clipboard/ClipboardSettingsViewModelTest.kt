@@ -1,13 +1,11 @@
 package eu.darken.butler.workspace.ui.settings.clipboard
 
 import eu.darken.butler.common.datastore.DataStoreValue
-import eu.darken.butler.upgrade.UpgradeRepo
 import eu.darken.butler.workspace.core.clipboard.ClipboardSettings
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -15,6 +13,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import testhelpers.BaseTest
 import testhelpers.coroutine.TestDispatcherProvider
+import testhelpers.entitlement.TestEntitlement
 
 class ClipboardSettingsViewModelTest : BaseTest() {
 
@@ -29,19 +28,15 @@ class ClipboardSettingsViewModelTest : BaseTest() {
         }
     }
 
-    /** [pro] null is a lookup without an answer, which the repo reports as not Pro. */
+    /** [pro] null is no answer yet: the display is loading and a decision is unresolved. */
     private fun createVM(pro: Boolean?, removeOnPaste: Boolean = true, maxItems: Int = 3) = ClipboardSettingsViewModel(
         dispatcherProvider = TestDispatcherProvider(),
         clipboardSettings = mockk<ClipboardSettings>().apply {
             every { this@apply.removeOnPaste } returns recording(removeOnPaste)
             every { this@apply.maxItems } returns recording(maxItems)
         },
-        upgradeRepo = mockk<UpgradeRepo>().apply {
-            val info = mockk<UpgradeRepo.Info>().apply {
-                every { isPro } returns (pro == true)
-            }
-            every { upgradeInfo } returns MutableStateFlow(info)
-        },
+        proDisplay = TestEntitlement.display(if (pro == null) TestEntitlement.loadingView() else TestEntitlement.view(pro)),
+        proGate = TestEntitlement.gate(if (pro == null) TestEntitlement.unresolved() else TestEntitlement.decision(pro)),
     )
 
     @Test
