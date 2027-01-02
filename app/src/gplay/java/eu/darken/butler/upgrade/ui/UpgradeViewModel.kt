@@ -19,6 +19,7 @@ import eu.darken.butler.main.ui.settings.DestinationSettingsContactForm
 import eu.darken.butler.upgrade.core.ButlerProducts
 import eu.darken.butler.upgrade.core.billing.BillingFailureException
 import eu.darken.butler.upgrade.core.billing.GplayBillingUnavailableException
+import eu.darken.butler.upgrade.core.billing.GplayServiceUnavailableException
 import eu.darken.butler.upgrade.core.billing.ItemAlreadyOwnedBillingException
 import eu.darken.butler.upgrade.core.billing.OfferUnavailableBillingException
 import eu.darken.butler.upgrade.core.billing.toAppError
@@ -50,7 +51,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
-import kotlinx.coroutines.flow.update
+import kotlin.reflect.KClass
 import kotlin.time.Duration.Companion.hours
 
 @HiltViewModel(assistedFactory = UpgradeViewModel.Factory::class)
@@ -63,9 +64,6 @@ class UpgradeViewModel @AssistedInject constructor(
     private val webpageTool: WebpageTool,
 ) : ViewModel4(dispatcherProvider, logTag("Upgrade", "Gplay", "ViewModel")) {
 
-    private var hasShownServiceUnavailableError: Boolean = false
-    private var hasShownPartialQueryError: Boolean = false
-    private var hasShownBillingUnavailableError: Boolean = false
     val events = SingleEventFlow<UpgradeEvents>()
 
     // The purchase this screen started and hasn't heard the end of yet. [id] is the sheet's launch id
@@ -114,7 +112,30 @@ class UpgradeViewModel @AssistedInject constructor(
     // ONE arbiter for every entitlement action of this screen (both purchase paths and restore).
     // The library serializes launches process-wide; this keeps a restore from racing a purchase.
     private val activeOp = MutableStateFlow<BusyOp?>(null)
-    private val retryTrigger = MutableStateFlow(0)
+
+    // One offers query per attempt, compared by identity. A quiet attempt keeps the previous answer on
+    // screen until its own arrives. The StateFlow conflates: an attempt replaced before the query
+    // collects it never runs.
+    private class Attempt(val quiet: Boolean, val episode: Episode) {
+        // Set once this attempt's answer has rendered: whether returning to the screen asks Play again.
+        @Volatile var retryOnResume: Boolean? = null
+    }
+
+    // The dialogs one try has shown. Only the Retry button starts a new try; quiet attempts continue
+    // it, so they never repeat a dialog the user already dismissed.
+    private class Episode {
+        private val shown = mutableSetOf<KClass<out Throwable>>()
+
+        fun firstTime(error: Throwable): Boolean = shown.add(
+            // Billing-unavailable opens the same dialog.
+            if (error is GplayServiceUnavailableException) GplayServiceUnavailableException::class else error::class,
+        )
+    }
+
+    private val attempts = MutableStateFlow(Attempt(quiet = false, episode = Episode()))
+
+    // The attempt whose error this screen withheld because the user didn't need prices then.
+    private var withheldFrom: Attempt? = null
 
     // Test seam: the diagnostics threshold compares wall-clock time, which coroutine test
     // dispatchers can't advance.
@@ -140,19 +161,20 @@ class UpgradeViewModel @AssistedInject constructor(
         }
 
     private sealed interface Offers {
-        data object Pending : Offers
-        data class Done(val result: OffersResult) : Offers
+        val attempt: Attempt
+
+        data class Pending(override val attempt: Attempt) : Offers
+        data class Done(override val attempt: Attempt, val result: OffersResult) : Offers
     }
 
-    // One query per retry generation, so the UI never combines results from two attempts.
-    private val offers: Flow<Offers> = retryTrigger.flatMapLatest {
+    private val offers: Flow<Offers> = attempts.flatMapLatest { attempt ->
         flow {
-            emit(Offers.Pending)
+            if (!attempt.quiet) emit(Offers.Pending(attempt))
             val result = billing.offers()
             // Diagnosability: distinguishes "Play withheld the trial offer" from a matching problem
             // when users report a missing trial.
             log(tag) { "Offers from Play: $result" }
-            emit(Offers.Done(result))
+            emit(Offers.Done(attempt, result))
         }
     }
 
@@ -182,11 +204,18 @@ class UpgradeViewModel @AssistedInject constructor(
         // locked anyway, so a price failure must not replace it with an error screen.
         val priceIndependent = ownership.ownsAnything || grace != null || hasPending
 
+        val attempt = offers.attempt
+        // This combine re-runs on every upstream change: each dialog shows once per episode.
+        fun report(error: Throwable) {
+            if (attempt.episode.firstTime(error)) errorEvents.tryEmit(error)
+        }
         val done = (offers as? Offers.Done)?.result
-        if (done == null) {
-            // A new attempt starts a new error episode.
-            hasShownServiceUnavailableError = false
-            hasShownPartialQueryError = false
+        attempt.retryOnResume = when (done) {
+            null -> null
+            is OffersResult.Failed -> true
+            // Nothing to sell puts the screen in the unavailable state, which a resume retries too.
+            is OffersResult.Loaded -> done.failure != null ||
+                (done.offers.isEmpty() && done.unavailable.isNotEmpty() && !priceIndependent)
         }
         // Entitlement-dependent UI never renders from a view Play hasn't answered for yet: fast
         // offers must not flash acquisition offers at an owner. A failed offers query is itself a
@@ -205,46 +234,41 @@ class UpgradeViewModel @AssistedInject constructor(
                 ?: loaded.unavailable.firstOrNull()?.let { OfferUnavailableBillingException(it, null) }
             else -> null
         }
+        // One product type failed or has nothing to sell.
+        val partialError = if (fullError == null && loaded != null) {
+            loaded.failure?.toAppError()
+                ?: loaded.unavailable.firstOrNull()?.let { OfferUnavailableBillingException(it, null) }
+        } else {
+            null
+        }
+        if (fullError != null || partialError != null) {
+            if (priceIndependent) {
+                withheldFrom = attempt
+            } else if (attempt === withheldFrom) {
+                // The user needs prices again (Pro ended, a pending payment was declined), and this
+                // answer's error was never theirs to see. It may be long stale: ask Play again
+                // instead of reporting it now. A newer attempt already running makes this a no-op.
+                attempts.compareAndSet(attempt, Attempt(quiet = true, episode = attempt.episode))
+                return@combine UpgradeUiState.Loading
+            }
+        }
         if (fullError != null) {
             // Grace users and owners are excluded: during an outage (exactly when grace matters)
             // they keep the Loaded presentation with their status/grace card.
             if (!priceIndependent) {
-                // This combine re-runs on every upstream change: emit once per failure episode.
-                if (!hasShownServiceUnavailableError) {
-                    hasShownServiceUnavailableError = true
-                    errorEvents.tryEmit(fullError)
-                }
+                report(fullError)
                 return@combine UpgradeUiState.Unavailable(fullError)
             }
-        } else if (loaded != null) {
-            hasShownServiceUnavailableError = false
-            // One product type failed or has nothing to sell: show what's available, surface the
-            // failure once. Not for owners/grace: price errors aren't their problem.
-            val partialError = loaded.failure?.toAppError()
-                ?: loaded.unavailable.firstOrNull()?.let { OfferUnavailableBillingException(it, null) }
-            // Billing-unavailable is reported once below; the failed half would only repeat it.
-            val billingUnavailable = view.entitlement == Entitlement.Free(FreeBasis.Unavailable)
-            if (partialError != null && !priceIndependent && !billingUnavailable) {
-                if (!hasShownPartialQueryError) {
-                    hasShownPartialQueryError = true
-                    errorEvents.tryEmit(partialError)
-                }
-            } else if (partialError == null) {
-                // Only a SUCCESS resets the flag: a priceIndependent user with a failed query keeps
-                // it, so the same episode isn't re-emitted if ownership lapses again.
-                hasShownPartialQueryError = false
-            }
+        } else if (partialError != null && !priceIndependent) {
+            // Show what's available, surface the failure. Not for owners/grace: price errors aren't
+            // their problem. Billing-unavailable is reported below; the failed half would only repeat it.
+            if (view.entitlement != Entitlement.Free(FreeBasis.Unavailable)) report(partialError)
         }
 
         // Play said billing can't work on this device or account: tell a free user once, with the fix
         // action, instead of leaving them at an acquisition screen that can never complete.
         if (done != null && view.entitlement == Entitlement.Free(FreeBasis.Unavailable)) {
-            if (!hasShownBillingUnavailableError) {
-                hasShownBillingUnavailableError = true
-                errorEvents.tryEmit(GplayBillingUnavailableException(BillingFailureException(BillingFailure.Unavailable)))
-            }
-        } else {
-            hasShownBillingUnavailableError = false
+            report(GplayBillingUnavailableException(BillingFailureException(BillingFailure.Unavailable)))
         }
 
         toLoadedState(
@@ -270,18 +294,22 @@ class UpgradeViewModel @AssistedInject constructor(
         onError = { error -> UpgradeUiState.Unavailable(error) },
     )
 
-    // Re-runs the offers query after a full "Play unavailable" episode.
+    // The Retry button: a new episode, so a failure is reported again.
     fun retrySkuQuery() {
         log(tag) { "retrySkuQuery()" }
-        retryTrigger.update { it + 1 }
+        attempts.value = Attempt(quiet = false, episode = Episode())
     }
 
     // Returning to the screen is the user's own "try again": a transient Play outage would
-    // otherwise leave the retry card up until it's tapped by hand. Only re-queries from the
-    // unavailable state; a loaded or still-loading screen has nothing to retry.
+    // otherwise leave the retry card up, or an owner's price blank, until the screen is reopened.
+    // Quiet, so a failure the user already dismissed doesn't come back as a second dialog. An attempt
+    // whose answer hasn't rendered yet (a running lookup, a Retry not yet collected) is left alone.
     fun onResume() {
         log(tag) { "onResume()" }
-        if (state.value is UpgradeUiState.Unavailable) retrySkuQuery()
+        val current = attempts.value
+        if (current.retryOnResume == true) {
+            attempts.compareAndSet(current, Attempt(quiet = true, episode = current.episode))
+        }
     }
 
     // Acquires this screen's single action slot. The library's own single-flight covers launches
